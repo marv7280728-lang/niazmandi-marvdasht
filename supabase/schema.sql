@@ -44,7 +44,11 @@ alter table public.ads enable row level security;
 
 -- حذف مجوزهای عمومی پیش‌فرض؛ دسترسی فقط از طریق نقش‌های مشخص‌شده.
 revoke all on table public.ads from public;
-grant select, insert on public.ads to anon, authenticated;
+grant select on public.ads to anon, authenticated;
+revoke insert on public.ads from anon, authenticated;
+-- کاربران فقط فیلدهای آگهی را می‌فرستند؛ id، status و created_at فقط از سمت دیتابیس تعیین می‌شوند.
+grant insert (title, category, price, area, description, seller, phone, icon)
+  on public.ads to anon, authenticated;
 
 -- همه فقط آگهی‌های تأییدشده را می‌بینند.
 drop policy if exists "Public can read approved ads" on public.ads;
