@@ -65,3 +65,60 @@ with check (status = 'pending');
 -- مدیریت:
 -- در Supabase Table Editor، status آگهی موردنظر را از pending به approved تغییر دهید.
 -- برای رد آگهی، status را rejected قرار دهید. این کار فقط از حساب مدیر انجام شود.
+
+-- تضمین defaultها حتی اگر جدول از نسخه قدیمی‌تر ساخته شده باشد.
+alter table public.ads
+  alter column id set default gen_random_uuid(),
+  alter column price set default 'توافقی',
+  alter column area set default 'مرودشت',
+  alter column description set default '',
+  alter column icon set default '📦',
+  alter column status set default 'pending',
+  alter column created_at set default now();
+
+-- ثبت آگهی فقط از مسیر تابع کنترل‌شده انجام می‌شود.
+revoke insert on public.ads from anon, authenticated;
+
+create or replace function public.submit_ad(
+  p_title text,
+  p_category text,
+  p_price text,
+  p_area text,
+  p_description text,
+  p_seller text,
+  p_phone text,
+  p_icon text
+) returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  new_ad_id uuid;
+begin
+  if char_length(trim(coalesce(p_title, ''))) not between 3 and 70 then
+    raise exception 'عنوان آگهی باید بین ۳ تا ۷۰ نویسه باشد.' using errcode = '22023';
+  end if;
+  if p_category not in ('املاک','خودرو و موتور','استخدام','خانه و زندگی','موبایل و دیجیتال','خدمات','کشاورزی','خرید و فروش','سایر') then
+    raise exception 'دسته‌بندی آگهی معتبر نیست.' using errcode = '22023';
+  end if;
+  if char_length(trim(coalesce(p_seller, ''))) not between 2 and 60 then
+    raise exception 'نام آگهی‌دهنده باید بین ۲ تا ۶۰ نویسه باشد.' using errcode = '22023';
+  end if;
+  if coalesce(p_phone, '') !~ '^09[0-9]{9}$' then
+    raise exception 'شماره موبایل باید با 09 و ۱۱ رقم باشد.' using errcode = '22023';
+  end if;
+  insert into public.ads (title, category, price, area, description, seller, phone, icon, status)
+  values (
+    trim(p_title), p_category,
+    left(coalesce(nullif(trim(p_price), ''), 'توافقی'), 32),
+    left(coalesce(nullif(trim(p_area), ''), 'مرودشت'), 80),
+    left(coalesce(p_description, ''), 700),
+    trim(p_seller), p_phone, coalesce(nullif(p_icon, ''), '📦'), 'pending'
+  ) returning id into new_ad_id;
+  return new_ad_id;
+end;
+$$;
+
+revoke all on function public.submit_ad(text,text,text,text,text,text,text,text) from public;
+grant execute on function public.submit_ad(text,text,text,text,text,text,text,text) to anon, authenticated;
