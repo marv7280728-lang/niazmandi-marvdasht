@@ -3,7 +3,8 @@
 وب‌اپلیکیشن فارسی و راست‌چین نیازمندی‌های محلی مرودشت، با قابلیت نصب روی اندروید (PWA).
 
 ## انتشار
-این مخزن با GitHub Pages منتشر می‌شود. در Settings → Pages گزینه Deploy from a branch را انتخاب نکنید؛ گردش‌کار GitHub Actions به‌صورت خودکار سایت را منتشر می‌کند. پس از اولین اجرای موفق، نشانی سایت به شکل زیر خواهد بود:
+این مخزن با GitHub Pages منتشر می‌شود. منبع انتشار در Settings → Pages روی GitHub Actions تنظیم شده است. گردش‌کار `.github/workflows/pages.yml` با هر push به شاخه main اجرا می‌شود.
+نشانی مورد انتظار پس از استقرار موفق:
 https://marv7280728-lang.github.io/niazmandi-marvdasht/
 
 ## امکانات
