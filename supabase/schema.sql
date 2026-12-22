@@ -46,6 +46,7 @@ alter table public.ads enable row level security;
 revoke all on table public.ads from public;
 grant select on public.ads to anon, authenticated;
 revoke insert on public.ads from anon, authenticated;
+revoke insert (title, category, price, area, description, seller, phone, icon) on public.ads from anon, authenticated;
 -- کاربران فقط فیلدهای آگهی را می‌فرستند؛ id، status و created_at فقط از سمت دیتابیس تعیین می‌شوند.
 grant insert (title, category, price, area, description, seller, phone, icon)
   on public.ads to anon, authenticated;
