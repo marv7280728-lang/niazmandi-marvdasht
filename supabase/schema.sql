@@ -131,6 +131,7 @@ set search_path = public, pg_temp
 as $$ select coalesce((auth.jwt()->'app_metadata'->>'role')='admin',false); $$;
 revoke all on function public.is_admin() from public;
 grant execute on function public.is_admin() to authenticated;
+revoke update, delete on public.ads from anon, authenticated;
 grant select, delete on public.ads to authenticated;
 grant update (title,category,price,area,description,seller,phone,icon,status) on public.ads to authenticated;
 drop policy if exists "Admins can read all ads" on public.ads;
