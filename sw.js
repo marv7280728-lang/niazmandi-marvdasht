@@ -1,4 +1,4 @@
-const CACHE = "niazmandi-marvdasht-v7";
+const CACHE = "niazmandi-marvdasht-v8";
 const SHELL = ["./", "./index.html", "./admin.html", "./admin.css", "./admin.js", "./manifest.webmanifest", "./icons/icon.svg"];
 
 self.addEventListener("install", event => {
@@ -28,7 +28,7 @@ self.addEventListener("fetch", event => {
           if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
           return response;
         })
-        .catch(() => caches.match(request).then(cached => cached || caches.match("./index.html"))
+        .catch(() => caches.match(request).then(cached => cached || caches.match("./index.html")))
     );
     return;
   }
