@@ -40,7 +40,7 @@ jobs:
             find "$SDK_ROOT" -maxdepth 5 -type f -name sdkmanager 2>/dev/null || true
             exit 1
           fi
-          yes | "$SDKMANAGER" --licenses
+          yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build installable APK
