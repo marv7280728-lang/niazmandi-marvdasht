@@ -16,7 +16,8 @@ const FIELDS={
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const digits=s=>String(s??"").replace(/[۰-۹٠-٩]/g,c=>{const p="۰۱۲۳۴۵۶۷۸۹".indexOf(c);return String(p<0?"٠١٢٣٤٥٦٧٨٩".indexOf(c):p)});
 const money=n=>n?Number(n).toLocaleString("fa-IR")+" تومان":"توافقی";
-let session=JSON.parse(localStorage.getItem("nm_session")||"null");\nconst headers={"apikey":SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY)};
+let session=JSON.parse(localStorage.getItem("nm_session")||"null");
+const headers={"apikey":SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY)};
 async function sb(path,options={}){const r=await fetch(SB_URL+"/rest/v1/"+path,{...options,headers:{...headers,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"application/json",...(options.headers||{})}});const t=await r.text();if(!r.ok)throw Error("HTTP "+r.status+" · "+t.slice(0,350));return t?JSON.parse(t):null}
 let ads=[],active="همه",sort="new",favorites=new Set(JSON.parse(localStorage.getItem("nm_favorites")||"[]")),photos=[],deferredPrompt=null;
 
