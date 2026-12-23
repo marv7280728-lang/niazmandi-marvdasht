@@ -66,3 +66,6 @@ begin
 end $$;
 revoke all on function public.attach_ad_images(uuid,text[]) from public;
 grant execute on function public.attach_ad_images(uuid,text[]) to anon,authenticated;
+
+-- مدیر می‌تواند مشخصات ساختاریافته را از پنل ویرایش کند.
+grant update (details,image_paths) on public.ads to authenticated;
