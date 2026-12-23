@@ -6,6 +6,9 @@ on:
     paths:
       - "android/**"
       - "index.html"
+      - "admin.html"
+      - "admin.js"
+      - "admin.css"
       - "app.js"
       - "app.css"
       - "sw.js"
