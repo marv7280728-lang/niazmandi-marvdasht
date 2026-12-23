@@ -1,5 +1,5 @@
-const CACHE = "niazmandi-marvdasht-v8";
-const SHELL = ["./", "./index.html", "./admin.html", "./admin.css", "./admin.js", "./manifest.webmanifest", "./icons/icon.svg"];
+const CACHE = "niazmandi-marvdasht-v9";
+const SHELL = ["./", "./index.html", "./app.js", "./app.css", "./admin.html", "./admin.css", "./admin.js", "./manifest.webmanifest", "./icons/icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
