@@ -145,6 +145,9 @@ begin
  if not exists(select 1 from public.ads where id=p_ad_id and status='approved') then
    raise exception 'آگهی منتشرشده پیدا نشد.' using errcode='P0002';
  end if;
+ if exists(select 1 from public.ads where id=p_ad_id and owner_id=auth.uid()) then
+   raise exception 'نمی‌توانید آگهی خودتان را گزارش کنید.' using errcode='22023';
+ end if;
  if exists(select 1 from public.ad_reports where ad_id=p_ad_id and reporter_id=auth.uid() and created_at>now()-interval '24 hours') then
    raise exception 'برای این آگهی در ۲۴ ساعت گذشته گزارش ثبت کرده‌اید.' using errcode='23505';
  end if;
@@ -213,6 +216,9 @@ begin
  if char_length(trim(coalesce(p_body,''))) not between 1 and 2000 then raise exception 'متن پیام باید بین ۱ تا ۲۰۰۰ نویسه باشد.' using errcode='22023'; end if;
  if not exists(select 1 from public.ad_conversations where id=p_conversation_id and (buyer_id=auth.uid() or seller_id=auth.uid())) then
   raise exception 'گفت‌وگو در دسترس نیست.' using errcode='42501';
+ end if;
+ if (select count(*) from public.ad_messages where sender_id=auth.uid() and created_at>now()-interval '1 minute')>=10 then
+  raise exception 'برای جلوگیری از هرزنامه، کمی بعد دوباره پیام بدهید.' using errcode='P0001';
  end if;
  insert into public.ad_messages(conversation_id,sender_id,body) values(p_conversation_id,auth.uid(),trim(p_body)) returning id into mid;
  update public.ad_conversations set last_message_at=now() where id=p_conversation_id;
