@@ -111,7 +111,7 @@ grant execute on function public.mark_own_ad_sold(uuid) to authenticated;
 drop policy if exists "Owners can read own ads" on public.ads;
 create policy "Owners can read own ads" on public.ads for select to authenticated using (owner_id=auth.uid());
 drop policy if exists "Owners can delete own ads" on public.ads;
-create policy "Owners can delete own ads" on public.ads for delete to authenticated using (owner_id=auth.uid() and status in ('pending','rejected','sold'));
+create policy "Owners can delete own ads" on public.ads for delete to authenticated using (owner_id=auth.uid());
 grant delete on public.ads to authenticated;
 
 -- Abuse reports: only administrators can read or resolve reports.
