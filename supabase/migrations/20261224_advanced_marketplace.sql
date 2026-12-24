@@ -157,7 +157,7 @@ as $$
       and a.status='pending'
       and (a.owner_id=auth.uid()
         or (auth.uid() is not null and coalesce((auth.jwt()->'app_metadata'->>'role')='admin',false)))
-      and object_name ~ ('^'||a.id::text||'/[A-Za-z0-9_-]+\\.(webp|jpg|jpeg|png)$')
+      and object_name ~ ('^'||a.id::text||'/[A-Za-z0-9_-]+\.(webp|jpg|jpeg|png)$')
   );
 $$;
 revoke all on function public.can_upload_ad_image(text) from public,anon;
@@ -186,7 +186,7 @@ begin
   if n>5 then raise exception 'حداکثر ۵ تصویر مجاز است.' using errcode='22023'; end if;
   if exists(
     select 1 from unnest(coalesce(p_paths,'{}'::text[])) p
-    where p !~ ('^'||p_ad_id::text||'/[A-Za-z0-9_-]+\\.(webp|jpg|jpeg|png)$')
+    where p !~ ('^'||p_ad_id::text||'/[A-Za-z0-9_-]+\.(webp|jpg|jpeg|png)$')
   ) then raise exception 'مسیر تصویر معتبر نیست.' using errcode='22023'; end if;
   if exists(
     select 1 from unnest(coalesce(p_paths,'{}'::text[])) p
