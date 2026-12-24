@@ -4,6 +4,10 @@ alter table public.ads add column if not exists owner_id uuid references auth.us
 alter table public.ads add column if not exists details jsonb not null default '{}'::jsonb;
 alter table public.ads add column if not exists image_paths text[] not null default '{}'::text[];
 
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('ad-images','ad-images',true,5242880,array['image/jpeg','image/png','image/webp'])
+on conflict(id) do update set public=true,file_size_limit=5242880,allowed_mime_types=excluded.allowed_mime_types;
+
 create or replace function public.is_admin()
 returns boolean language sql stable security invoker
 set search_path=public,pg_temp
