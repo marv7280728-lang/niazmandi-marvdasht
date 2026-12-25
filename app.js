@@ -106,7 +106,7 @@ async function showMyAds(){
  try{
   const rows=await sb("ads?select=id,title,category,price,area,status,created_at,details&owner_id=eq."+encodeURIComponent(session.user.id)+"&order=created_at.desc&limit=100");
   const labels={pending:"در انتظار بررسی",approved:"منتشرشده",rejected:"نیازمند اصلاح",sold:"فروخته‌شده"};
-  $("#myAdsList").innerHTML=rows.length?rows.map(a=>'<article class="mine" data-mine="'+esc(a.id)+'"><b>'+esc(a.title)+'</b><span>'+esc(a.category)+' · '+esc(a.price||"توافقی")+'</span><small>وضعیت: '+(labels[a.status]||"نامشخص")+'</small><div class="mine-actions">'+(a.status!=="sold"?'<button class="secondary" data-edit-mine="'+esc(a.id)+'">ویرایش</button>':'')+(a.status==="approved"?'<button class="secondary" data-sold-mine="'+esc(a.id)+'">علامت‌گذاری فروخته‌شده</button>':'')+'<button class="secondary" data-delete-mine="'+esc(a.id)+'">حذف</button></div></article>').join(""):"هنوز آگهی‌ای با این حساب ثبت نکرده‌اید.";
+  $("#myAdsList").innerHTML=rows.length?rows.map(a=>'<article class="mine" data-mine="'+esc(a.id)+'"><b>'+esc(a.title)+'</b><span>'+esc(a.category)+' · '+esc(a.price||"توافقی")+'</span><small>وضعیت: '+(labels[a.status]||"نامشخص")+'</small><div class="mine-actions">'+(a.status!=="sold"?'<button class="secondary" data-edit-mine="'+esc(a.id)+'">ویرایش</button>':'')+(a.status==="approved"?'<button class="secondary" data-sold-mine="'+esc(a.id)+'">علامت‌گذاری فروخته‌شده</button>':'')+(a.status!=="approved"?'<button class="secondary" data-delete-mine="'+esc(a.id)+'">حذف</button>':'')+'</div></article>').join(""):"هنوز آگهی‌ای با این حساب ثبت نکرده‌اید.";
  }catch(err){$("#myAdsList").textContent="دریافت آگهی‌ها ناموفق بود. مهاجرت دیتابیس را اجرا کنید. "+err.message}
 }
 async function openEditAd(id){
@@ -174,7 +174,7 @@ $("#categoryFilterFields")?.addEventListener("change",e=>{const k=e.target.datas
 $("#saveSearch")?.addEventListener("click",saveCurrentSearch);
 $("#savedSearchSelect")?.addEventListener("change",e=>applySavedSearch(e.target.value));
 $("#deleteSavedSearch")?.addEventListener("click",()=>{const i=$("#savedSearchSelect").value;if(i==="")return;savedSearches.splice(Number(i),1);localStorage.setItem("nm_saved_searches",JSON.stringify(savedSearches));savedSearchRefresh()});
-$("#cats")?.addEventListener("click",()=>{categoryFilterValues={};renderCategoryFilters()});
+$("#cats")?.addEventListener("click",()=>{categoryFilterValues={};renderCategoryFilters();render()});
 $("#myAdsList")?.addEventListener("click",e=>{const edit=e.target.closest("[data-edit-mine]"),sold=e.target.closest("[data-sold-mine]");if(edit)openEditAd(edit.dataset.editMine);if(sold)markMineSold(sold.dataset.soldMine)});
 $("#editCategory")?.addEventListener("change",()=>{$("#editDynamicFields").innerHTML=(FIELDS[$("#editCategory").value]||[]).map(fieldMarkup).join("")});
 $("#editAdForm")?.addEventListener("submit",saveEditAd);
