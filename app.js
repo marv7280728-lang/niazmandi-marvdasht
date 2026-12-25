@@ -97,7 +97,7 @@ function render(){
  else list.sort((a,b)=>b.date-a.date);
  $("#count").textContent=list.length.toLocaleString("fa-IR")+" آگهی";
  $("#ads").innerHTML=list.length?list.map(a=>{const imgs=safeImages(a),cover=imgs[0]?'<img loading="lazy" src="'+esc(photoUrl(imgs[0]))+'" alt="'+esc(a.title)+'">':'<span>'+esc(a.icon||"📦")+"</span>";
- return '<article class="ad" data-id="'+esc(a.id)+'"><div class="photo">'+cover+'<button class="fav '+(favorites.has(a.id)?"on":"")+'" data-fav="'+esc(a.id)+'" aria-label="نشان کردن">♥</button></div><div class="body"><div class="adcat">'+esc(a.category)+"</div><h3>"+esc(a.title)+'</h3><div class="price">'+esc(a.price||"توافقی")+'</div><div class="meta"><span>📍 '+esc(a.area||"مرودشت")+'</span><span>'+new Date(a.date).toLocaleDateString("fa-IR")+"</span></div></div></article>"
+ return '<article class="ad" data-id="'+esc(a.id)+'"><div class="photo">'+cover+'<button class="fav '+(favorites.has(a.id)?"on":"")+'" data-fav="'+esc(a.id)+'" aria-label="نشان کردن">♥</button></div><div class="body"><div class="adcat">'+esc(a.category)+(a.source==="divar"?' <span class="source-label">منبع: دیوار</span>':"")+"</div><h3>"+esc(a.title)+'</h3><div class="price">'+esc(a.price||"توافقی")+'</div><div class="meta"><span>📍 '+esc(a.area||"مرودشت")+'</span><span>'+new Date(a.date).toLocaleDateString("fa-IR")+"</span></div></div></article>"
  }).join(""):'<div class="empty">آگهی‌ای با این مشخصات پیدا نشد. فیلترها را تغییر دهید یا پاک کنید.</div>';
 }
 async function showMyAds(){
