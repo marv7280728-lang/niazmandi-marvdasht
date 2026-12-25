@@ -21,7 +21,7 @@ alter table public.ads add constraint ads_external_source_fields
     (source='divar'
       and external_id is not null
       and length(trim(external_id)) between 1 and 200
-      and source_url ~ '^https://(www\\.)?divar\\.ir/'
+      and source_url ~ '^https://(www\.)?divar\.ir/'
     )
   );
 
