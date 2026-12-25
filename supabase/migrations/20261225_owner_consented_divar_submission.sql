@@ -25,7 +25,7 @@ declare
   external_token text;
 begin
   clean_url := split_part(split_part(trim(coalesce(p_divar_url,'')), '#', 1), '?', 1);
-  external_token := regexp_replace(clean_url, '^.*/', '');
+  external_token := regexp_replace(rtrim(clean_url, '/'), '^.*/', '');
 
   if p_owner_consent is distinct from true
     or clean_url !~* '^https://(www\.)?divar\.ir/v/.+'
