@@ -30,3 +30,26 @@ $("#reportsPanel")?.addEventListener("click",async e=>{
  const note=prompt("یادداشت مدیر (اختیاری):")||"";
  try{await api("/rest/v1/rpc/admin_resolve_ad_report",{method:"POST",body:JSON.stringify({p_report_id:b.dataset.reportId,p_status:b.dataset.reportAct,p_note:note})});toast("وضعیت گزارش به‌روزرسانی شد.");await loadReports()}catch(x){err("ثبت نتیجه گزارش ناموفق بود: "+x.message)}
 });
+
+
+const externalForm=$("#externalImportForm");
+externalForm?.addEventListener("submit",async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,d=Object.fromEntries(new FormData(form));
+ const sourceUrl=(d.source_url||"").trim();
+ if(!/^https:\/\/(www\.)?divar\.ir\//i.test(sourceUrl)){toast("لینک باید از دامنه رسمی divar.ir باشد.");return}
+ const cleanUrl=sourceUrl.split("#")[0],parts=cleanUrl.split("?")[0].split("/").filter(Boolean),externalId=parts[parts.length-1]||"";
+ if(!externalId||externalId.length>200){toast("شناسه آگهی از لینک استخراج نشد.");return}
+ if(!/^09[0-9]{9}$/.test(d.phone||"")){toast("شماره تماس باید ۱۱ رقم باشد.");return}
+ if(!d.consent){toast("تأیید اجازه صاحب آگهی الزامی است.");return}
+ const b=$("#externalImportSubmit");b.disabled=true;b.textContent="در حال ثبت…";
+ try{
+  await api("/rest/v1/ads",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({
+   title:d.title.trim(),category:d.category,price:(d.price||"توافقی").trim(),area:(d.area||"مرودشت").trim(),
+   description:d.description.trim(),seller:d.seller.trim(),phone:d.phone,details:{},
+   source:"divar",external_id:externalId,source_url:cleanUrl,source_updated_at:new Date().toISOString(),status:"pending"
+  })});
+  form.reset();form.elements.area.value="مرودشت";toast("آگهی به صف بررسی اضافه شد.");await load();
+ }catch(x){toast("ثبت انجام نشد: "+x.message)}
+ finally{b.disabled=false;b.textContent="ثبت در صف بررسی"}
+});
