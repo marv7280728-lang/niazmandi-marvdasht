@@ -1,0 +1,33 @@
+// Divar city import control. Loaded after admin.js so it can use the admin session.
+const divarSyncBtn = document.querySelector("#divarSyncBtn");
+divarSyncBtn?.addEventListener("click", async () => {
+  if (!token) { toast("ابتدا با حساب مدیر وارد شوید."); return; }
+  if (!confirm("آگهی‌های عمومی دیوار شهر مرودشت دریافت و برای بررسی وارد پنل شوند؟")) return;
+  divarSyncBtn.disabled = true;
+  divarSyncBtn.textContent = "در حال دریافت…";
+  const output = document.querySelector("#divarSyncResult");
+  output.textContent = "در حال دریافت آگهی‌های شهر مرودشت…";
+  try {
+    const response = await fetch(URL + "/functions/v1/divar-marvdasht-sync", {
+      method: "POST",
+      headers: { apikey: KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: "{}"
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "HTTP " + response.status);
+    output.textContent = "شهر: " + data.city +
+      "\nآگهی‌های بررسی‌شده: " + data.scanned +
+      "\nآگهی‌های تازه ثبت‌شده: " + data.inserted +
+      "\nتکراری‌ها: " + data.duplicates_or_existing +
+      "\nدر انتظار بررسی: " + data.pending_divar_ads +
+      (data.errors?.length ? "\nخطاها: " + data.errors.join(" | ") : "");
+    toast("دریافت آگهی‌ها پایان یافت.");
+    await load();
+  } catch (error) {
+    output.textContent = "دریافت انجام نشد: " + error.message;
+    err("خطا در دریافت خودکار دیوار: " + error.message);
+  } finally {
+    divarSyncBtn.disabled = false;
+    divarSyncBtn.textContent = "شروع دریافت آگهی‌های مرودشت";
+  }
+});
