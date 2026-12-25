@@ -53,3 +53,63 @@ externalForm?.addEventListener("submit",async e=>{
  }catch(x){toast("ثبت انجام نشد: "+x.message)}
  finally{b.disabled=false;b.textContent="ثبت در صف بررسی"}
 });
+
+
+/* Bulk CSV intake: only owner-authorized details are accepted; all records remain pending. */
+let bulkRows=[];
+function parseCSV(text){
+ const rows=[];let row=[],cell="",quoted=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i],next=text[i+1];
+  if(quoted){if(ch==='"'&&next==='"'){cell+='"';i++}else if(ch==='"')quoted=false;else cell+=ch}
+  else if(ch==='"')quoted=true;
+  else if(ch===","){row.push(cell);cell=""}
+  else if(ch==="\n"){row.push(cell.replace(/\r$/,""));if(row.some(v=>v.trim()))rows.push(row);row=[];cell=""}
+  else cell+=ch;
+ }
+ if(quoted)throw Error("فایل CSV دارای کوتیشن بسته‌نشده است.");
+ row.push(cell.replace(/\r$/,""));if(row.some(v=>v.trim()))rows.push(row);
+ if(!rows.length)throw Error("فایل خالی است.");
+ const headers=rows.shift().map(x=>x.trim().replace(/^\uFEFF/,"").toLowerCase());
+ const required=["source_url","title","category","price","area","seller","phone","description","consent"];
+ const missing=required.filter(x=>!headers.includes(x));if(missing.length)throw Error("ستون‌های لازم موجود نیست: "+missing.join(", "));
+ return rows.map((r,i)=>{const o={};headers.forEach((h,j)=>o[h]=(r[j]||"").trim());o._line=i+2;return o}).filter(o=>Object.values(o).some(v=>String(v).trim()));
+}
+const bulkFile=$("#bulkCsvFile"),bulkButton=$("#bulkImportBtn"),bulkResult=$("#bulkImportResult");
+bulkFile?.addEventListener("change",async()=>{
+ bulkRows=[];bulkButton.disabled=true;bulkResult.textContent="";
+ const file=bulkFile.files?.[0];if(!file)return;
+ if(file.size>2*1024*1024){bulkResult.textContent="حداکثر حجم فایل ۲ مگابایت است.";return}
+ try{bulkRows=parseCSV(await file.text());bulkButton.disabled=!bulkRows.length;bulkResult.textContent=bulkRows.length+" ردیف برای بررسی آماده است. هنوز چیزی ثبت نشده."}
+ catch(e){bulkResult.textContent="خطا در خواندن فایل: "+e.message}
+});
+bulkButton?.addEventListener("click",async()=>{
+ if(!bulkRows.length||busy)return;
+ if(!confirm("فقط اطلاعات واقعیِ دارای اجازه صاحب آگهی ثبت می‌شوند. "+bulkRows.length+" ردیف بررسی شود؟"))return;
+ bulkButton.disabled=true;bulkButton.textContent="در حال بررسی و ثبت…";
+ let inserted=0,failed=0,details=[];
+ const allowed=["املاک","خودرو و موتور","استخدام","خانه و زندگی","موبایل و دیجیتال","خدمات","کشاورزی","خرید و فروش","سایر"];
+ for(const row of bulkRows){
+  const url=(row.source_url||"").split("#")[0].split("?")[0];
+  const tokenId=url.replace(/\/$/,"").split("/").pop();
+  let issue="";
+  if(!/^https:\/\/(www\.)?divar\.ir\/v\/.+/i.test(url)||!tokenId||tokenId.length>200)issue="لینک رسمی آگهی معتبر نیست";
+  else if((row.consent||"").toLowerCase()!=="true")issue="اجازه صاحب آگهی تأیید نشده";
+  else if(!row.title||row.title.length<3||row.title.length>70)issue="عنوان نامعتبر";
+  else if(!allowed.includes(row.category))issue="دسته‌بندی نامعتبر";
+  else if(!row.seller||row.seller.length<2||row.seller.length>60)issue="نام آگهی‌دهنده نامعتبر";
+  else if(!/^09[0-9]{9}$/.test(row.phone))issue="شماره موبایل نامعتبر";
+  else if(!row.description||row.description.length>700)issue="توضیحات خالی یا بیش از حد مجاز";
+  if(issue){failed++;details.push("ردیف "+row._line+": "+issue);continue}
+  try{
+   await api("/rest/v1/ads",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({
+    title:row.title,category:row.category,price:(row.price||"توافقی").slice(0,32),area:(row.area||"مرودشت").slice(0,80),
+    description:row.description,seller:row.seller,phone:row.phone,details:{},source:"divar",
+    external_id:tokenId,source_url:url,source_updated_at:new Date().toISOString(),status:"pending"
+   })});
+   inserted++;
+  }catch(e){failed++;details.push("ردیف "+row._line+": "+(e.message.includes("23505")?"آگهی تکراری است":e.message.slice(0,180)))}
+ }
+ bulkResult.textContent="نتیجه: "+inserted+" آگهی در صف بررسی ثبت شد؛ "+failed+" ردیف رد شد."+(details.length?"\n"+details.slice(0,30).join("\n"):"");
+ bulkRows=[];bulkFile.value="";bulkButton.textContent="بررسی و ثبت گروهی";bulkButton.disabled=true;await load();
+});
