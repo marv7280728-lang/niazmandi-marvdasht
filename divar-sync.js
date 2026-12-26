@@ -18,7 +18,11 @@ divarSyncBtn?.addEventListener("click", async () => {
     output.textContent = "شهر: " + data.city +
       "\nآگهی‌های بررسی‌شده: " + data.scanned +
       "\nآگهی‌های تازه ثبت‌شده: " + data.inserted +
-      "\nتکراری/ازقبل‌ثبت‌شده: " + (data.duplicates_or_existing ?? data.unchanged_or_non_pending ?? Math.max(0, (data.scanned || 0) - (data.inserted || 0))) +
+      "\nآگهی‌های به‌روزرسانی‌شده: " + (data.updated ?? 0) +
+      "\nتوضیحات دریافت‌شده: " + (data.descriptions_fetched ?? 0) +
+      "\nمشخصات اختصاصی دریافت‌شده: " + (data.specifications_fetched ?? 0) +
+      "\nدسته‌بندی‌های تشخیص‌داده‌شده: " + (data.categories_mapped ?? 0) +
+      "\nتکراری/بدون تغییر: " + (data.duplicates_or_existing ?? data.unchanged_or_non_pending ?? Math.max(0, (data.scanned || 0) - (data.inserted || 0) - (data.updated || 0))) +
       "\nعکس‌های ذخیره‌شده: " + (data.images_saved ?? 0) +
       "\nعکس‌های در دسترس نبود: " + (data.images_missing_or_unavailable ?? 0) +
       "\nدر انتظار بررسی: " + data.pending_divar_ads +
