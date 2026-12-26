@@ -147,8 +147,56 @@ Deno.serve(async(req:Request)=>{
  catch{return Response.json({error:"Invalid session"},{status:401,headers:corsHeaders});}
  const client=(path:string,init:RequestInit={})=>fetch(url+"/rest/v1/"+path,{...init,headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",...(init.headers||{})}});
  const body=await req.json().catch(()=>({}));
+ const runId=String(body?.runId||"");
+ const runStartedAt=String(body?.runStartedAt||"");
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(runId))return Response.json({error:"شناسه اجرای همگام‌سازی نامعتبر است."},{status:400,headers:corsHeaders});
+ const startedMs=Date.parse(runStartedAt),age=Date.now()-startedMs;
+ if(!Number.isFinite(startedMs)||age < -60000||age > 4*60*60*1000)return Response.json({error:"زمان اجرای همگام‌سازی معتبر نیست یا منقضی شده است."},{status:400,headers:corsHeaders});
+ if(body?.action==="finalize"){
+  const runRes=await client("divar_sync_runs?select=run_id,started_at,completed_categories,has_errors,finalized_at&run_id=eq."+runId+"&limit=1");
+  if(!runRes.ok)return Response.json({error:"خواندن وضعیت همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
+  const runRows=await runRes.json(),run=runRows[0];
+  if(!run)return Response.json({error:"اجرای همگام‌سازی پیدا نشد."},{status:404,headers:corsHeaders});
+  if(run.finalized_at)return Response.json({error:"این اجرا قبلاً نهایی شده است."},{status:409,headers:corsHeaders});
+  const completed=new Set(Array.isArray(run.completed_categories)?run.completed_categories:[]);
+  if(run.has_errors||CATEGORIES.some((_,i)=>!completed.has(i)))return Response.json({error:"همه ۹ دسته با موفقیت بررسی نشده‌اند؛ پاک‌سازی لغو شد.",completed_categories:[...completed],has_errors:run.has_errors},{status:409,headers:corsHeaders});
+  const cutoff=encodeURIComponent(run.started_at);
+  const staleRes=await client("ads?select=id,image_paths&source_sync_managed=eq.true&source_updated_at=lt."+cutoff+"&limit=5000");
+  if(!staleRes.ok)return Response.json({error:"شناسایی آگهی‌های حذف‌شده ناموفق بود: "+staleRes.status},{status:500,headers:corsHeaders});
+  const stale=await staleRes.json();
+  let removed=0,imagesRemoved=0,imageCleanupErrors=0;
+  if(stale.length){
+   const del=await client("ads?source_sync_managed=eq.true&source_updated_at=lt."+cutoff,{method:"DELETE",headers:{Prefer:"return=representation"}});
+   if(!del.ok)return Response.json({error:"حذف آگهی‌های منقضی ناموفق بود: "+del.status+" "+(await del.text()).slice(0,180)},{status:500,headers:corsHeaders});
+   const deletedRows=await del.json();removed=Array.isArray(deletedRows)?deletedRows.length:stale.length;
+   for(const row of stale){
+    for(const path of (Array.isArray(row.image_paths)?row.image_paths:[])){
+     const safePath=String(path).split("/").map(encodeURIComponent).join("/");
+     const imageDel=await fetch(url+"/storage/v1/object/ad-images/"+safePath,{method:"DELETE",headers:{apikey:service,Authorization:"Bearer "+service}});
+     if(imageDel.ok||imageDel.status===404)imagesRemoved++;else imageCleanupErrors++;
+    }
+   }
+  }
+  const done=await client("divar_sync_runs?run_id=eq."+runId,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({finalized_at:new Date().toISOString()})});
+  if(!done.ok)return Response.json({error:"ثبت پایان همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
+  return Response.json({finalized:true,removed,images_removed:imagesRemoved,image_cleanup_errors:imageCleanupErrors},{headers:corsHeaders});
+ }
  const pageIndex=Number.isInteger(body?.pageIndex)?Number(body.pageIndex):-1;
  if(pageIndex<0||pageIndex>=CATEGORIES.length)return Response.json({error:"pageIndex نامعتبر است."},{status:400,headers:corsHeaders});
+ const runLookup=await client("divar_sync_runs?select=run_id,started_at,completed_categories,has_errors,finalized_at&run_id=eq."+runId+"&limit=1");
+ if(!runLookup.ok)return Response.json({error:"خواندن وضعیت اجرای همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
+ let runRows=await runLookup.json(),run=runRows[0];
+ if(!run){
+  if(pageIndex!==0)return Response.json({error:"اجرای همگام‌سازی باید از مرحله اول آغاز شود."},{status:409,headers:corsHeaders});
+  const activeRes=await client("divar_sync_runs?select=run_id&finalized_at=is.null&started_at=gt."+encodeURIComponent(new Date(Date.now()-4*60*60*1000).toISOString())+"&limit=20");
+  if(!activeRes.ok)return Response.json({error:"بررسی اجرای همگام‌سازی قبلی ناموفق بود."},{status:500,headers:corsHeaders});
+  const active=await activeRes.json();
+  if(active.some((x:any)=>x.run_id!==runId))return Response.json({error:"یک همگام‌سازی دیگر هنوز باز است؛ ابتدا همان اجرا را کامل کنید."},{status:409,headers:corsHeaders});
+  const created=await client("divar_sync_runs",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({run_id:runId,started_at:new Date(startedMs).toISOString()})});
+  if(!created.ok)return Response.json({error:"ثبت شروع همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
+  run={run_id:runId,started_at:new Date(startedMs).toISOString(),completed_categories:[],has_errors:false,finalized_at:null};
+ }else if(run.finalized_at)return Response.json({error:"این اجرای همگام‌سازی قبلاً بسته شده است."},{status:409,headers:corsHeaders});
+ if(Math.abs(Date.parse(run.started_at)-startedMs)>1000)return Response.json({error:"زمان شروع با شناسه اجرا مطابقت ندارد."},{status:409,headers:corsHeaders});
  const pages=[CATEGORIES[pageIndex]];
  let inserted=0,updated=0,unchanged=0,scanned=0,imagesSaved=0,imagesMissing=0,descriptionsFetched=0,specificationsFetched=0,categoriesMapped=0;const errors:string[]=[];const seen=new Set<string>();
  for(const page of pages){
@@ -173,8 +221,8 @@ Deno.serve(async(req:Request)=>{
     if(detail?.description&&detail.description.length>15)descriptionsFetched++;
     if(detail?.details&&Object.keys(detail.details).length)specificationsFetched++;
     if(finalCategory!==page.category)categoriesMapped++;
-    const patch={title:finalTitle,category:finalCategory,price:finalPrice,area:finalArea,description:finalDescription,details:finalDetails,source_updated_at:now,expires_at:new Date(Date.now()+30*86400000).toISOString()};
-    const existingResponse=await client("ads?select=id,status,image_paths&source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&limit=1");
+    const patch={title:finalTitle,category:finalCategory,price:finalPrice,area:finalArea,description:finalDescription,details:finalDetails,source_updated_at:new Date(startedMs).toISOString(),expires_at:new Date(Date.now()+30*86400000).toISOString()};
+    const existingResponse=await client("ads?select=id,status,image_paths,source_sync_managed&source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&limit=1");
     if(!existingResponse.ok){errors.push(externalId+": lookup "+existingResponse.status+" "+(await existingResponse.text()).slice(0,120));continue;}
     const existing=await existingResponse.json();
     let adId:string|null=null,shouldSave=false;
@@ -190,7 +238,7 @@ Deno.serve(async(req:Request)=>{
      }
      shouldSave=!Array.isArray(existing[0].image_paths)||existing[0].image_paths.length===0;
     }else{
-     const row={...patch,seller:"آگهی‌دهنده دیوار",phone:null,icon:"📦",image_paths:[],status:"pending",source:"divar",external_id:externalId,source_url:"https://divar.ir"+item.href.split("?")[0]};
+     const row={...patch,seller:"آگهی‌دهنده دیوار",phone:null,icon:"📦",image_paths:[],status:"pending",source:"divar",source_sync_managed:true,external_id:externalId,source_url:"https://divar.ir"+item.href.split("?")[0]};
      const ins=await client("ads?select=id",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify([row])});
      if(ins.ok){const rows=await ins.json();if(Array.isArray(rows)&&rows.length){inserted++;adId=rows[0].id;shouldSave=true;}else unchanged++;}
      else {const raw=await ins.text();let msg=raw;try{const e=JSON.parse(raw);msg=[e.code,e.message,e.details].filter(Boolean).join(" | ")||raw;}catch{}errors.push(externalId+": insert "+ins.status+" "+msg.slice(0,260));}
@@ -208,7 +256,13 @@ Deno.serve(async(req:Request)=>{
   }catch(e){errors.push(page.path+": "+String(e).slice(0,160));}
   await new Promise(resolve=>setTimeout(resolve,900));
  }
+ const runStateRes=await client("divar_sync_runs?select=completed_categories,has_errors&run_id=eq."+runId+"&limit=1");
+ if(!runStateRes.ok)return Response.json({error:"ثبت نتیجه دسته در دفتر همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
+ const runStateRows=await runStateRes.json(),runState=runStateRows[0]||{completed_categories:[],has_errors:false};
+ const completedSet=new Set(Array.isArray(runState.completed_categories)?runState.completed_categories:[]);completedSet.add(pageIndex);
+ const runPatch=await client("divar_sync_runs?run_id=eq."+runId,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({completed_categories:[...completedSet].sort((a,b)=>a-b),has_errors:Boolean(runState.has_errors)||errors.length>0})});
+ if(!runPatch.ok)return Response.json({error:"ثبت وضعیت نهایی دسته ناموفق بود."},{status:500,headers:corsHeaders});
  const count=await client("ads?select=id&source=eq.divar&status=eq.pending&limit=1000");let pending:number|null=null;
  if(count.ok)pending=(await count.json()).length;else errors.push("pending count "+count.status);
- return Response.json({city:"مرودشت",page_index:pageIndex,page_count:CATEGORIES.length,page_path:pages[0].path,scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"توضیحات، مشخصات عمومی و تصاویر عمومی آگهی در صورت دسترس‌بودن داخل نیازمندی مرودشت ذخیره می‌شوند. شماره تماس خصوصی از این منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
+ return Response.json({city:"مرودشت",page_index:pageIndex,page_count:CATEGORIES.length,page_path:pages[0].path,scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"آگهی‌های خودکار فقط پس از تکمیل موفق هر ۹ دسته با دیوار تطبیق داده می‌شوند. شماره تماس خصوصی از منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
 });
