@@ -104,20 +104,19 @@ function render(){
  let list=ads.filter(a=>{
   const price=Number(digits(a.price).replace(/\D/g,""))||0,details=a.details&&typeof a.details==="object"?a.details:{};
   const text=[a.title,a.area,a.description,a.seller,a.category,JSON.stringify(details)].join(" ").toLocaleLowerCase("fa");
-  const catOk=Object.entries(categoryFilterValues).every(([key,val])=>{
-   if(!val)return true;const field=(FIELDS[a.category]||[]).find(f=>f[0]===key);if(!field)return true;
-   const actual=String(details[field[1]]??"").toLocaleLowerCase("fa"),wanted=String(val).toLocaleLowerCase("fa");
-   return actual.includes(wanted);
-  });
+  const catOk=Object.entries(categoryFilterValues).every(([key,val])=>{if(!val)return true;const field=(FIELDS[a.category]||[]).find(f=>f[0]===key);if(!field)return true;return String(details[field[1]]??"").toLocaleLowerCase("fa").includes(String(val).toLocaleLowerCase("fa"))});
   return(active==="همه"||a.category===active)&&(!q||text.includes(q))&&(!area||String(a.area||"").includes(area))&&(min===0||price>=min)&&(max===Infinity||price<=max)&&catOk&&(!favoritesOnly||favorites.has(a.id));
  });
  if(sort==="cheap")list.sort((a,b)=>(Number(digits(a.price).replace(/\D/g,""))||Infinity)-(Number(digits(b.price).replace(/\D/g,""))||Infinity));
  else if(sort==="expensive")list.sort((a,b)=>(Number(digits(b.price).replace(/\D/g,""))||0)-(Number(digits(a.price).replace(/\D/g,""))||0));
  else list.sort((a,b)=>b.date-a.date);
  $("#count").textContent=list.length.toLocaleString("fa-IR")+" آگهی";
- $("#ads").innerHTML=list.length?list.map(a=>{const imgs=safeImages(a),cover=imgs[0]?'<img loading="lazy" src="'+esc(photoUrl(imgs[0]))+'" alt="'+esc(a.title)+'">':'<span>'+esc(a.icon||"📦")+"</span>";
- return '<article class="ad" data-id="'+esc(a.id)+'"><div class="photo">'+cover+'<button class="fav '+(favorites.has(a.id)?"on":"")+'" data-fav="'+esc(a.id)+'" aria-label="نشان کردن">♥</button></div><div class="body"><div class="adcat">'+esc(a.category)+(a.source==="divar"?' <span class="source-label">منبع: دیوار</span>':"")+"</div><h3>"+esc(a.title)+'</h3><div class="price">'+esc(a.price||"توافقی")+'</div><div class="meta"><span>📍 '+esc(a.area||"مرودشت")+'</span><span>'+new Date(a.date).toLocaleDateString("fa-IR")+"</span></div></div></article>"
- }).join(""):'<div class="empty">آگهی‌ای با این مشخصات پیدا نشد. فیلترها را تغییر دهید یا پاک کنید.</div>';
+ $("#ads").innerHTML=list.length?list.map(a=>{
+  const imgs=safeImages(a),cover=imgs[0]?'<img loading="lazy" src="'+esc(photoUrl(imgs[0]))+'" alt="'+esc(a.title)+'">':'<div class="photo-empty"><span>'+esc(a.icon||"📦")+'</span><small>تصویری ثبت نشده</small></div>';
+  const phone=digits(a.phone).replace(/\D/g,""),validPhone=/^09\d{9}$/.test(phone);
+  const contact=validPhone?'<a class="ad-contact available" href="tel:'+esc(phone)+'" aria-label="تماس با آگهی‌دهنده">☎ '+esc(phone.replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]))+'</a>':a.source==="divar"?'<span class="ad-contact external">شماره در آگهی اصلی دیوار</span>':'<span class="ad-contact">اطلاعات تماس در جزئیات</span>';
+  return '<article class="ad" data-id="'+esc(a.id)+'"><div class="photo">'+cover+'<div class="photo-shade"></div><span class="ad-badge">'+esc(a.category)+'</span><button class="fav '+(favorites.has(a.id)?"on":"")+'" data-fav="'+esc(a.id)+'" aria-label="نشان کردن">♥</button>'+(imgs.length>1?'<span class="photo-count">▧ '+imgs.length.toLocaleString("fa-IR")+' عکس</span>':"")+'</div><div class="body"><div class="ad-title-row"><h3>'+esc(a.title)+'</h3></div><div class="price-row"><div class="price">'+esc(a.price||"توافقی")+'</div>'+(a.source==="divar"?'<span class="source-label">آگهی دیوار</span>':'<span class="source-label native-label">مرودشت</span>')+'</div><div class="meta"><span>⌖ '+esc(a.area||"مرودشت")+'</span><span>'+new Date(a.date).toLocaleDateString("fa-IR")+'</span></div><div class="ad-card-foot">'+contact+'<span class="ad-open">جزئیات و تماس ←</span></div></div></article>';
+ }).join(""):'<div class="empty"><span>🔎</span><b>آگهی‌ای پیدا نشد</b><small>فیلترها را تغییر بده یا عبارت دیگری جست‌وجو کن.</small></div>';
 }
 async function showMyAds(){
  if(!session?.access_token){$("#accountModal").classList.add("show");return}
@@ -150,15 +149,18 @@ async function markMineSold(id){
  try{await sb("rpc/mark_own_ad_sold",{method:"POST",body:JSON.stringify({p_ad_id:id})});await showMyAds();await loadAds()}catch(e){alert("ثبت وضعیت فروخته‌شده انجام نشد: "+e.message)}
 }
 function showDetails(a){
- const imgs=safeImages(a),gallery=imgs.length?'<div class="gallery">'+imgs.map(p=>'<img loading="lazy" src="'+esc(photoUrl(p))+'" alt="'+esc(a.title)+'">').join("")+"</div>":'<div class="photo detail-placeholder">'+esc(a.icon||"📦")+"</div>";
- const details=a.details&&typeof a.details==="object"?Object.entries(a.details).filter(x=>x[1]).map(([k,v])=>'<div class="detailitem"><b>'+esc(k)+'</b><span>'+esc(v)+"</span></div>").join(""):"";
- const phone=digits(a.phone).replace(/\D/g,""),isOwner=session?.user?.id&&a.owner_id===session.user.id;
+ const imgs=safeImages(a),gallery=imgs.length?'<div class="gallery">'+imgs.map(p=>'<img loading="lazy" src="'+esc(photoUrl(p))+'" alt="'+esc(a.title)+'">').join("")+'</div>':'<div class="photo detail-placeholder"><div class="photo-empty"><span>'+esc(a.icon||"📦")+'</span><small>تصویری ثبت نشده</small></div></div>';
+ const details=a.details&&typeof a.details==="object"?Object.entries(a.details).filter(x=>x[1]).map(([k,v])=>'<div class="detailitem"><b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>').join(""):"";
+ const phone=digits(a.phone).replace(/\D/g,""),validPhone=/^09\d{9}$/.test(phone),isOwner=session?.user?.id&&a.owner_id===session.user.id;
+ const isDivar=a.source==="divar"&&/^https:\/\/(www\.)?divar\.ir\//i.test(a.source_url||"");
+ const contact=validPhone?'<a class="primary call-action" href="tel:'+esc(phone)+'">☎ تماس با آگهی‌دهنده · '+esc(phone.replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]))+'</a><a class="secondary" target="_blank" rel="noopener noreferrer" href="https://wa.me/98'+esc(phone.replace(/^0/,""))+'">واتساپ</a>':isDivar?'<div class="contact-note"><b>شماره تماس در نسخه اصلی دیوار</b><span>برای حفظ حریم خصوصی، شماره پنهان‌شده از دیوار استخراج نمی‌شود. از صفحه اصلی آگهی می‌توانی شماره‌ای را که خود دیوار نمایش می‌دهد ببینی.</span></div><a class="primary" target="_blank" rel="noopener noreferrer" href="'+esc(a.source_url)+'">مشاهده آگهی اصلی و شماره تماس ↗</a>':'<div class="contact-note"><b>شماره تماس ثبت نشده</b><span>برای این آگهی شماره‌ای با اجازه انتشار ثبت نشده است.</span></div>';
  $("#detailModal").classList.add("show");
- $("#detail").innerHTML=gallery+'<h2>'+esc(a.title)+'</h2><div class="price big">'+esc(a.price||"توافقی")+'</div><p class="description">'+esc(a.description||"توضیحی ثبت نشده است.")+'</p><div class="detailgrid"><div class="detailitem"><b>دسته‌بندی</b><span>'+esc(a.category)+'</span></div><div class="detailitem"><b>محدوده</b><span>'+esc(a.area||"مرودشت")+'</span></div><div class="detailitem"><b>آگهی‌دهنده</b><span>'+esc(a.seller||"")+"</span></div>"+details+'</div><div class="actions">'+(phone?'<a class="primary" href="tel:'+esc(phone)+'">تماس با آگهی‌دهنده</a><a class="secondary" target="_blank" rel="noopener" href="https://wa.me/98'+esc(phone.replace(/^0/,''))+'">واتساپ</a>':'')+(session?.access_token&&!isOwner&&a.owner_id?'<button class="secondary" id="startChat">ارسال پیام</button>':'')+'<button class="secondary" id="reportAd">گزارش آگهی</button><button class="secondary" id="shareAd">اشتراک‌گذاری</button></div>';
+ $("#detail").innerHTML=gallery+'<div class="detail-heading"><div><span class="detail-kicker">'+esc(a.category)+(a.source==="divar"?" · منبع دیوار":" · آگهی محلی")+'</span><h2>'+esc(a.title)+'</h2></div><div class="price big">'+esc(a.price||"توافقی")+'</div></div><p class="description">'+esc(a.description||"توضیحی ثبت نشده است.")+'</p><div class="detailgrid"><div class="detailitem"><b>دسته‌بندی</b><span>'+esc(a.category)+'</span></div><div class="detailitem"><b>محدوده</b><span>'+esc(a.area||"مرودشت")+'</span></div><div class="detailitem"><b>آگهی‌دهنده</b><span>'+esc(a.seller||"ثبت نشده")+'</span></div>'+details+'</div><section class="contact-panel"><b>ارتباط با آگهی‌دهنده</b><div class="actions">'+contact+'</div></section><div class="actions secondary-actions">'+(session?.access_token&&!isOwner&&a.owner_id?'<button class="secondary" id="startChat">ارسال پیام</button>':'')+'<button class="secondary" id="reportAd">گزارش آگهی</button><button class="secondary" id="shareAd">اشتراک‌گذاری</button></div>';
  if($("#startChat"))$("#startChat").onclick=async()=>{if(!session?.access_token){$("#accountModal").classList.add("show");return}try{const id=await sb("rpc/open_ad_conversation",{method:"POST",body:JSON.stringify({p_ad_id:a.id})});await openChat(id,a.title)}catch(e){alert("شروع گفت‌وگو ممکن نشد: "+e.message)}};
  $("#reportAd").onclick=()=>{if(!session?.access_token){alert("برای ثبت گزارش محرمانه ابتدا وارد حساب رایگان شوید.");$("#accountModal").classList.add("show");return}$("#reportForm").elements.ad_id.value=a.id;$("#reportModal").classList.add("show")};
  $("#shareAd").onclick=async()=>{const url=location.origin+location.pathname+"?ad="+encodeURIComponent(a.id);if(navigator.share){try{await navigator.share({title:a.title,text:a.description||"آگهی در نیازمندی مرودشت",url})}catch(_){}}else{try{await navigator.clipboard.writeText(url);alert("لینک آگهی کپی شد.")}catch(_){alert(url)}}};
 }
+
 async function loadConversations(){
  if(!session?.access_token){$("#accountModal").classList.add("show");return}
  $("#conversationList").textContent="در حال دریافت پیام‌ها…";$("#messagesModal").classList.add("show");
