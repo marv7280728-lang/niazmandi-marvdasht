@@ -38,7 +38,7 @@ function syncCounters(t){
 }
 divarSyncBtn?.addEventListener("click", async () => {
  if (!token) { toast("ابتدا با حساب مدیر وارد شوید."); return; }
- if (!confirm("آگهی‌های عمومی دیوار شهر مرودشت دریافت و برای بررسی وارد پنل شوند؟")) return;
+ if (!confirm("آگهی‌های جدید و تغییرکرده دریافت و آگهی‌های حذف‌شده دیوار پس از بررسی کامل از نیازمندی‌ها پاک شوند؟")) return;
  divarSyncBtn.disabled=true;
  divarSyncBtn.innerHTML='<span class="sync-spinner"></span><span>بروزرسانی در حال اجراست…</span>';
  const output=document.querySelector("#divarSyncResult");
@@ -87,6 +87,7 @@ divarSyncBtn?.addEventListener("click", async () => {
    totals.removed=Number(finalizeData.removed||0);
    if(Number(finalizeData.image_cleanup_errors||0))totals.errors.push("پاک‌سازی "+finalizeData.image_cleanup_errors+" تصویر قدیمی با خطا روبه‌رو شد.");
   }
+  if(!success){try{await fetch(URL+"/functions/v1/divar-marvdasht-sync",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action:"abort",runId,runStartedAt})})}catch(_){}}
   document.querySelector("#syncProgressTitle").textContent=success?"بروزرسانی آگهی‌ها با موفقیت کامل شد":"بروزرسانی پایان یافت؛ پاک‌سازی انجام نشد";
   document.querySelector("#syncProgressSubtitle").textContent=success?"آگهی‌های جدید، تغییرات و موارد حذف‌شده دیوار همگام شدند.":"به‌دلیل خطا، هیچ آگهی قدیمی به‌صورت خودکار حذف نشد.";
   document.querySelector("#syncSpinner").classList.add("done");
@@ -110,12 +111,13 @@ divarSyncBtn?.addEventListener("click", async () => {
   toast(success?"بروزرسانی آگهی‌ها کامل شد.":"بروزرسانی ناقص بود؛ پاک‌سازی انجام نشد.");
   await load();
  }catch(error){
+  try{await fetch(URL+"/functions/v1/divar-marvdasht-sync",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action:"abort",runId,runStartedAt})})}catch(_){}
   document.querySelector("#syncProgressTitle").textContent="عملیات متوقف شد";
   document.querySelector("#syncProgressSubtitle").textContent="ارتباط قطع شد یا خطای پیش‌بینی‌نشده رخ داد.";
   document.querySelector("#syncSpinner").classList.add("done");
   const completion=document.querySelector("#syncCompletion");completion.classList.remove("hidden");completion.classList.add("warn");completion.textContent="خطا: "+error.message;
-  output.textContent="دریافت انجام نشد: "+error.message;
-  err("خطا در دریافت خودکار دیوار: "+error.message);
+  output.textContent="بروزرسانی انجام نشد: "+error.message;
+  err("خطا در بروزرسانی خودکار دیوار: "+error.message);
  }finally{
   divarSyncBtn.disabled=false;
   divarSyncBtn.innerHTML='<span class="sync-start-icon">↻</span><span>بروزرسانی دوباره آگهی‌ها</span>';
