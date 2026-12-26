@@ -153,13 +153,21 @@ Deno.serve(async(req:Request)=>{
  const startedMs=Date.parse(runStartedAt),age=Date.now()-startedMs;
  if(!Number.isFinite(startedMs)||age < -60000||age > 4*60*60*1000)return Response.json({error:"زمان اجرای همگام‌سازی معتبر نیست یا منقضی شده است."},{status:400,headers:corsHeaders});
  if(body?.action==="finalize"){
-  const runRes=await client("divar_sync_runs?select=run_id,started_at,completed_categories,has_errors,finalized_at&run_id=eq."+runId+"&limit=1");
+  const runRes=await client("divar_sync_runs?select=run_id,started_at,completed_categories,category_scanned,has_errors,finalized_at&run_id=eq."+runId+"&limit=1");
   if(!runRes.ok)return Response.json({error:"خواندن وضعیت همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
   const runRows=await runRes.json(),run=runRows[0];
   if(!run)return Response.json({error:"اجرای همگام‌سازی پیدا نشد."},{status:404,headers:corsHeaders});
   if(run.finalized_at)return Response.json({error:"این اجرا قبلاً نهایی شده است."},{status:409,headers:corsHeaders});
+  if(Math.abs(Date.parse(run.started_at)-startedMs)>1000)return Response.json({error:"زمان شروع با شناسه اجرا مطابقت ندارد."},{status:409,headers:corsHeaders});
   const completed=new Set(Array.isArray(run.completed_categories)?run.completed_categories:[]);
   if(run.has_errors||CATEGORIES.some((_,i)=>!completed.has(i)))return Response.json({error:"همه ۹ دسته با موفقیت بررسی نشده‌اند؛ پاک‌سازی لغو شد.",completed_categories:[...completed],has_errors:run.has_errors},{status:409,headers:corsHeaders});
+  const categoryScanned=Array.isArray(run.category_scanned)?run.category_scanned:Array(9).fill(0);
+  const scannedTotal=categoryScanned.reduce((sum:number,n:number)=>sum+Number(n||0),0);
+  const managedCountRes=await client("ads?select=id&source_sync_managed=eq.true&limit=5000");
+  if(!managedCountRes.ok)return Response.json({error:"بررسی تعداد آگهی‌های قبلی ناموفق بود."},{status:500,headers:corsHeaders});
+  const managedCount=(await managedCountRes.json()).length;
+  const minimumExpected=Math.max(10,Math.ceil(managedCount*0.2));
+  if(scannedTotal<minimumExpected)return Response.json({error:"تعداد آگهی‌های شناسایی‌شده غیرعادی کم است؛ برای جلوگیری از حذف اشتباهی پاک‌سازی لغو شد.",scanned_total:scannedTotal,minimum_expected:minimumExpected},{status:409,headers:corsHeaders});
   const cutoff=encodeURIComponent(run.started_at);
   const staleRes=await client("ads?select=id,image_paths&source_sync_managed=eq.true&source_updated_at=lt."+cutoff+"&limit=5000");
   if(!staleRes.ok)return Response.json({error:"شناسایی آگهی‌های حذف‌شده ناموفق بود: "+staleRes.status},{status:500,headers:corsHeaders});
@@ -188,7 +196,7 @@ Deno.serve(async(req:Request)=>{
  let runRows=await runLookup.json(),run=runRows[0];
  if(!run){
   if(pageIndex!==0)return Response.json({error:"اجرای همگام‌سازی باید از مرحله اول آغاز شود."},{status:409,headers:corsHeaders});
-  const activeRes=await client("divar_sync_runs?select=run_id&finalized_at=is.null&started_at=gt."+encodeURIComponent(new Date(Date.now()-4*60*60*1000).toISOString())+"&limit=20");
+  const activeRes=await client("divar_sync_runs?select=run_id&finalized_at=is.null&has_errors=eq.false&started_at=gt."+encodeURIComponent(new Date(Date.now()-45*60*1000).toISOString())+"&limit=20");
   if(!activeRes.ok)return Response.json({error:"بررسی اجرای همگام‌سازی قبلی ناموفق بود."},{status:500,headers:corsHeaders});
   const active=await activeRes.json();
   if(active.some((x:any)=>x.run_id!==runId))return Response.json({error:"یک همگام‌سازی دیگر هنوز باز است؛ ابتدا همان اجرا را کامل کنید."},{status:409,headers:corsHeaders});
@@ -256,11 +264,12 @@ Deno.serve(async(req:Request)=>{
   }catch(e){errors.push(page.path+": "+String(e).slice(0,160));}
   await new Promise(resolve=>setTimeout(resolve,900));
  }
- const runStateRes=await client("divar_sync_runs?select=completed_categories,has_errors&run_id=eq."+runId+"&limit=1");
+ const runStateRes=await client("divar_sync_runs?select=completed_categories,category_scanned,has_errors&run_id=eq."+runId+"&limit=1");
  if(!runStateRes.ok)return Response.json({error:"ثبت نتیجه دسته در دفتر همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
- const runStateRows=await runStateRes.json(),runState=runStateRows[0]||{completed_categories:[],has_errors:false};
+ const runStateRows=await runStateRes.json(),runState=runStateRows[0]||{completed_categories:[],category_scanned:Array(9).fill(0),has_errors:false};
  const completedSet=new Set(Array.isArray(runState.completed_categories)?runState.completed_categories:[]);completedSet.add(pageIndex);
- const runPatch=await client("divar_sync_runs?run_id=eq."+runId,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({completed_categories:[...completedSet].sort((a,b)=>a-b),has_errors:Boolean(runState.has_errors)||errors.length>0})});
+ const categoryScanned=Array.isArray(runState.category_scanned)?[...runState.category_scanned]:Array(9).fill(0);categoryScanned[pageIndex]=scanned;
+ const runPatch=await client("divar_sync_runs?run_id=eq."+runId,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({completed_categories:[...completedSet].sort((a,b)=>a-b),category_scanned:categoryScanned,has_errors:Boolean(runState.has_errors)||errors.length>0})});
  if(!runPatch.ok)return Response.json({error:"ثبت وضعیت نهایی دسته ناموفق بود."},{status:500,headers:corsHeaders});
  const count=await client("ads?select=id&source=eq.divar&status=eq.pending&limit=1000");let pending:number|null=null;
  if(count.ok)pending=(await count.json()).length;else errors.push("pending count "+count.status);
