@@ -33,7 +33,7 @@
 .sync-stage.ok i{background:#d7efe0;color:#176346}
 .sync-stage.fail{background:#fff4f1;border-color:#f2d8d1;color:#a34336}
 .sync-stage.fail i{background:#f9e1dc;color:#a34336}
-.sync-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:12px}
+.sync-metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:12px}
 .sync-metrics>div{padding:9px 6px;border-radius:10px;background:#f5f8f6;text-align:center}
 .sync-metrics small{display:block;color:#87938b;font-size:9px}
 .sync-metrics b{display:block;color:#173f30;font-size:17px;margin-top:3px;font-variant-numeric:tabular-nums}
