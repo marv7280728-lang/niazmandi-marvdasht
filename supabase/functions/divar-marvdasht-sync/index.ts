@@ -146,8 +146,12 @@ Deno.serve(async(req:Request)=>{
  try{const payload=JSON.parse(atob(auth.slice(7).split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));if(payload.role!=="authenticated"||payload.app_metadata?.role!=="admin")return Response.json({error:"Admin role required"},{status:403,headers:corsHeaders});}
  catch{return Response.json({error:"Invalid session"},{status:401,headers:corsHeaders});}
  const client=(path:string,init:RequestInit={})=>fetch(url+"/rest/v1/"+path,{...init,headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",...(init.headers||{})}});
+ const body=await req.json().catch(()=>({}));
+ const pageIndex=Number.isInteger(body?.pageIndex)?Number(body.pageIndex):-1;
+ if(pageIndex<0||pageIndex>=CATEGORIES.length)return Response.json({error:"pageIndex نامعتبر است."},{status:400,headers:corsHeaders});
+ const pages=[CATEGORIES[pageIndex]];
  let inserted=0,updated=0,unchanged=0,scanned=0,imagesSaved=0,imagesMissing=0,descriptionsFetched=0,specificationsFetched=0,categoriesMapped=0;const errors:string[]=[];const seen=new Set<string>();
- for(const page of CATEGORIES){
+ for(const page of pages){
   try{
    const response=await fetch(CITY_URL+page.path,{headers});if(!response.ok){errors.push(page.path+": HTTP "+response.status);continue;}
    const html=await response.text();
@@ -191,7 +195,7 @@ Deno.serve(async(req:Request)=>{
      if(ins.ok){const rows=await ins.json();if(Array.isArray(rows)&&rows.length){inserted++;adId=rows[0].id;shouldSave=true;}else unchanged++;}
      else {const raw=await ins.text();let msg=raw;try{const e=JSON.parse(raw);msg=[e.code,e.message,e.details].filter(Boolean).join(" | ")||raw;}catch{}errors.push(externalId+": insert "+ins.status+" "+msg.slice(0,260));}
     }
-    if(adId&&(shouldSave||(detail?.images?.length||0)>1)){
+    if(adId&&shouldSave){
      try{
       const sources=(detail?.images?.length?detail.images:[imageCandidate(item.chunk)].filter(Boolean)).slice(0,5);
       const paths:string[]=[];
@@ -206,5 +210,5 @@ Deno.serve(async(req:Request)=>{
  }
  const count=await client("ads?select=id&source=eq.divar&status=eq.pending&limit=1000");let pending:number|null=null;
  if(count.ok)pending=(await count.json()).length;else errors.push("pending count "+count.status);
- return Response.json({city:"مرودشت",scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"توضیحات، مشخصات عمومی و تصاویر عمومی آگهی در صورت دسترس‌بودن داخل نیازمندی مرودشت ذخیره می‌شوند. شماره تماس خصوصی از این منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
+ return Response.json({city:"مرودشت",page_index:pageIndex,page_count:CATEGORIES.length,page_path:pages[0].path,scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"توضیحات، مشخصات عمومی و تصاویر عمومی آگهی در صورت دسترس‌بودن داخل نیازمندی مرودشت ذخیره می‌شوند. شماره تماس خصوصی از این منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
 });
