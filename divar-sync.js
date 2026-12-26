@@ -7,12 +7,12 @@ function syncProgressInit(){
  box.classList.remove("hidden");
  document.querySelector("#syncCompletion").classList.add("hidden");
  document.querySelector("#syncSpinner").classList.remove("done");
- document.querySelector("#syncProgressTitle").textContent="دریافت آگهی‌های مرودشت آغاز شد";
- document.querySelector("#syncProgressSubtitle").textContent="پیشرفت بر اساس پایان واقعی هر مرحله محاسبه می‌شود.";
+ document.querySelector("#syncProgressTitle").textContent="بروزرسانی آگهی‌های مرودشت آغاز شد";
+ document.querySelector("#syncProgressSubtitle").textContent="آگهی‌های جدید، تغییرات و آگهی‌های حذف‌شده دیوار بررسی می‌شوند.";
  document.querySelector("#syncCurrentLabel").textContent="در حال آماده‌سازی…";
  document.querySelector("#syncStages").innerHTML=syncLabels.map((x,i)=>'<div class="sync-stage" data-sync-stage="'+i+'"><i>'+faNum(i+1)+'</i><span>'+x+'</span></div>').join("");
  syncProgressSet(0,0,"آماده شروع");
- ["syncScanned","syncInserted","syncUpdated","syncImages"].forEach(id=>document.querySelector("#"+id).textContent="۰");
+ ["syncScanned","syncInserted","syncUpdated","syncRemoved","syncImages"].forEach(id=>document.querySelector("#"+id).textContent="۰");
 }
 function syncProgressSet(done,total,label){
  const pct=total>0?Math.round(done/total*100):0;
@@ -33,29 +33,30 @@ function syncCounters(t){
  document.querySelector("#syncScanned").textContent=faNum(t.scanned);
  document.querySelector("#syncInserted").textContent=faNum(t.inserted);
  document.querySelector("#syncUpdated").textContent=faNum(t.updated);
+ document.querySelector("#syncRemoved").textContent=faNum(t.removed);
  document.querySelector("#syncImages").textContent=faNum(t.images_saved);
 }
 divarSyncBtn?.addEventListener("click", async () => {
  if (!token) { toast("ابتدا با حساب مدیر وارد شوید."); return; }
  if (!confirm("آگهی‌های عمومی دیوار شهر مرودشت دریافت و برای بررسی وارد پنل شوند؟")) return;
  divarSyncBtn.disabled=true;
- divarSyncBtn.innerHTML='<span class="sync-spinner"></span><span>دریافت در حال اجراست…</span>';
+ divarSyncBtn.innerHTML='<span class="sync-spinner"></span><span>بروزرسانی در حال اجراست…</span>';
  const output=document.querySelector("#divarSyncResult");
- const totals={scanned:0,inserted:0,updated:0,unchanged_or_non_pending:0,descriptions_fetched:0,specifications_fetched:0,categories_mapped:0,images_saved:0,images_missing_or_unavailable:0,errors:[],pending_divar_ads:0};
- const pageCount=syncLabels.length;
+ const totals={scanned:0,inserted:0,updated:0,removed:0,unchanged_or_non_pending:0,descriptions_fetched:0,specifications_fetched:0,categories_mapped:0,images_saved:0,images_missing_or_unavailable:0,errors:[],pending_divar_ads:0};
+ const pageCount=syncLabels.length,runId=crypto.randomUUID(),runStartedAt=new Date().toISOString();
  let completed=0;
  syncProgressInit();
  try{
   for(let pageIndex=0;pageIndex<pageCount;pageIndex++){
    syncStageState(pageIndex,"active");
-   document.querySelector("#syncProgressTitle").textContent="در حال دریافت آگهی‌ها";
+   document.querySelector("#syncProgressTitle").textContent="در حال بروزرسانی آگهی‌ها";
    document.querySelector("#syncProgressSubtitle").textContent="مرحله "+faNum(pageIndex+1)+" از "+faNum(pageCount)+" · دسته "+syncLabels[pageIndex];
    syncProgressSet(completed,pageCount,"در حال دریافت دسته «"+syncLabels[pageIndex]+"»…");
    output.textContent="در حال پردازش دسته «"+syncLabels[pageIndex]+"»؛ لطفاً صفحه را نبندید.";
    let data=null,lastError=null;
    for(let attempt=0;attempt<2;attempt++){
     try{
-     const response=await fetch(URL+"/functions/v1/divar-marvdasht-sync",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({pageIndex})});
+     const response=await fetch(URL+"/functions/v1/divar-marvdasht-sync",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({pageIndex,runId,runStartedAt})});
      const raw=await response.text();let parsed={};
      try{parsed=raw?JSON.parse(raw):{}}catch{parsed={error:raw.slice(0,250)}}
      if(!response.ok)throw new Error(parsed.error||"HTTP "+response.status);
@@ -75,18 +76,29 @@ divarSyncBtn?.addEventListener("click", async () => {
    syncCounters(totals);
    syncProgressSet(completed,pageCount,"مرحله «"+syncLabels[pageIndex]+"» "+(data?"پایان یافت.":"با خطا متوقف شد."));
   }
-  const success=totals.errors.length===0;
-  document.querySelector("#syncProgressTitle").textContent=success?"دریافت آگهی‌ها با موفقیت کامل شد":"دریافت پایان یافت؛ نیازمند بررسی خطاها";
-  document.querySelector("#syncProgressSubtitle").textContent=success?"تمام دسته‌های شهر مرودشت بررسی شدند.":"همه مراحل تلاش شدند؛ بعضی موارد به‌درستی دریافت نشدند.";
+  let success=totals.errors.length===0;
+  if(success){
+   document.querySelector("#syncProgressTitle").textContent="در حال نهایی‌سازی و تطبیق آگهی‌ها";
+   document.querySelector("#syncProgressSubtitle").textContent="۹ دسته با موفقیت بررسی شدند؛ در حال حذف آگهی‌هایی که دیگر در دیوار نیستند…";
+   syncProgressSet(pageCount,pageCount,"در حال تطبیق و پاک‌سازی آگهی‌های حذف‌شده…");
+   const finalizeResponse=await fetch(URL+"/functions/v1/divar-marvdasht-sync",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action:"finalize",runId,runStartedAt})});
+   const finalizeRaw=await finalizeResponse.text();let finalizeData={};try{finalizeData=finalizeRaw?JSON.parse(finalizeRaw):{}}catch{finalizeData={error:finalizeRaw.slice(0,250)}}
+   if(!finalizeResponse.ok)throw new Error(finalizeData.error||"نهایی‌سازی ناموفق بود: HTTP "+finalizeResponse.status);
+   totals.removed=Number(finalizeData.removed||0);
+   if(Number(finalizeData.image_cleanup_errors||0))totals.errors.push("پاک‌سازی "+finalizeData.image_cleanup_errors+" تصویر قدیمی با خطا روبه‌رو شد.");
+  }
+  document.querySelector("#syncProgressTitle").textContent=success?"بروزرسانی آگهی‌ها با موفقیت کامل شد":"بروزرسانی پایان یافت؛ پاک‌سازی انجام نشد";
+  document.querySelector("#syncProgressSubtitle").textContent=success?"آگهی‌های جدید، تغییرات و موارد حذف‌شده دیوار همگام شدند.":"به‌دلیل خطا، هیچ آگهی قدیمی به‌صورت خودکار حذف نشد.";
   document.querySelector("#syncSpinner").classList.add("done");
   const completion=document.querySelector("#syncCompletion");
   completion.classList.remove("hidden","warn");
   if(!success)completion.classList.add("warn");
-  completion.textContent=success?"✓ دریافت ۹ مرحله کامل شد؛ آگهی‌های جدید در صف بررسی مدیر قرار گرفتند.":"⚠ عملیات به پایان رسید، اما "+faNum(totals.errors.length)+" خطا ثبت شد. موارد خطادار را بررسی کنید؛ آگهی‌های موفق حفظ شده‌اند.";
+  completion.textContent=success?"✓ ۹ دسته کامل شد؛ "+faNum(totals.inserted)+" آگهی جدید، "+faNum(totals.updated)+" بروزرسانی و "+faNum(totals.removed)+" آگهی حذف‌شده از دیوار پاک‌سازی شد.":"⚠ "+faNum(totals.errors.length)+" خطا ثبت شد؛ برای جلوگیری از حذف اشتباهی، پاک‌سازی آگهی‌های قدیمی انجام نشد.";
   output.textContent="شهر: مرودشت"+
    "\nآگهی‌های بررسی‌شده: "+totals.scanned+
    "\nآگهی‌های تازه ثبت‌شده: "+totals.inserted+
    "\nآگهی‌های به‌روزرسانی‌شده: "+totals.updated+
+   "\nآگهی‌های حذف‌شده از دیوار و پاک‌سازی‌شده: "+totals.removed+
    "\nتوضیحات دریافت‌شده: "+totals.descriptions_fetched+
    "\nمشخصات اختصاصی دریافت‌شده: "+totals.specifications_fetched+
    "\nدسته‌بندی‌های تشخیص‌داده‌شده: "+totals.categories_mapped+
@@ -95,7 +107,7 @@ divarSyncBtn?.addEventListener("click", async () => {
    "\nعکس‌های در دسترس نبود: "+totals.images_missing_or_unavailable+
    "\nدر انتظار بررسی: "+totals.pending_divar_ads+
    (totals.errors.length?"\nخطاها: "+totals.errors.slice(0,20).join(" | "):"\nتمام ۹ مرحله با موفقیت پایان یافت.");
-  toast(success?"دریافت آگهی‌ها کامل شد.":"دریافت با چند خطا پایان یافت.");
+  toast(success?"بروزرسانی آگهی‌ها کامل شد.":"بروزرسانی ناقص بود؛ پاک‌سازی انجام نشد.");
   await load();
  }catch(error){
   document.querySelector("#syncProgressTitle").textContent="عملیات متوقف شد";
@@ -106,6 +118,6 @@ divarSyncBtn?.addEventListener("click", async () => {
   err("خطا در دریافت خودکار دیوار: "+error.message);
  }finally{
   divarSyncBtn.disabled=false;
-  divarSyncBtn.innerHTML='<span class="sync-start-icon">↻</span><span>شروع دریافت دوباره آگهی‌ها</span>';
+  divarSyncBtn.innerHTML='<span class="sync-start-icon">↻</span><span>بروزرسانی دوباره آگهی‌ها</span>';
  }
 });
