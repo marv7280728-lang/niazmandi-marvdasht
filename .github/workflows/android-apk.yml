@@ -12,6 +12,8 @@ on:
       - "app.js"
       - "app.css"
       - "sw.js"
+      - "divar-sync.js"
+      - "supabase/functions/**"
       - "supabase/migrations/**"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
