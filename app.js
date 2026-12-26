@@ -209,3 +209,25 @@ $("#photos")?.form?.addEventListener("submit",e=>{if(photos.length&&!session?.ac
 const oldUpdateAccountUI=updateAccountUI;
 updateAccountUI=function(){oldUpdateAccountUI();const b=$("#messagesButton");if(b)b.hidden=!session?.access_token};
 renderCategoryFilters();savedSearchRefresh();updateAccountUI();
+
+
+/* Mobile-first marketplace navigation and quick discovery. */
+(function(){
+ const nav=$("#bottomNav");
+ if(nav)nav.addEventListener("click",e=>{
+  const b=e.target.closest("[data-nav]");if(!b)return;
+  nav.querySelectorAll("[data-nav]").forEach(x=>x.classList.toggle("active",x===b));
+  const action=b.dataset.nav;
+  if(action==="home"){favoritesOnly=false;active="همه";categories();const ff=$("#favoriteFilter");if(ff)ff.classList.remove("active");render();window.scrollTo({top:0,behavior:"smooth"});}
+  else if(action==="favorites"){favoritesOnly=true;active="همه";categories();const ff=$("#favoriteFilter");if(ff)ff.classList.add("active");render();document.querySelector("#ads")?.scrollIntoView({behavior:"smooth",block:"start"});}
+  else if(action==="post")$("#new")?.click();
+  else if(action==="messages")loadConversations();
+  else if(action==="account"){if(session?.access_token)showMyAds();else $("#accountModal")?.classList.add("show");}
+ });
+ const quick=$("#quickSearch");
+ if(quick)quick.addEventListener("click",e=>{
+  const b=e.target.closest("[data-q]");if(!b)return;
+  $("#q").value=b.dataset.q;active="همه";favoritesOnly=false;categories();render();
+  document.querySelector("#ads")?.scrollIntoView({behavior:"smooth",block:"start"});
+ });
+})();
