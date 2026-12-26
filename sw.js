@@ -1,4 +1,4 @@
-const CACHE = "niazmandi-marvdasht-v20";
+const CACHE = "niazmandi-marvdasht-v21";
 const SHELL = ["./", "./index.html", "./app.js", "./app.css", "./admin.html", "./admin.css", "./admin.js", "./divar-sync.js", "./manifest.webmanifest", "./icons/icon.svg"];
 
 self.addEventListener("install", event => {
@@ -36,10 +36,11 @@ self.addEventListener("fetch", event => {
   const isShellAsset = SHELL.some(path => new URL(path, self.registration.scope).pathname === url.pathname);
   if (!isShellAsset) return;
 
+  // Always prefer the latest deployed app shell; use cache only when offline.
   event.respondWith(
-    caches.match(request).then(cached => cached || fetch(request).then(response => {
+    fetch(request).then(response => {
       if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
       return response;
-    }))
+    }).catch(() => caches.match(request))
   );
 });
