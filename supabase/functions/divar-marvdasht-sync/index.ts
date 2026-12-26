@@ -1,0 +1,198 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+const corsHeaders = {"Access-Control-Allow-Origin":"https://marv7280728-lang.github.io","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+const CITY_URL = "https://divar.ir/s/marvdasht";
+const CATEGORIES = [
+  {path:"",category:"سایر"},{path:"/real-estate",category:"املاک"},{path:"/vehicles",category:"خودرو و موتور"},
+  {path:"/digital-goods",category:"موبایل و دیجیتال"},{path:"/home-kitchen",category:"خانه و زندگی"},
+  {path:"/services",category:"خدمات"},{path:"/jobs",category:"استخدام"},{path:"/personal",category:"خرید و فروش"},{path:"/industrial",category:"سایر"}
+];
+const headers = {"User-Agent":"Mozilla/5.0 (compatible; MarvdashtListingsBot/1.2; +https://github.com/marv7280728-lang/niazmandi-marvdasht)","Accept-Language":"fa-IR,fa;q=0.9","Referer":"https://divar.ir/"};
+function decodeEntities(value:string):string {
+ const named:Record<string,string>={nbsp:" ",amp:"&",quot:'"',apos:"'",lt:"<",gt:">",zwnj:"\u200c",zwj:"\u200d"};
+ return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(whole,entity:string)=>{
+  if(entity[0]==="#"){const hex=entity[1]?.toLowerCase()==="x";const n=Number.parseInt(entity.slice(hex?2:1),hex?16:10);return Number.isFinite(n)&&n>=0&&n<=0x10ffff?String.fromCodePoint(n):" ";}
+  return named[entity.toLowerCase()]??" ";
+ });
+}
+function clean(value:string):string {
+ return decodeEntities(String(value||"")).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]*>/g," ").replace(/[\u200b-\u200f\uFEFF]/g,"").replace(/\s+/g," ").trim();
+}
+function categoryFor(text:string,fallback:string):string {
+ const t=text.toLocaleLowerCase("fa");
+ if(/استخدام|کارمند|نیروى? کار|نیروی کار|شغل|منشی|کارگر|همکار|حقوق ماهانه/.test(t))return "استخدام";
+ if(/پراید|پژو|سمند|دنا|تارا|تیبا|ساینا|شاهین|خودرو|موتورسیکلت|موتور سیکلت|مینی کراس|لنت ترمز|قطعات خودرو|یدکى خودرو|یدکی خودرو|لاستیک خودرو|باتری خودرو/.test(t))return "خودرو و موتور";
+ if(/موبایل|گوشی|لپ.?تاپ|کامپیوتر|رایانه|پرینتر|اسکنر|چاپگر|کپی|فکس|تبلت|مانیتور|پلی.?استیشن|ایکس.?باکس|قطعات کامپیوتر|تجهیزات شبکه/.test(t))return "موبایل و دیجیتال";
+ if(/آپارتمان|ویلا|زمین مسکونی|زمین تجاری|مغازه|ملک|مسکن|رهن|اجاره|دفتر کار|خانه ویلایی|باغچه|سوله/.test(t))return "املاک";
+ if(/کود|سم کشاورزی|بذر|تراکتور|کمباین|ادوات کشاورزی|نهاده کشاورزی|محصول کشاورزی|پیاز|گندم|جو|ذرت|چغندر|باگاس|کاه/.test(t))return "کشاورزی";
+ if(/مبل|یخچال|فرش|اجاق|ظرف|آشپزخانه|ماشین لباسشویی|جاروبرقی|تلویزیون|میز ناهارخورى|سرویس خواب/.test(t))return "خانه و زندگی";
+ if(/تعمیر|نصب|جوشکارى|جوشکاری|لوله.?کشی|برقکار|قالیشویی|باربری|خدمات فنی|سرویس کولر/.test(t))return "خدمات";
+ if(/لوازم آرایشی|پوشاک|لباس|کفش|کیف|زیورآلات|طلا|النگو|ساعت|اسباب.?بازی/.test(t))return "خرید و فروش";
+ return fallback;
+}
+function categoryFromDivar(data:any,fallback:string,title:string):string {
+ const slug=String(data.category||data.seo?.post_seo_schema?.category||"").toLowerCase();
+ const crumbs=(data.seo?.bread_crumb||[]).map((x:any)=>clean(x.name||"")).join(" ");
+ const s=slug+" "+crumbs+" "+title;
+ if(/real[-_ ]?estate|property|املاک|مسکن|آپارتمان|زمین/.test(s))return "املاک";
+ if(/vehicles|vehicle|cars|car-|motorcycle|motorbike|خودرو|موتور سیکلت/.test(s))return "خودرو و موتور";
+ if(/jobs|employment|job-|استخدام|شغل/.test(s))return "استخدام";
+ if(/services|service-|خدمات/.test(s))return "خدمات";
+ if(/agri|farm|agriculture|کشاورزی|نهاده/.test(s))return "کشاورزی";
+ if(/electronic-devices|mobile|computer|printer|scaner|scanner|digital|موبایل|رایانه|پرینتر|اسکنر/.test(s))return "موبایل و دیجیتال";
+ if(/home-kitchen|home-appliance|furniture|خانه و زندگی|لوازم خانه/.test(s))return "خانه و زندگی";
+ if(/personal|fashion|clothing|personal-goods|خرید و فروش|پوشاک/.test(s))return "خرید و فروش";
+ return categoryFor(s,fallback);
+}
+function imageCandidate(chunk:string):string|null {
+ const tags=chunk.match(/<img\b[^>]*>/gi)||[];
+ for(const tag of tags){
+  const values:string[]=[];
+  for(const key of ["data-src","data-lazy-src","data-original","src"]){
+   const m=tag.match(new RegExp("\\b"+key+"\\s*=\\s*([\"'])(.*?)\\1","i"));
+   if(m?.[2])values.push(m[2]);
+  }
+  const ss=tag.match(/\bsrcset\s*=\s*(["'])(.*?)\1/i);
+  if(ss?.[2])values.push(...ss[2].split(",").map(x=>x.trim().split(/\s+/)[0]).reverse());
+  for(let raw of values){
+   raw=decodeEntities(raw).replace(/\\\//g,"/").trim();
+   if(!raw||raw.startsWith("data:")||raw.startsWith("blob:"))continue;
+   try{
+    const u=new URL(raw,CITY_URL);
+    if(u.protocol!=="https:")continue;
+    const host=u.hostname.toLowerCase();
+    if(!(host==="divarcdn.com"||host.endsWith(".divarcdn.com")||host==="divar.ir"||host.endsWith(".divar.ir")))continue;
+    return u.toString();
+   }catch{}
+  }
+ }
+ return null;
+}
+async function saveImageUrl(src:string,adId:string,externalId:string,index:number,baseUrl:string,service:string):Promise<string|null>{
+ if(!src)return null;
+ try{
+  const u=new URL(src);const host=u.hostname.toLowerCase();
+  if(u.protocol!=="https:"||!(host==="divarcdn.com"||host.endsWith(".divarcdn.com")))return null;
+  const r=await fetch(u.toString(),{headers});
+  if(!r.ok)return null;
+  const mime=(r.headers.get("content-type")||"").split(";")[0].toLowerCase();
+  const ext=mime==="image/webp"?"webp":mime==="image/png"?"png":mime==="image/jpeg"?"jpg":null;
+  if(!ext)return null;
+  const bytes=new Uint8Array(await r.arrayBuffer());
+  if(!bytes.length||bytes.length>5*1024*1024)return null;
+  const path=adId+"/"+externalId+"-"+index+"."+ext;
+  const put=await fetch(baseUrl+"/storage/v1/object/ad-images/"+path,{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":mime,"x-upsert":"true","cache-control":"31536000"},body:bytes});
+  if(!put.ok)throw new Error("storage "+put.status+" "+(await put.text()).slice(0,120));
+  return path;
+ }catch(e){throw e;}
+}
+async function fetchDivarDetail(token:string):Promise<{title:string;description:string;price:string;area:string;category:string;details:Record<string,string>;images:string[]}|null>{
+ try{
+  const r=await fetch("https://api.divar.ir/v8/posts-v2/web/"+encodeURIComponent(token),{headers});
+  if(!r.ok)return null;
+  const data=await r.json();const out={title:"",description:"",price:"",area:"",category:"",details:{} as Record<string,string>,images:[] as string[]};let pendingKey:string|undefined;
+  for(const section of (data.sections||[])){
+   for(const widget of (section.widgets||[])){
+    const d=widget.data||{};
+    if(widget.widget_type==="LEGEND_TITLE_ROW"&&d.title)out.title=clean(d.title).slice(0,100);
+    if(widget.widget_type==="EXPANDABLE_SECTION"&&d.title&&!out.area){
+     const m=clean(d.title).match(/در\s+مرودشت[،,]?\s*(.+?)(?:\s*·|$)/);
+     if(m)out.area=clean(m[1]).slice(0,80);
+    }
+    if(widget.widget_type==="DESCRIPTION_ROW"&&section.section_name==="DESCRIPTION"&&d.text)out.description=clean(d.text).slice(0,5000);
+    if(widget.widget_type==="IMAGE_CAROUSEL"&&Array.isArray(d.items)){
+     for(const item of d.items){const u=item?.image?.url;if(typeof u==="string"&&u.startsWith("https://")&&!out.images.includes(u))out.images.push(u);}
+    }
+    if(section.section_name==="LIST_DATA"){
+     if(widget.widget_type==="UNEXPANDABLE_ROW"&&d.title&&d.value){
+      const k=clean(d.title),v=clean(d.value);
+      if(k==="قیمت")out.price=v;
+      else out.details[k]=v;
+     }
+     if(widget.widget_type==="DESCRIPTION_ROW"&&d.text)pendingKey=clean(d.text);
+     if(widget.widget_type==="WRAPPER_ROW"&&pendingKey&&Array.isArray(d.chip_list?.chips)){
+      const vals=d.chip_list.chips.map((x:any)=>clean(x.text)).filter(Boolean);
+      if(vals.length)out.details[pendingKey]=vals.join("، ");
+      pendingKey=undefined;
+     }
+    }
+   }
+  }
+  const seo=data.seo?.post_seo_schema||{};
+  if(!out.title)out.title=clean(seo.name||"");
+  if(!out.description)out.description=clean(seo.description||"").slice(0,5000);
+  out.category=categoryFromDivar(data,"",out.title);
+  if(!out.price&&seo.offers?.price)out.price=Number(seo.offers.price).toLocaleString("en-US")+" تومان";
+  if(!out.area)out.area=clean(data.seo?.web_info?.district_persian||"");
+  if(!out.images.length&&seo.image)out.images.push(seo.image);
+  out.images=out.images.filter((u:string)=>{try{const x=new URL(u);return x.protocol==="https:"&&(x.hostname==="divarcdn.com"||x.hostname.endsWith(".divarcdn.com"));}catch{return false;}}).slice(0,5);
+  return out;
+ }catch(e){return null;}
+}
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:corsHeaders});
+ if(req.method!=="POST")return new Response("Method not allowed",{status:405,headers:corsHeaders});
+ const auth=req.headers.get("Authorization")||"",key=req.headers.get("apikey")||"",url=Deno.env.get("SUPABASE_URL")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+ if(!auth.startsWith("Bearer ")||!key)return Response.json({error:"Unauthorized"},{status:401,headers:corsHeaders});
+ try{const payload=JSON.parse(atob(auth.slice(7).split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));if(payload.role!=="authenticated"||payload.app_metadata?.role!=="admin")return Response.json({error:"Admin role required"},{status:403,headers:corsHeaders});}
+ catch{return Response.json({error:"Invalid session"},{status:401,headers:corsHeaders});}
+ const client=(path:string,init:RequestInit={})=>fetch(url+"/rest/v1/"+path,{...init,headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",...(init.headers||{})}});
+ let inserted=0,updated=0,unchanged=0,scanned=0,imagesSaved=0,imagesMissing=0,descriptionsFetched=0,specificationsFetched=0,categoriesMapped=0;const errors:string[]=[];const seen=new Set<string>();
+ for(const page of CATEGORIES){
+  try{
+   const response=await fetch(CITY_URL+page.path,{headers});if(!response.ok){errors.push(page.path+": HTTP "+response.status);continue;}
+   const html=await response.text();
+   const anchors=html.split(/<a\b/i).slice(1).map(part=>{const close=part.search(/<\/a\s*>/i);const chunk=close>=0?part.slice(0,close):part;const m=chunk.match(/\bhref\s*=\s*["']([^"']+)["']/i);return{chunk,href:decodeEntities(m?.[1]||"")};}).filter(x=>x.href.includes("/v/"));
+   for(const item of anchors){
+    const match=item.href.match(/\/v\/([^/?#]+)\/([A-Za-z0-9_-]{5,})/);if(!match)continue;
+    const externalId=match[2];if(seen.has(externalId))continue;seen.add(externalId);scanned++;
+    const h2=item.chunk.match(/<h2\b[^>]*>([\s\S]*?)<\/h2\s*>/i);const title=clean(h2?.[1]||item.chunk).slice(0,70);if(title.length<3)continue;
+    const fullText=clean(item.chunk),category=categoryFor(title+" "+fullText,page.category);
+    const pm=fullText.match(/([۰-۹٠-٩0-9,٬.]+\s*(?:تومان|میلیارد|میلیون|هزار\s*تومان))/);
+    const price=(pm?.[1]||"توافقی").slice(0,32),am=fullText.match(/(?:در|محله)\s+([^·|]{2,30})/),area=clean(am?.[1]||"مرودشت").slice(0,80),now=new Date().toISOString();
+    const detail=await fetchDivarDetail(externalId);
+    const finalTitle=detail?.title||title,finalPrice=detail?.price||price,finalArea=detail?.area||area;
+    const finalCategory=detail?.category||categoryFor(finalTitle+" "+fullText,page.category);
+    const finalDescription=detail?.description||"آگهی عمومی منتشرشده در دیوار مرودشت.";
+    const finalDetails=detail?.details&&Object.keys(detail.details).length?detail.details:{"منبع آگهی":"دیوار","شهر منبع":"مرودشت"};
+    if(detail?.description&&detail.description.length>15)descriptionsFetched++;
+    if(detail?.details&&Object.keys(detail.details).length)specificationsFetched++;
+    if(finalCategory!==page.category)categoriesMapped++;
+    const patch={title:finalTitle,category:finalCategory,price:finalPrice,area:finalArea,description:finalDescription,details:finalDetails,source_updated_at:now,expires_at:new Date(Date.now()+30*86400000).toISOString()};
+    const existingResponse=await client("ads?select=id,status,image_paths&source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&limit=1");
+    if(!existingResponse.ok){errors.push(externalId+": lookup "+existingResponse.status+" "+(await existingResponse.text()).slice(0,120));continue;}
+    const existing=await existingResponse.json();
+    let adId:string|null=null,shouldSave=false;
+    if(Array.isArray(existing)&&existing.length){
+     adId=existing[0].id;
+     if(existing[0].status==="pending"){
+      const u=await client("ads?source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&status=eq.pending",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(patch)});
+      if(u.ok){const rows=await u.json();if(Array.isArray(rows)&&rows.length)updated++;else unchanged++;}
+      else errors.push(externalId+": update "+u.status+" "+(await u.text()).slice(0,120));
+     }else{
+      const u=await client("ads?id=eq."+encodeURIComponent(adId),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify(patch)});
+      if(u.ok)updated++;else errors.push(externalId+": metadata update "+u.status+" "+(await u.text()).slice(0,120));
+     }
+     shouldSave=!Array.isArray(existing[0].image_paths)||existing[0].image_paths.length===0;
+    }else{
+     const row={...patch,seller:"آگهی‌دهنده دیوار",phone:null,icon:"📦",image_paths:[],status:"pending",source:"divar",external_id:externalId,source_url:"https://divar.ir"+item.href.split("?")[0]};
+     const ins=await client("ads?select=id",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify([row])});
+     if(ins.ok){const rows=await ins.json();if(Array.isArray(rows)&&rows.length){inserted++;adId=rows[0].id;shouldSave=true;}else unchanged++;}
+     else errors.push(externalId+": insert "+ins.status+" "+(await ins.text()).slice(0,120));
+    }
+    if(adId&&(shouldSave||(detail?.images?.length||0)>1)){
+     try{
+      const sources=(detail?.images?.length?detail.images:[imageCandidate(item.chunk)].filter(Boolean)).slice(0,5);
+      const paths:string[]=[];
+      for(let i=0;i<sources.length;i++){const p=await saveImageUrl(sources[i],adId,externalId,i,url,service);if(p)paths.push(p);}
+      if(paths.length){const upd=await client("ads?id=eq."+encodeURIComponent(adId),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({image_paths:paths})});if(upd.ok)imagesSaved+=paths.length;else errors.push(externalId+": image db "+upd.status);}
+      else imagesMissing++;
+     }catch(e){errors.push(externalId+": image "+String(e).slice(0,130));}
+    }
+   }
+  }catch(e){errors.push(page.path+": "+String(e).slice(0,160));}
+  await new Promise(resolve=>setTimeout(resolve,900));
+ }
+ const count=await client("ads?select=id&source=eq.divar&status=eq.pending&limit=1000");let pending:number|null=null;
+ if(count.ok)pending=(await count.json()).length;else errors.push("pending count "+count.status);
+ return Response.json({city:"مرودشت",scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"توضیحات، مشخصات عمومی و تصاویر عمومی آگهی در صورت دسترس‌بودن داخل نیازمندی مرودشت ذخیره می‌شوند. شماره تماس خصوصی از این منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
+});
