@@ -152,6 +152,17 @@ Deno.serve(async(req:Request)=>{
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(runId))return Response.json({error:"شناسه اجرای همگام‌سازی نامعتبر است."},{status:400,headers:corsHeaders});
  const startedMs=Date.parse(runStartedAt),age=Date.now()-startedMs;
  if(!Number.isFinite(startedMs)||age < -60000||age > 4*60*60*1000)return Response.json({error:"زمان اجرای همگام‌سازی معتبر نیست یا منقضی شده است."},{status:400,headers:corsHeaders});
+ if(body?.action==="abort"){
+  const abortLookup=await client("divar_sync_runs?select=run_id,finalized_at&run_id=eq."+runId+"&limit=1");
+  if(!abortLookup.ok)return Response.json({error:"خواندن اجرای همگام‌سازی برای توقف ناموفق بود."},{status:500,headers:corsHeaders});
+  const abortRows=await abortLookup.json();
+  if(!abortRows[0])return Response.json({aborted:true,found:false},{headers:corsHeaders});
+  if(!abortRows[0].finalized_at){
+   const abortPatch=await client("divar_sync_runs?run_id=eq."+runId,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({has_errors:true,finalized_at:new Date().toISOString()})});
+   if(!abortPatch.ok)return Response.json({error:"ثبت توقف همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
+  }
+  return Response.json({aborted:true},{headers:corsHeaders});
+ }
  if(body?.action==="finalize"){
   const runRes=await client("divar_sync_runs?select=run_id,started_at,completed_categories,category_scanned,has_errors,finalized_at&run_id=eq."+runId+"&limit=1");
   if(!runRes.ok)return Response.json({error:"خواندن وضعیت همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
