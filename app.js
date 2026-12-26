@@ -75,8 +75,9 @@ function render(){
  $("#count").textContent=list.length.toLocaleString("fa-IR")+" آگهی";
  $("#ads").innerHTML=list.length?list.map(a=>{
   const imgs=safeImages(a),cover=imgs[0]?'<img loading="lazy" src="'+esc(photoUrl(imgs[0]))+'" alt="'+esc(a.title)+'">':'<div class="photo-empty"><span>'+esc(a.icon||"📦")+'</span><small>بدون تصویر</small></div>';
-  const hasPhone=Boolean(digits(a.phone).replace(/\\D/g,""));
-  const contactLabel=hasPhone?'<span class="ad-contact available">● تماس ثبت‌شده</span>':a.source==="divar"?'<span class="ad-contact external">تماس در دیوار</span>':'<span class="ad-contact">جزئیات بیشتر</span>';
+  const phone=digits(a.phone).replace(/\\D/g,"");
+  const hasPhone=/^09\\d{9}$/.test(phone);
+  const contactLabel=hasPhone?'<a class="ad-contact available" href="tel:'+esc(phone)+'">☎ '+esc(phone)+'</a>':a.source==="divar"?'<span class="ad-contact external">تماس در دیوار</span>':'<span class="ad-contact">جزئیات بیشتر</span>';
   return '<article class="ad" data-id="'+esc(a.id)+'"><div class="photo">'+cover+'<div class="photo-shade"></div><span class="ad-badge">'+esc(a.category)+'</span><button class="fav '+(favorites.has(a.id)?"on":"")+'" data-fav="'+esc(a.id)+'" aria-label="نشان کردن">♥</button>'+(imgs.length>1?'<span class="photo-count">▧ '+imgs.length.toLocaleString("fa-IR")+'</span>':"")+'</div><div class="body"><div class="ad-title-row"><h3>'+esc(a.title)+'</h3></div><div class="price-row"><div class="price">'+esc(a.price||"توافقی")+'</div>'+(a.source==="divar"?'<span class="source-label">دیوار</span>':"")+'</div><div class="meta"><span>⌖ '+esc(a.area||"مرودشت")+'</span><span>'+new Date(a.date).toLocaleDateString("fa-IR")+'</span></div><div class="ad-card-foot">'+contactLabel+'<button type="button" class="compare-toggle '+(compareIds.includes(a.id)?"selected":"")+'" data-compare="'+esc(a.id)+'">'+(compareIds.includes(a.id)?"✓ انتخاب شد":"＋ مقایسه")+'</button><span class="ad-open">مشاهده آگهی ←</span></div></div></article>';
  }).join(""):'<div class="empty"><span>🔎</span><b>آگهی‌ای پیدا نشد</b><small>فیلترها را تغییر بده یا عبارت دیگری جست‌وجو کن.</small></div>';
  renderCompareDock();
