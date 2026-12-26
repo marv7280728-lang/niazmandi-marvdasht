@@ -18,7 +18,9 @@ divarSyncBtn?.addEventListener("click", async () => {
     output.textContent = "شهر: " + data.city +
       "\nآگهی‌های بررسی‌شده: " + data.scanned +
       "\nآگهی‌های تازه ثبت‌شده: " + data.inserted +
-      "\nتکراری‌ها: " + data.duplicates_or_existing +
+      "\nتکراری/ازقبل‌ثبت‌شده: " + (data.duplicates_or_existing ?? data.unchanged_or_non_pending ?? Math.max(0, (data.scanned || 0) - (data.inserted || 0))) +
+      "\nعکس‌های ذخیره‌شده: " + (data.images_saved ?? 0) +
+      "\nعکس‌های در دسترس نبود: " + (data.images_missing_or_unavailable ?? 0) +
       "\nدر انتظار بررسی: " + data.pending_divar_ads +
       (data.errors?.length ? "\nخطاها: " + data.errors.join(" | ") : "");
     toast("دریافت آگهی‌ها پایان یافت.");
