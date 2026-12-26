@@ -18,7 +18,32 @@ const digits=s=>String(s??"").replace(/[۰-۹٠-٩]/g,c=>{const p="۰۱۲۳۴۵�
 const money=n=>n?Number(n).toLocaleString("fa-IR")+" تومان":"توافقی";
 let session=JSON.parse(localStorage.getItem("nm_session")||"null");
 const headers={"apikey":SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY)};
-async function sb(path,options={}){const r=await fetch(SB_URL+"/rest/v1/"+path,{...options,headers:{...headers,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"application/json",...(options.headers||{})}});const t=await r.text();if(!r.ok)throw Error("HTTP "+r.status+" · "+t.slice(0,350));return t?JSON.parse(t):null}
+let refreshPromise=null;
+async function refreshSession(){
+ if(!session?.refresh_token)return false;
+ if(refreshPromise)return refreshPromise;
+ refreshPromise=(async()=>{
+  try{
+   const r=await fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:session.refresh_token})});
+   const data=await r.json().catch(()=>null);
+   if(!r.ok||!data?.access_token){saveSession(null);return false}
+   saveSession(data);return true;
+  }catch(_){saveSession(null);return false}
+ })().finally(()=>{refreshPromise=null});
+ return refreshPromise;
+}
+async function sb(path,options={}){
+ const request=()=>fetch(SB_URL+"/rest/v1/"+path,{...options,headers:{...headers,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"application/json",...(options.headers||{})}});
+ let r=await request();
+ if(r.status===401&&session?.access_token){
+  const refreshed=await refreshSession();
+  if(refreshed)r=await request();
+  else throw Error("نشست حساب کاربری منقضی یا نامعتبر شده است؛ لطفاً دوباره وارد حساب شوید.");
+ }
+ const t=await r.text();
+ if(!r.ok)throw Error("HTTP "+r.status+" · "+t.slice(0,350));
+ return t?JSON.parse(t):null;
+}
 let ads=[],active="همه",sort="new",favorites=new Set(JSON.parse(localStorage.getItem("nm_favorites")||"[]")),photos=[],deferredPrompt=null;
 
 async function authRequest(path,body){const r=await fetch(SB_URL+"/auth/v1/"+path,{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.msg||data.message||data.error_description||"ورود یا ثبت‌نام انجام نشد");return data}
@@ -167,7 +192,7 @@ async function loadConversations(){
  try{
   const uid=session.user.id,rows=await sb("ad_conversations?select=id,ad_id,buyer_id,seller_id,last_message_at,ads(title)&or=(buyer_id.eq."+uid+",seller_id.eq."+uid+")&order=last_message_at.desc&limit=50");
   $("#conversationList").innerHTML=rows.length?rows.map(c=>'<article class="mine"><b>'+esc(c.ads?.title||"گفت‌وگوی آگهی")+'</b><small>'+new Date(c.last_message_at).toLocaleString("fa-IR")+'</small><button class="secondary" data-open-chat="'+esc(c.id)+'" data-chat-title="'+esc(c.ads?.title||"گفت‌وگو")+'">بازکردن گفت‌وگو</button></article>').join(""):"هنوز گفت‌وگویی ندارید.";
- }catch(e){$("#conversationList").textContent="پیام‌رسان پس از اجرای مهاجرت دیتابیس فعال می‌شود: "+e.message}
+ }catch(e){$("#conversationList").textContent=e.message.includes("دوباره وارد حساب شوید")?e.message:"دریافت پیام‌ها ناموفق بود: "+e.message}
 }
 async function openChat(id,title){
  activeConversation=id;activeChatAdTitle=title||"گفت‌وگو";$("#chatTitle").textContent=activeChatAdTitle;$("#chatModal").classList.add("show");await refreshChat();
