@@ -15,7 +15,7 @@ function syncProgressInit(){
  ["syncScanned","syncInserted","syncUpdated","syncImages"].forEach(id=>document.querySelector("#"+id).textContent="۰");
 }
 function syncProgressSet(done,total,label){
- const pct=Math.round(done/total*100);
+ const pct=total>0?Math.round(done/total*100):0;
  document.querySelector("#syncRing").style.setProperty("--progress",pct);
  document.querySelector("#syncPercent").textContent=faNum(pct)+"٪";
  document.querySelector("#syncBar").style.width=pct+"%";
