@@ -53,28 +53,45 @@ divarSyncBtn?.addEventListener("click", async () => {
    document.querySelector("#syncProgressSubtitle").textContent="مرحله "+faNum(pageIndex+1)+" از "+faNum(pageCount)+" · دسته "+syncLabels[pageIndex];
    syncProgressSet(completed,pageCount,"در حال دریافت دسته «"+syncLabels[pageIndex]+"»…");
    output.textContent="در حال پردازش دسته «"+syncLabels[pageIndex]+"»؛ لطفاً صفحه را نبندید.";
-   let data=null,lastError=null;
-   for(let attempt=0;attempt<2;attempt++){
+   let categoryComplete=false;
+   let categoryFailed=false;
+   for(let chunkIndex=0;chunkIndex<80;chunkIndex++){
     try{
      const response=await fetch(URL+"/functions/v1/divar-marvdasht-sync",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({pageIndex,runId,runStartedAt})});
-     const raw=await response.text();let parsed={};
-     try{parsed=raw?JSON.parse(raw):{}}catch{parsed={error:raw.slice(0,250)}}
-     if(!response.ok)throw new Error(parsed.error||"HTTP "+response.status);
-     data=parsed;break;
-    }catch(error){lastError=error;if(attempt===0)await new Promise(resolve=>setTimeout(resolve,1200))}
+     const raw=await response.text();let data={};
+     try{data=raw?JSON.parse(raw):{}}catch{data={error:raw.slice(0,250)}}
+     if(!response.ok)throw new Error(data.error||"HTTP "+response.status);
+     for(const key of ["scanned","inserted","updated","unchanged_or_non_pending","descriptions_fetched","specifications_fetched","categories_mapped","images_saved","images_missing_or_unavailable"])totals[key]+=Number(data[key]||0);
+     totals.pending_divar_ads=data.pending_divar_ads??totals.pending_divar_ads;
+     if(Array.isArray(data.errors)&&data.errors.length){
+      totals.errors.push(...data.errors.map(x=>syncLabels[pageIndex]+": "+x));
+      categoryFailed=true;
+      break;
+     }
+     syncCounters(totals);
+     if(data.complete===true){categoryComplete=true;break;}
+     if(!Number.isInteger(data.next_offset)||data.next_offset<0){
+      throw new Error("وضعیت ادامه دسته معتبر نیست.");
+     }
+     document.querySelector("#syncProgressSubtitle").textContent="مرحله "+faNum(pageIndex+1)+" از "+faNum(pageCount)+" · "+syncLabels[pageIndex]+" · "+faNum(data.next_offset)+" از "+faNum(data.total_items||0)+" آگهی";
+     await new Promise(resolve=>setTimeout(resolve,300));
+    }catch(error){
+     totals.errors.push("مرحله "+(pageIndex+1)+" ("+syncLabels[pageIndex]+"): "+(error?.message||"خطای نامشخص"));
+     categoryFailed=true;
+     break;
+    }
    }
    completed++;
-   if(!data){
-    totals.errors.push("مرحله "+(pageIndex+1)+" ("+syncLabels[pageIndex]+"): "+(lastError?.message||"خطای نامشخص"));
-    syncStageState(pageIndex,"fail");
+   if(categoryComplete&&!categoryFailed){
+    syncStageState(pageIndex,"ok");
+    syncProgressSet(completed,pageCount,"مرحله «"+syncLabels[pageIndex]+"» کامل شد.");
    }else{
-    for(const key of ["scanned","inserted","updated","unchanged_or_non_pending","descriptions_fetched","specifications_fetched","categories_mapped","images_saved","images_missing_or_unavailable"])totals[key]+=Number(data[key]||0);
-    totals.pending_divar_ads=data.pending_divar_ads??totals.pending_divar_ads;
-    if(Array.isArray(data.errors))totals.errors.push(...data.errors.map(x=>syncLabels[pageIndex]+": "+x));
-    syncStageState(pageIndex,Array.isArray(data.errors)&&data.errors.length?"fail":"ok");
+    syncStageState(pageIndex,"fail");
+    if(!categoryFailed)totals.errors.push("دسته «"+syncLabels[pageIndex]+"» به سقف امن ۸۰ بخش رسید و کامل نشد.");
+    syncProgressSet(completed,pageCount,"دسته «"+syncLabels[pageIndex]+"» ناقص ماند؛ عملیات متوقف شد.");
+    break;
    }
    syncCounters(totals);
-   syncProgressSet(completed,pageCount,"مرحله «"+syncLabels[pageIndex]+"» "+(data?"پایان یافت.":"با خطا متوقف شد."));
   }
   let success=totals.errors.length===0;
   if(success){
