@@ -1,3 +1,4 @@
+# Android release workflow; main-branch changes build and publish a free APK.
 name: Build Android APK
 
 on:
