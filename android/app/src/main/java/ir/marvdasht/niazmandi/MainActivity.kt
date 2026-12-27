@@ -438,7 +438,7 @@ class MainActivity : Activity() {
               const buttons=[...document.querySelectorAll("button,[role='button'],a")].filter(visible);
               const reveal=buttons.find(e=>/نمایش شماره تماس|نمایش شماره/.test((e.innerText||e.getAttribute('aria-label')||'').trim()));
               const phoneLabel=/(شماره موبایل|شمارهٔ موبایل|شماره تماس|تماس با آگهی.?دهنده)/.test(text);
-              const visibleNumber=/(?:\\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}/.test(text);
+              const visibleNumber=/(?:\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}/.test(text);
               if(tel.length||(phoneLabel&&visibleNumber))return JSON.stringify({state:'visible',tel:tel,text:text.slice(-14000)});
               if(captcha)return JSON.stringify({state:'captcha'});
               if(login)return JSON.stringify({state:'login'});
