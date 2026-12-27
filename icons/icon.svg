@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#126b50"/><path d="M256 64c-91 0-165 72-165 162 0 122 165 222 165 222s165-100 165-222C421 136 347 64 256 64z" fill="#fff"/><circle cx="256" cy="226" r="63" fill="#126b50"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+<title>نشان نیازمندی‌های مرودشت</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#178363"/><stop offset="1" stop-color="#0b503b"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#g)"/>
+<path d="M256 54c-99 0-179 76-179 171 0 128 179 233 179 233s179-105 179-233C435 130 355 54 256 54Z" fill="#fff"/>
+<path d="m153 234 103-84 103 84-17 20-20-16v116H190V238l-20 16Z" fill="#0e6048"/>
+<path d="M226 286h60v68h-60z" fill="#fff"/><path d="M246 306h20v48h-20z" fill="#0e6048"/>
+<rect x="204" y="260" width="22" height="22" rx="4" fill="#c9e8d8"/><rect x="286" y="260" width="22" height="22" rx="4" fill="#c9e8d8"/>
+</svg>
