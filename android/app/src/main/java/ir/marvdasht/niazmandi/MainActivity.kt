@@ -23,12 +23,18 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
     private val homeUrl = "https://marv7280728-lang.github.io/niazmandi-marvdasht/"
     private val trustedHost = "marv7280728-lang.github.io"
+    private val supabaseUrl = "https://mtelrdfxpwokijvbijot.supabase.co"
+    private val supabaseKey = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4"
+    private val ioExecutor = Executors.newSingleThreadExecutor()
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,7 +84,7 @@ class MainActivity : Activity() {
 
     private inner class NativeBridge {
         @JavascriptInterface
-        fun openDivarContact(url: String, externalId: String) {
+        fun openDivarContact(url: String, externalId: String, adminToken: String) {
             runOnUiThread {
                 val current = Uri.parse(webView.url ?: "")
                 if (current.host != trustedHost || !current.path.orEmpty().endsWith("/admin.html")) {
@@ -91,14 +97,48 @@ class MainActivity : Activity() {
                     return@runOnUiThread
                 }
                 val parsed = Uri.parse(url)
-                val segments = parsed.pathSegments
                 if (parsed.scheme != "https" || parsed.host !in listOf("divar.ir", "www.divar.ir") ||
-                    segments.lastOrNull() != id) {
+                    parsed.pathSegments.lastOrNull() != id) {
                     Toast.makeText(this@MainActivity, "پیوند آگهی دیوار معتبر نیست.", Toast.LENGTH_SHORT).show()
                     return@runOnUiThread
                 }
-                openDivarContactDialog(parsed.toString(), id)
+                if (adminToken.length !in 100..5000) {
+                    Toast.makeText(this@MainActivity, "نشست مدیر معتبر نیست؛ دوباره وارد پنل شوید.", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                Toast.makeText(this@MainActivity, "در حال بررسی مجوز مدیر…", Toast.LENGTH_SHORT).show()
+                verifyAdminSession(adminToken) { allowed ->
+                    runOnUiThread {
+                        if (allowed) openDivarContactDialog(parsed.toString(), id)
+                        else Toast.makeText(this@MainActivity, "تأیید دسترسی مدیر ناموفق بود؛ دوباره وارد پنل شوید.", Toast.LENGTH_LONG).show()
+                    }
+                }
             }
+        }
+    }
+
+    private fun verifyAdminSession(accessToken: String, done: (Boolean) -> Unit) {
+        ioExecutor.execute {
+            var allowed = false
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("$supabaseUrl/auth/v1/user").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10000
+                    readTimeout = 10000
+                    setRequestProperty("apikey", supabaseKey)
+                    setRequestProperty("Authorization", "Bearer $accessToken")
+                }
+                if (connection.responseCode in 200..299) {
+                    val body = connection.inputStream.bufferedReader().use { it.readText() }
+                    allowed = JSONObject(body).optJSONObject("app_metadata")?.optString("role") == "admin"
+                }
+            } catch (_: Exception) {
+                allowed = false
+            } finally {
+                connection?.disconnect()
+            }
+            done(allowed)
         }
     }
 
@@ -259,6 +299,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        ioExecutor.shutdownNow()
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.destroy()
