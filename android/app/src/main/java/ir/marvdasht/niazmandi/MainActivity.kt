@@ -213,7 +213,7 @@ class MainActivity : Activity() {
         capture.setOnClickListener {
             capture.isEnabled = false
             capture.text = "در حال بررسی صفحه…"
-            val script = "(function(){const tel=[...document.querySelectorAll('a[href^=\\\"tel:\\"]')].map(a=>a.getAttribute('href')||'');const text=document.body?(document.body.innerText||''):'';return JSON.stringify({url:location.href,tel:tel,text:text.slice(-14000)});})()"
+            val script = "(function(){const tel=[...document.querySelectorAll(\\"a[href^='tel:']\\")].map(a=>a.getAttribute('href')||'');const text=document.body?(document.body.innerText||''):'';return JSON.stringify({url:location.href,tel:tel,text:text.slice(-14000)});})()"
             browser.evaluateJavascript(script) { raw ->
                 val phone = try {
                     val decoded = JSONTokener(raw ?: "null").nextValue() as? String
