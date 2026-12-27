@@ -5,7 +5,11 @@ begin;
 
 -- Prevent clients from forging source_sync_managed/source/external_id fields
 -- through the public table endpoint. The app already submits through RPCs.
-revoke insert on table public.ads from anon, authenticated;
+revoke all on table public.ads from anon, authenticated;
+grant select on table public.ads to anon, authenticated;
+-- Admin dashboard PATCH actions are protected by the existing is_admin() RLS policy.
+-- Authenticated owners retain DELETE for their own pending/rejected/sold ads.
+grant update, delete on table public.ads to authenticated;
 drop policy if exists "Public can submit pending ads" on public.ads;
 drop policy if exists "Admins can insert external ads" on public.ads;
 
