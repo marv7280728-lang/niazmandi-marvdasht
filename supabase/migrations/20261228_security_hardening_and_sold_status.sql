@@ -84,7 +84,7 @@ begin
   external_token := regexp_replace(rtrim(clean_url, '/'), '^.*/', '');
 
   if p_owner_consent is distinct from true
-    or clean_url !~* '^https://(www\\.)?divar\\.ir/v/.+'
+    or clean_url !~* '^https://(www\.)?divar\.ir/v/.+'
     or char_length(clean_url) > 1000
     or external_token = ''
     or char_length(external_token) > 200
@@ -166,8 +166,8 @@ begin
       and a.source='divar'
       and a.source_sync_managed is true
       and a.external_id is not null
-      and a.source_url ~ '^https://divar\\.ir/v/[^/?#]+/[^/?#]+$'
-      and substring(a.source_url from '^https://divar\\.ir/v/[^/?#]+/([^/?#]+)$')=a.external_id
+      and a.source_url ~ '^https://divar\.ir/v/[^/?#]+/[^/?#]+$'
+      and substring(a.source_url from '^https://divar\.ir/v/[^/?#]+/([^/?#]+)$')=a.external_id
       and char_length(trim(a.title)) between 3 and 70
       and a.category in ('املاک','خودرو و موتور','استخدام','خانه و زندگی','موبایل و دیجیتال','خدمات','کشاورزی','خرید و فروش','سایر')
       and char_length(trim(a.area)) between 2 and 80
