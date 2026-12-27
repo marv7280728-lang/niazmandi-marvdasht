@@ -281,7 +281,7 @@ renderCategoryFilters();savedSearchRefresh();updateAccountUI();
 const analyticsSession=(()=>{try{let v=localStorage.getItem("nm_analytics_session");if(!v){v=crypto.randomUUID();localStorage.setItem("nm_analytics_session",v)}return v}catch(_){return null}})();
 function trackEvent(type,adId=null){if(!analyticsSession)return;fetch(SB_URL+"/rest/v1/rpc/track_analytics_event",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_event_type:type,p_ad_id:adId,p_session_id:analyticsSession}),keepalive:true}).catch(()=>{})}
 trackEvent("page_view");setInterval(()=>trackEvent("heartbeat"),60000);
-document.addEventListener("click",e=>{const tel=e.target.closest('a[href^="tel:"]'),wa=e.target.closest('a[href*="wa.me/"]');if(tel||wa){const id=window.__analyticsCurrentAdId;if(id)trackEvent(tel?"contact_click":"whatsapp_click",id)}});
+document.addEventListener("click",e=>{const tel=e.target.closest('a[href^="tel:"]'),wa=e.target.closest('a[href*="wa.me/"]');if(tel||wa){const id=e.target.closest(".ad")?.dataset?.id||window.__analyticsCurrentAdId;if(id)trackEvent(tel?"contact_click":"whatsapp_click",id)}});
 const analyticsSearch=document.querySelector("#q");if(analyticsSearch)analyticsSearch.addEventListener("keydown",e=>{if(e.key==="Enter"&&analyticsSearch.value.trim())trackEvent("search")});
 
 })();
