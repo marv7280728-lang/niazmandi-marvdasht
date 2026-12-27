@@ -1,4 +1,4 @@
-name: Automatic Ad Moderation
+name: Automatic Moderation of Divar Ads
 
 on:
   schedule:
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Approve only eligible, owner-authorized ads
+      - name: Approve only eligible Divar ads from trusted sync or owner consent
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
