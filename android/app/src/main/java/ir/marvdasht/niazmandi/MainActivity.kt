@@ -365,7 +365,17 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
                 if (batchPaused || batchIndex >= batchItems.size) return
-                view.postDelayed({ inspectCurrentBatchListing() }, 1500)
+                view.postDelayed({ inspectCurrentBatchListing() }, 5000)
+            }
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: android.webkit.WebResourceResponse
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                if (request.isForMainFrame && errorResponse.statusCode == 429) {
+                    runOnUiThread { haltDivarBatchForRateLimit("دیوار پاسخ ۴۲۹ داده است؛ درخواست‌ها بیش از حد مجاز بوده‌اند. عملیات برای جلوگیری از تشدید محدودیت متوقف شد.") }
+                }
             }
         }
         browser.webChromeClient = WebChromeClient()
@@ -425,8 +435,9 @@ class MainActivity : Activity() {
               const login=!!document.querySelector("input[type='tel'],input[autocomplete='tel-national'],input[placeholder*='موبایل']")&&/(ورود|تایید|تأیید|کد)/.test(text);
               const buttons=[...document.querySelectorAll("button,[role='button'],a,[tabindex='0']")].filter(visible);
               const reveal=buttons.find(e=>/نمایش.{0,16}شماره|شماره.{0,16}نمایش|اطلاعات تماس|شماره تماس|دیدن شماره|تماس با آگهی.?دهنده/i.test([e.innerText,e.getAttribute('aria-label'),e.getAttribute('title'),e.getAttribute('data-testid')].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()));
+              if(/\\b429\\b|too many requests|تعداد درخواست.{0,30}(?:زیاد|مجاز)|لطفا چند لحظه دیگر/i.test(text))return JSON.stringify({state:'rate_limited'});
               const phoneLabel=/(شماره موبایل|شمارهٔ موبایل|شماره تماس|تماس با آگهی.?دهنده)/.test(text);
-              const visibleNumber=/(?:\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}/.test(text);
+              const visibleNumber=/(?:\\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}/.test(text);
               if(tel.length||(phoneLabel&&visibleNumber))return JSON.stringify({state:'visible',tel:tel,text:text.slice(-14000)});
               if(captcha)return JSON.stringify({state:'captcha'});
               if(login)return JSON.stringify({state:'login'});
@@ -446,14 +457,15 @@ class MainActivity : Activity() {
                     if (phone != null) saveCurrentBatchPhone(item, phone)
                     else retryCurrentBatchInspection("شماره در صفحه هنوز کامل بارگذاری نشده است.")
                 }
+                "rate_limited" -> haltDivarBatchForRateLimit("دیوار صفحه محدودیت ۴۲۹ را نمایش داد؛ ادامه عملیات متوقف شد.")
                 "captcha" -> pauseDivarBatch("دیوار کپچا یا تأیید امنیتی نشان داد")
                 "login" -> pauseDivarBatch("دیوار برای نمایش شماره ورود یا کد خواست")
                 "clicked" -> {
                     batchRevealAttempts++
-                    if (batchRevealAttempts <= 4) {
-                        batchStatus?.text = "${batchIndex + 1} از ${batchItems.size} · دکمه رسمی نمایش شماره زده شد؛ در حال بررسی نتیجه…"
-                        browser.postDelayed({ inspectCurrentBatchListing() }, 1800)
-                    } else skipCurrentBatchListing("پس از چند تلاش، شماره در صفحه قابل مشاهده نشد.")
+                    if (batchRevealAttempts <= 1) {
+                        batchStatus?.text = "${batchIndex + 1} از ${batchItems.size} · یک‌بار دکمه رسمی نمایش شماره زده شد؛ در حال بررسی نتیجه…"
+                        browser.postDelayed({ inspectCurrentBatchListing() }, 5000)
+                    } else skipCurrentBatchListing("پس از یک‌بار استفاده از دکمه رسمی، شماره قابل مشاهده نشد.")
                 }
                 else -> retryCurrentBatchInspection("صفحه آگهی هنوز کامل آماده نشده یا دکمه تماس پیدا نشد.")
             }
@@ -481,7 +493,20 @@ class MainActivity : Activity() {
         batchSkipped++
         batchStatus?.text = "${batchIndex + 1} از ${batchItems.size} · رد شد: $reason"
         reportDivarBatchProgress(item.externalId, "skipped")
-        batchBrowser?.postDelayed({ advanceDivarBatch() }, 350)
+        // Deliberate pacing between listings to reduce request bursts.
+        batchBrowser?.postDelayed({ advanceDivarBatch() }, 12000)
+    }
+
+    private fun haltDivarBatchForRateLimit(message: String) {
+        if (batchPaused) return
+        batchPaused = true
+        batchBusy = false
+        batchBrowser?.stopLoading()
+        batchStatus?.text = "محدودیت موقت دیوار (HTTP 429) · عملیات متوقف شد. فعلاً دوباره تلاش نکنید؛ پس از رفع محدودیت، از ابتدا و با فاصله زمانی بیشتر اجرا کنید."
+        batchStop?.text = "بستن"
+        batchStop?.setOnClickListener { batchDialog?.dismiss() }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        finishDivarBatch(cancelled = true)
     }
 
     private fun reportDivarBatchProgress(externalId: String, state: String) {
