@@ -4,11 +4,6 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/auto-approve-ads.yml"
-      - "supabase/migrations/**"
-
 permissions:
   contents: read
 
