@@ -56,3 +56,42 @@
 @media(max-width:600px){.sync-stages{grid-template-columns:repeat(2,minmax(0,1fr))}.sync-metrics{grid-template-columns:repeat(2,1fr)}.bulk-toolbar{align-items:stretch}.bulk-toolbar-copy{width:100%}.bulk-actions{width:100%}.bulk-actions .btn{flex:1}.bulk-select-all{white-space:normal}}
 
 .analytics-panel{margin:18px 0 22px;padding:18px;border-radius:22px;background:radial-gradient(ellipse at 92% 0,#e6fff4 0,transparent 34%),linear-gradient(145deg,#102b36,#142f3b 52%,#163b39);color:#effbf5;box-shadow:0 20px 55px #102b3628;overflow:hidden}.analytics-head{display:flex;justify-content:space-between;align-items:center;gap:14px}.analytics-kicker{font:700 9px system-ui;letter-spacing:1.6px;color:#75dfb5}.analytics-head h2{margin:5px 0;font-size:19px;color:#fff}.analytics-head p{margin:0;color:#a8c4ba;font-size:10px}.analytics-controls{display:flex;gap:7px;align-items:center}.analytics-controls select{border:1px solid #ffffff25;background:#ffffff12;color:#eafff5;border-radius:10px;padding:9px;font:inherit;font-size:10px}.analytics-controls option{color:#17251f}.analytics-live{display:flex;align-items:center;gap:8px;margin:15px 0 12px;color:#a9c8bc;font-size:9px}.analytics-live i{width:8px;height:8px;border-radius:50%;background:#40e5a1;box-shadow:0 0 0 5px #40e5a122;animation:livepulse 1.8s infinite}.analytics-live small{margin-right:auto;color:#7f9e92;font-size:9px}@keyframes livepulse{50%{box-shadow:0 0 0 8px #40e5a100}}.analytics-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.analytics-kpis article{min-width:0;padding:13px;border:1px solid #ffffff14;border-radius:14px;background:linear-gradient(145deg,#ffffff12,#ffffff08)}.analytics-kpis small,.analytics-kpis span{display:block;color:#a7c3b8;font-size:9px}.analytics-kpis b{display:block;color:#fff;font-size:24px;line-height:1.45;margin:3px 0;font-variant-numeric:tabular-nums}.analytics-kpis span{font:9px system-ui;color:#75978a}.analytics-kpis .live-kpi{border-color:#39d99a55;background:#1d80654d}.analytics-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;margin-top:10px}.analytics-card{min-width:0;padding:14px;border:1px solid #ffffff16;border-radius:15px;background:#f9fffc;color:#173b30}.analytics-wide{grid-column:1/-1}.analytics-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.analytics-card-head b{font-size:11px}.analytics-card-head small{display:block;color:#82948a;font-size:9px;margin-top:3px}.analytics-card-head>span{font-size:9px;color:#789187}.analytics-chart{height:220px;margin-top:8px}.analytics-chart svg{width:100%;height:100%}.analytics-empty{display:grid;place-items:center;min-height:110px;color:#8b9b92;font-size:10px;text-align:center;padding:12px}.analytics-legend{display:flex;gap:15px;justify-content:center;color:#71847a;font-size:9px}.analytics-legend span{display:flex;align-items:center;gap:5px}.analytics-legend i{width:8px;height:8px;border-radius:50%}.legend-page{background:#7186f5}.legend-ad{background:#14a879}.legend-contact{background:#f0a33b}.analytics-topad{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #edf2ef}.top-rank{width:23px;height:23px;display:grid;place-items:center;border-radius:8px;background:#eaf5ef;color:#167052;font-size:10px;font-weight:800}.analytics-topad>div{flex:1;min-width:0}.analytics-topad b,.analytics-topad small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.analytics-topad b{font-size:9px}.analytics-topad small{font-size:8px;color:#8b9a91;margin-top:3px}.analytics-topad strong{text-align:left;white-space:nowrap;font-size:10px;color:#167052}.analytics-topad strong small,.analytics-topad em{display:block;font-size:8px;color:#83948a;font-style:normal}.analytics-topad em{color:#c18531}.analytics-cat{margin:12px 0}.analytics-cat>div{display:flex;justify-content:space-between;font-size:9px;color:#52675c;margin-bottom:5px}.analytics-cat b{color:#176c50}.analytics-cat>i{height:7px;display:block;background:#edf3ef;border-radius:10px;overflow:hidden}.analytics-cat>i span{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#20bd86,#5e9ef0)}.analytics-footnote{margin-top:11px;color:#8aa99c;font-size:8px;line-height:1.8}@media(max-width:720px){.analytics-head{align-items:flex-start;flex-direction:column}.analytics-controls{width:100%}.analytics-controls select{flex:1}.analytics-kpis{grid-template-columns:repeat(2,1fr)}.analytics-grid{grid-template-columns:1fr}.analytics-wide{grid-column:auto}.analytics-head h2{font-size:16px}.analytics-kpis b{font-size:21px}}
+
+
+/* Analytics readability pass: lower glare, stronger contrast */
+.analytics-panel{
+ background:radial-gradient(ellipse at 92% 0,#244b4a 0,transparent 36%),linear-gradient(145deg,#172b35,#1b3540 55%,#1d3d39);
+ border:1px solid #3c5960;
+ box-shadow:0 16px 42px #07182035
+}
+.analytics-head h2{color:#f4faf7}
+.analytics-head p,.analytics-live{color:#c0d2cb}
+.analytics-live small{color:#a7beb4}
+.analytics-controls select{background:#263f49;color:#f4faf7;border-color:#587078}
+.analytics-controls #analyticsRefresh{background:#2b4650;color:#f5fbf8;border:1px solid #587078}
+.analytics-kpis article{background:#243d46;border:1px solid #547078;box-shadow:inset 0 1px #ffffff08}
+.analytics-kpis article.live-kpi{background:#205548;border-color:#55c99b}
+.analytics-kpis small,.analytics-kpis span{color:#d0dfd8}
+.analytics-kpis b{color:#fff;font-size:25px;text-shadow:0 1px 1px #0003}
+.analytics-kpis span{color:#a9c5ba}
+.analytics-card{background:#e8efeb;color:#142f27;border:1px solid #c4d2cb;box-shadow:0 5px 16px #07182012}
+.analytics-card-head b{color:#102d25;font-size:12px}
+.analytics-card-head small,.analytics-card-head>span{color:#526a60}
+.analytics-empty{color:#526a60}
+.analytics-legend{color:#425a50}
+.analytics-topad{border-bottom-color:#cbd8d1}
+.analytics-topad b{color:#18372d}
+.analytics-topad small{color:#52695f}
+.analytics-topad strong{color:#086b4a}
+.analytics-topad strong small{color:#52695f}
+.analytics-topad em{color:#895c19}
+.analytics-cat>div{color:#344e43}
+.analytics-cat b{color:#075d40}
+.analytics-cat>i{background:#d0dcd5}
+.analytics-footnote{color:#c0d2ca}
+@media(max-width:720px){
+ .analytics-panel{padding:14px;border-radius:17px}
+ .analytics-kpis article{padding:11px}
+ .analytics-kpis b{font-size:22px}
+ .analytics-card{padding:12px}
+}
