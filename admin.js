@@ -70,8 +70,14 @@ window.onDivarBatchPhoneCaptured=async(adId,externalId,rawPhone)=>{
   if(!/^09[0-9]{9}$/.test(phone))throw Error("شماره دریافت‌شده معتبر نیست.");
   const rows=await api("/rest/v1/ads?id=eq."+encodeURIComponent(adId)+"&source=eq.divar&source_sync_managed=eq.true&external_id=eq."+encodeURIComponent(externalId),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({phone})});
   if(!Array.isArray(rows)||!rows.length)throw Error("رکورد متناظر مرودشت به‌روزرسانی نشد.");
-  toast("شماره آگهی ذخیره شد.");return true;
- }catch(e){err("ذخیره شماره آگهی ناموفق بود: "+e.message);return false}
+  toast("شماره آگهی ذخیره شد.");
+  if(window.AndroidBridge&&typeof window.AndroidBridge.reportDivarBatchSaveResult==="function")window.AndroidBridge.reportDivarBatchSaveResult(externalId,true);
+  return true;
+ }catch(e){
+  err("ذخیره شماره آگهی ناموفق بود: "+e.message);
+  if(window.AndroidBridge&&typeof window.AndroidBridge.reportDivarBatchSaveResult==="function")window.AndroidBridge.reportDivarBatchSaveResult(externalId,false);
+  return false;
+ }
 };
 window.onDivarBatchFinished=(total,captured,skipped,cancelled)=>{
  const panel=$("#divarContactBatchProgress");panel.classList.remove("hidden");
