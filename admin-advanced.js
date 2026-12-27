@@ -136,7 +136,7 @@
       const cols=["title","category","status","source","price","area","seller","phone","created_at"];
       const csv=[cols.join(","),...rows.map(a=>cols.map(k=>'"'+String(a[k]??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");
       const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
-      const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="niazmandi-marvdasht-ads-sample.csv";a.click();URL.revokeObjectURL(url);
+      const url=window.URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="niazmandi-marvdasht-ads-sample.csv";a.click();window.URL.revokeObjectURL(url);
     }catch(e){$("#ccError",root).textContent="خروجی آماده نشد: "+e.message;}
   });
   let interval=null;
