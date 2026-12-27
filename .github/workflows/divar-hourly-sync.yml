@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: divar-marvdasht-hourly-sync
+  group: divar-marvdasht-hourly-sync-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
