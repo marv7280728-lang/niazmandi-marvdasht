@@ -5,7 +5,7 @@ begin;
 
 do $verify$
 declare
-  test_user uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  test_user uuid;
   native_id uuid;
   owner_divar_id uuid;
   managed_divar_id uuid;
@@ -13,6 +13,11 @@ declare
   result jsonb;
   current_status text;
 begin
+  select id into test_user from auth.users order by created_at asc limit 1;
+  if test_user is null then
+    raise exception 'Cannot run sold-status integration check: no Auth user exists in this project.';
+  end if;
+
   if has_table_privilege('anon','public.ads','INSERT')
     or has_table_privilege('authenticated','public.ads','INSERT') then
     raise exception 'FAIL: client roles still have direct INSERT privilege on public.ads';
@@ -65,7 +70,7 @@ begin
   end if;
 
   perform set_config('request.jwt.claims',
-    '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}',true);
+    pg_catalog.jsonb_build_object('sub',test_user::text,'role','authenticated')::text,true);
   perform set_config('request.jwt.claim.sub',test_user::text,true);
 
   native_id := public.submit_ad(
@@ -134,7 +139,7 @@ begin
   );
 
   perform set_config('request.jwt.claims',
-    '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}',true);
+    pg_catalog.jsonb_build_object('sub',test_user::text,'role','authenticated')::text,true);
   perform set_config('request.jwt.claim.sub',test_user::text,true);
 
   if public.mark_own_ad_sold(sold_id) is not true then
