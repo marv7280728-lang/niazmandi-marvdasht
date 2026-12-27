@@ -43,7 +43,7 @@
 .login-submit{display:flex;align-items:center;justify-content:center;gap:12px;min-height:52px;margin-top:5px;border-radius:13px;background:linear-gradient(110deg,#10583f,#16845d);box-shadow:0 10px 22px #126b5026;font-size:12px;transition:transform .18s,box-shadow .18s,filter .18s}
 .login-submit:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 13px 26px #126b5033;filter:saturate(1.08)}
 .login-submit:disabled{opacity:.7;cursor:wait}
-.login-submit-arrow{font-size:18px;line-height:1}
+.login-submit::after{content:"←";font-size:18px;line-height:1}
 .login-security{display:flex;align-items:center;gap:9px;margin-top:22px;color:#74857b;font-size:10px;line-height:1.9}
 .security-shield{display:grid;place-items:center;flex:0 0 23px;height:23px;border-radius:8px;background:#e9f6ee;color:#16805b;font-weight:900}
 .login-footer{display:flex;justify-content:space-between;gap:10px;margin-top:35px;padding-top:15px;border-top:1px solid #edf2ee;color:#9aa9a0;font-size:9px}
