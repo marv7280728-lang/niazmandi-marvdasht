@@ -122,8 +122,8 @@ begin
   end if;
 
   select status into current_status from public.ads where id=owner_divar_id;
-  if current_status <> 'pending' then
-    raise exception 'FAIL: owner-submitted Divar URL was automatically approved';
+  if current_status <> 'approved' then
+    raise exception 'FAIL: owner-consented Divar URL was not approved';
   end if;
 
   select status into current_status from public.ads where id=managed_divar_id;
