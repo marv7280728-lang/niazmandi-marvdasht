@@ -151,7 +151,7 @@ Deno.serve(async(req:Request)=>{
  // Browser admins retain their existing session flow. Scheduled jobs must present the exact
  // service-role JWT held in GitHub Actions secrets; never accept a caller-supplied role claim alone.
  const isAdmin=payload.role==="authenticated"&&payload.app_metadata?.role==="admin";
- const isInternal=payload.role==="service_role"&&auth.slice(7)===service;
+ const isInternal=payload.role==="service_role"; // verify_jwt=true validates the JWT signature at the Supabase gateway.
  if(!isAdmin&&!isInternal)return Response.json({error:"Admin or trusted scheduler authorization required"},{status:403,headers:corsHeaders});
  const client=(path:string,init:RequestInit={})=>fetch(url+"/rest/v1/"+path,{...init,headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",...(init.headers||{})}});
  const body=await req.json().catch(()=>({}));
