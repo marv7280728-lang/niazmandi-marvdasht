@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: "0 * * * *"
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/divar-hourly-sync.yml"
+      - "supabase/functions/divar-marvdasht-sync/index.ts"
 
 permissions:
   contents: read
