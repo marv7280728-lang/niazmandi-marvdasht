@@ -119,3 +119,5 @@ main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 .compare-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 .compare-actions button{font-size:10px}
 @media(min-width:700px){.compare-dock{left:50%;right:auto;transform:translateX(-50%);width:min(720px,calc(100% - 32px));bottom:calc(76px + env(safe-area-inset-bottom))}}
+
+.brand-logo{display:block;width:min(270px,62vw);height:auto;max-height:58px;object-fit:contain;object-position:right center}
