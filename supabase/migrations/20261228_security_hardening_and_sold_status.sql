@@ -152,7 +152,7 @@ declare
   candidate record;
   approved_count integer := 0;
   checked_count integer := 0;
-  approval_reason text := 'مجوز کتبی پشتیبانی دیوار؛ آگهی واردشده توسط همگام‌ساز مورداعتماد فید مرودشت.';
+  approval_reason text := 'مجوز کتبی پشتیبانی دیوار؛ واردشده از همگام‌ساز مرودشت یا ثبت‌شده با تأیید صریح صاحب آگهی.';
 begin
   if coalesce(auth.jwt()->>'role','') <> 'service_role' then
     raise exception 'این عملیات فقط برای زمان‌بند مورد اعتماد مجاز است.' using errcode='42501';
@@ -180,11 +180,17 @@ begin
         where other.id<>a.id
           and other.status in ('pending','approved')
           and other.created_at >= now()-interval '30 days'
-          and other.source='divar'
-          and other.source_sync_managed is true
-          and lower(regexp_replace(trim(other.title),'[[:space:][:punct:]]','','g'))
-              = lower(regexp_replace(trim(a.title),'[[:space:][:punct:]]','','g'))
-          and lower(trim(coalesce(other.area,'')))=lower(trim(coalesce(a.area,'')))
+          and (
+            (a.phone is not null and other.phone=a.phone
+              and lower(regexp_replace(trim(other.title),'[[:space:][:punct:]]','','g'))
+                  = lower(regexp_replace(trim(a.title),'[[:space:][:punct:]]','','g')))
+            or
+            (a.source_sync_managed is true
+              and other.source='divar' and other.source_sync_managed is true
+              and lower(regexp_replace(trim(other.title),'[[:space:][:punct:]]','','g'))
+                  = lower(regexp_replace(trim(a.title),'[[:space:][:punct:]]','','g'))
+              and lower(trim(coalesce(other.area,'')))=lower(trim(coalesce(a.area,''))))
+          )
       )
     order by a.created_at asc
     limit greatest(1,least(coalesce(p_limit,50),100))
@@ -203,7 +209,7 @@ begin
   return jsonb_build_object(
     'checked',checked_count,
     'approved',approved_count,
-    'policy','written_divar_support_authorization_for_trusted_marvdasht_sync_only',
+    'policy','written_divar_support_authorization_for_trusted_sync_or_owner_consented_divar_ads',
     'manual_review_required_for_other_sources',true
   );
 end;
