@@ -80,6 +80,7 @@ class MainActivity : Activity() {
         webView.settings.setSupportMultipleWindows(false)
         webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
         webView.addJavascriptInterface(NativeBridge(), "AndroidBridge")
+        webView.addJavascriptInterface(NativeBridge(), "NiazmandiBridge")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 return routeUrl(request.url)
