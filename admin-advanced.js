@@ -76,7 +76,7 @@
         exactCount("/rest/v1/ad_reports?select=id&status=eq.pending"),
         exactCount("/rest/v1/ad_reports?select=id&status=in.(reviewed,dismissed)"),
         sampleAds(),
-        request("/rest/v1/divar_sync_runs?select=run_id,started_at,completed_categories,has_errors,finalized_at,category_scanned&order=started_at.desc&limit=1").catch(()=>({body:[]}))
+        request("/functions/v1/divar-marvdasht-sync",{method:"POST",body:JSON.stringify({action:"status"})}).catch(()=>({body:{found:false}}))
       ]);
       const d=analytics.body||{},t=d.totals||{};
       put("ccTotal",fa(total));put("ccPending",fa(pending));put("ccApproved",fa(approved));put("ccRejected",fa(rejected));put("ccNewAds",fa(newAds));
@@ -102,15 +102,15 @@
         "بدون محدوده: "+fa(ads.filter(a=>!a.area).length)+" مورد در نمونه",
         "تعداد آگهی بررسی‌شده در نمونه: "+fa(ads.length)
       ].map(x=>'<div class="cc-list-item">'+safe(x)+'</div>').join("");
-      const run=Array.isArray(sync.body)&&sync.body[0]?sync.body[0]:null;
+      const run=sync.body?.found?sync.body:null;
       if(run){
-        const done=Array.isArray(run.completed_categories)?run.completed_categories.length:0;
-        const scanned=(run.category_scanned||[]).reduce((a,n)=>a+Number(n||0),0);
-        put("ccSyncState",run.has_errors?"ناموفق":done===9&&run.finalized_at?"موفق":"ناتمام");
+        const done=Number(run.completed_categories||0);
+        const scanned=Number(run.scanned||0);
+        const stateLabel=run.status==="completed"?"موفق":run.status==="failed"?"ناموفق":"ناتمام";
+        put("ccSyncState",stateLabel);
         put("ccSyncTime",new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(run.started_at)));
-        put("ccSyncCategories",fa(done));put("ccSyncScanned",fa(scanned));put("ccSyncError",run.has_errors?"دارد":"ثبت نشده");
-        const detail=(run.category_scanned||[]).map((n,i)=>'<div class="cc-list-item">دسته '+fa(i+1)+' · '+fa(n)+' آگهی بررسی‌شده</div>').join("");
-        $("#ccSyncDetail",root).innerHTML=detail+'<div class="cc-list-item">'+(run.finalized_at?"پایان اجرا ثبت شده است.":"پایان نهایی ثبت نشده؛ پاک‌سازی خودکار نباید انجام شود.")+'</div>';
+        put("ccSyncCategories",fa(done));put("ccSyncScanned",fa(scanned));put("ccSyncError",run.has_errors?"دارد":"ندارد");
+        $("#ccSyncDetail",root).innerHTML='<div class="cc-list-item">دسته‌های کامل: '+fa(done)+' از ۹</div><div class="cc-list-item">آگهی‌های بررسی‌شده: '+fa(scanned)+'</div><div class="cc-list-item">'+(run.finalized_at?"پایان اجرا ثبت شده است.":"پایان نهایی ثبت نشده؛ پاک‌سازی خودکار نباید انجام شود.")+'</div>';
       } else {
         ["ccSyncState","ccSyncTime","ccSyncCategories","ccSyncScanned","ccSyncError"].forEach(id=>put(id,"داده موجود نیست"));
         $("#ccSyncDetail",root).textContent="سابقه اجرای همگام‌سازی در دسترس نیست.";
