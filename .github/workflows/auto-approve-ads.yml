@@ -7,7 +7,7 @@ on:
   push:
     paths:
       - ".github/workflows/auto-approve-ads.yml"
-      - "supabase/migrations/20261227_automation_and_chunked_divar_sync.sql"
+      - "supabase/migrations/**"
 
 permissions:
   contents: read
