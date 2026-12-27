@@ -48,7 +48,6 @@ class MainActivity : Activity() {
     private var batchDialog: Dialog? = null
     private var batchBrowser: WebView? = null
     private var batchStatus: TextView? = null
-    private var batchResume: Button? = null
     private var batchStop: Button? = null
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -334,7 +333,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(5), dp(4), dp(8))
         }
         val help = TextView(this).apply {
-            text = "آگهی‌ها یکی‌یکی بررسی می‌شوند. در صورت درخواست ورود یا کپچا، همان مرحله رسمی را تکمیل کنید و «ادامه» را بزنید. هیچ کپچا یا محدودیت دسترسی دور زده نمی‌شود."
+            text = "آگهی‌ها به‌صورت خودکار بررسی می‌شوند. شماره‌های قابل مشاهده ذخیره می‌شوند؛ هر آگهی که ورود، کد یا تأیید امنیتی بخواهد، بدون توقف کل عملیات رد می‌شود. هیچ کدی درخواست یا وارد نمی‌شود."
             textSize = 13f
             setTextColor(Color.rgb(75, 85, 80))
             setPadding(dp(4), 0, dp(4), dp(8))
@@ -374,12 +373,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(2))
         }
-        val resume = Button(this).apply { text = "ادامه پس از ورود/تأیید"; isEnabled = false }
         val stop = Button(this).apply { text = "توقف" }
-        batchResume = resume
         batchStop = stop
-        actions.addView(resume, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
-        actions.addView(stop, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        actions.addView(stop, LinearLayout.LayoutParams(-1, dp(48)))
         layout.addView(heading)
         layout.addView(help)
         layout.addView(status)
@@ -394,21 +390,12 @@ class MainActivity : Activity() {
             batchBrowser = null
             batchDialog = null
             batchStatus = null
-            batchResume = null
             batchStop = null
             batchPaused = false
             batchBusy = false
         }
         dialog.show()
         dialog.window?.setLayout(LinearLayout.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.90f).toInt())
-        resume.setOnClickListener {
-            if (batchIndex >= batchItems.size) return@setOnClickListener
-            batchPaused = false
-            batchBusy = false
-            resume.isEnabled = false
-            status.text = "در حال ادامه؛ نشست دیوار بررسی می‌شود…"
-            browser.loadUrl(batchItems[batchIndex].url)
-        }
         stop.setOnClickListener {
             finishDivarBatch(cancelled = true)
             dialog.dismiss()
@@ -423,7 +410,7 @@ class MainActivity : Activity() {
         val item = batchItems[batchIndex]
         val current = Uri.parse(browser.url ?: "")
         if (current.host !in listOf("divar.ir", "www.divar.ir") || current.pathSegments.lastOrNull() != item.externalId) {
-            pauseDivarBatch("صفحه ورود/تأیید دیوار باز است. مرحله رسمی را کامل کنید و سپس ادامه را بزنید.")
+            pauseDivarBatch("صفحه آگهی به صفحه ورود یا تأیید هدایت شد")
             return
         }
         batchBusy = true
@@ -458,8 +445,8 @@ class MainActivity : Activity() {
                     if (phone != null) saveCurrentBatchPhone(item, phone)
                     else retryCurrentBatchInspection("شماره در صفحه هنوز کامل بارگذاری نشده است.")
                 }
-                "captcha" -> pauseDivarBatch("دیوار کپچا یا تأیید امنیتی نمایش داده است. آن را در همین صفحه تکمیل کنید و ادامه را بزنید.")
-                "login" -> pauseDivarBatch("برای ادامه، یک‌بار در همین صفحه وارد حساب دیوار شوید و سپس ادامه را بزنید.")
+                "captcha" -> pauseDivarBatch("دیوار کپچا یا تأیید امنیتی نشان داد")
+                "login" -> pauseDivarBatch("دیوار برای نمایش شماره ورود یا کد خواست")
                 "clicked" -> {
                     batchRevealAttempts++
                     if (batchRevealAttempts <= 4) {
@@ -506,11 +493,11 @@ class MainActivity : Activity() {
     }
 
     private fun pauseDivarBatch(message: String) {
-        batchPaused = true
+        // Never request or wait for an advertiser verification code.
+        // Skip this listing and continue the batch automatically.
+        batchPaused = false
         batchBusy = false
-        batchStatus?.text = message
-        batchResume?.isEnabled = true
-        batchResume?.text = "ادامه پس از ورود/تأیید"
+        skipCurrentBatchListing(message + "؛ بدون درخواست کد از این آگهی عبور شد.")
     }
 
     private fun advanceDivarBatch() {
