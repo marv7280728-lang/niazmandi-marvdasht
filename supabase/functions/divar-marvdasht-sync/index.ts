@@ -3,8 +3,8 @@ const corsHeaders = {"Access-Control-Allow-Origin":"https://marv7280728-lang.git
 const CITY_URL = "https://divar.ir/s/marvdasht";
 const CATEGORIES = [
   {path:"",category:"سایر"},{path:"/real-estate",category:"املاک"},{path:"/vehicles",category:"خودرو و موتور"},
-  {path:"/digital-goods",category:"موبایل و دیجیتال"},{path:"/home-kitchen",category:"خانه و زندگی"},
-  {path:"/services",category:"خدمات"},{path:"/jobs",category:"استخدام"},{path:"/personal",category:"خرید و فروش"},{path:"/industrial",category:"سایر"}
+  {path:"/electronic-devices",category:"موبایل و دیجیتال"},{path:"/home-kitchen",category:"خانه و زندگی"},
+  {path:"/services",category:"خدمات"},{path:"/jobs",category:"استخدام"},{path:"/personal-goods",category:"خرید و فروش"},{path:"/tools-materials-equipment",category:"سایر"}
 ];
 const ALLOWED_CATEGORIES = new Set(["املاک","خودرو و موتور","استخدام","خانه و زندگی","موبایل و دیجیتال","خدمات","کشاورزی","خرید و فروش","سایر"]);
 const headers = {"User-Agent":"Mozilla/5.0 (compatible; MarvdashtListingsBot/1.2; +https://github.com/marv7280728-lang/niazmandi-marvdasht)","Accept-Language":"fa-IR,fa;q=0.9","Referer":"https://divar.ir/"};
