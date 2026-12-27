@@ -28,8 +28,7 @@ jobs:
           node <<'NODE'
           import { randomUUID } from "node:crypto";
           if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-            console.log("Hourly sync is not activated yet. Add the SUPABASE_SERVICE_ROLE_KEY repository secret.");
-            process.exit(0);
+            throw new Error("Missing required SUPABASE_SERVICE_ROLE_KEY repository secret.");
           }
           const base = "https://mtelrdfxpwokijvbijot.supabase.co";
           const headers = {
@@ -44,7 +43,7 @@ jobs:
               method: "POST",
               headers,
               body: JSON.stringify({ ...body, runId, runStartedAt }),
-              signal: AbortSignal.timeout(12 * 60 * 1000)
+              signal: AbortSignal.timeout(110 * 1000)
             });
             const raw = await response.text();
             let data;
@@ -62,15 +61,27 @@ jobs:
           }
           try {
             for (let pageIndex = 0; pageIndex < 9; pageIndex++) {
-              console.log(`Starting category ${pageIndex + 1}/9`);
-              const result = await invoke({ pageIndex });
-              console.log(JSON.stringify({
-                page_index: result.page_index,
-                scanned: result.scanned,
-                inserted: result.inserted,
-                updated: result.updated,
-                pending_divar_ads: result.pending_divar_ads
-              }));
+              console.log('Starting category ' + (pageIndex + 1) + '/9');
+              let result = null;
+              for (let chunk = 0; chunk < 80; chunk++) {
+                result = await invoke({ pageIndex });
+                console.log(JSON.stringify({
+                  page_index: result.page_index,
+                  complete: result.complete,
+                  next_offset: result.next_offset,
+                  total_items: result.total_items,
+                  scanned_this_chunk: result.scanned,
+                  inserted: result.inserted,
+                  updated: result.updated
+                }));
+                if (result.complete === true) break;
+                if (!Number.isInteger(result.next_offset) || result.next_offset < 0) {
+                  throw new Error('Category ' + (pageIndex + 1) + ' returned an invalid continuation state.');
+                }
+              }
+              if (!result || result.complete !== true) {
+                throw new Error('Category ' + (pageIndex + 1) + ' exceeded the safe chunk limit; finalization cancelled.');
+              }
             }
             const final = await invoke({ action: "finalize" });
             console.log("Sync finalized:", JSON.stringify(final));

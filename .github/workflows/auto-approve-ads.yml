@@ -1,0 +1,49 @@
+name: Automatic Ad Moderation
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/auto-approve-ads.yml"
+      - "supabase/migrations/20261227_automation_and_chunked_divar_sync.sql"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: niazmandi-auto-moderation
+  cancel-in-progress: false
+
+jobs:
+  moderate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Approve only eligible, owner-authorized ads
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            throw new Error("Missing required SUPABASE_SERVICE_ROLE_KEY repository secret.");
+          }
+          const base = "https://mtelrdfxpwokijvbijot.supabase.co";
+          const response = await fetch(base + "/rest/v1/rpc/auto_approve_pending_ads", {
+            method: "POST",
+            headers: {
+              apikey: "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4",
+              Authorization: "Bearer " + process.env.SUPABASE_SERVICE_ROLE_KEY,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ p_limit: 50 }),
+            signal: AbortSignal.timeout(30000)
+          });
+          const raw = await response.text();
+          if (!response.ok) {
+            throw new Error("Automatic moderation failed: HTTP " + response.status + " " + raw.slice(0, 500));
+          }
+          const result = raw ? JSON.parse(raw) : {};
+          console.log(JSON.stringify(result));
+          NODE

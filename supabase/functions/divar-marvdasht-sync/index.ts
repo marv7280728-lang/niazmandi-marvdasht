@@ -233,73 +233,127 @@ Deno.serve(async(req:Request)=>{
   run={run_id:runId,started_at:new Date(startedMs).toISOString(),completed_categories:[],has_errors:false,finalized_at:null};
  }else if(run.finalized_at)return Response.json({error:"این اجرای همگام‌سازی قبلاً بسته شده است."},{status:409,headers:corsHeaders});
  if(Math.abs(Date.parse(run.started_at)-startedMs)>1000)return Response.json({error:"زمان شروع با شناسه اجرا مطابقت ندارد."},{status:409,headers:corsHeaders});
- const pages=[CATEGORIES[pageIndex]];
- let inserted=0,updated=0,unchanged=0,scanned=0,imagesSaved=0,imagesMissing=0,descriptionsFetched=0,specificationsFetched=0,categoriesMapped=0;const errors:string[]=[];const seen=new Set<string>();
- for(const page of pages){
-  try{
-   const response=await fetch(CITY_URL+page.path,{headers});if(!response.ok){errors.push(page.path+": HTTP "+response.status);continue;}
-   const html=await response.text();
-   const anchors=html.split(/<a\b/i).slice(1).map(part=>{const close=part.search(/<\/a\s*>/i);const chunk=close>=0?part.slice(0,close):part;const m=chunk.match(/\bhref\s*=\s*["']([^"']+)["']/i);return{chunk,href:decodeEntities(m?.[1]||"")};}).filter(x=>x.href.includes("/v/"));
-   for(const item of anchors){
-    const match=item.href.match(/\/v\/([^/?#]+)\/([A-Za-z0-9_-]{5,})/);if(!match)continue;
-    const externalId=match[2];if(seen.has(externalId))continue;seen.add(externalId);scanned++;
-    const h2=item.chunk.match(/<h2\b[^>]*>([\s\S]*?)<\/h2\s*>/i);const title=clean(h2?.[1]||item.chunk).slice(0,70);if(title.length<3)continue;
-    const fullText=clean(item.chunk),category=categoryFor(title+" "+fullText,page.category);
-    const pm=fullText.match(/([۰-۹٠-٩0-9,٬.]+\s*(?:تومان|میلیارد|میلیون|هزار\s*تومان))/);
-    const price=(pm?.[1]||"توافقی").slice(0,32),am=fullText.match(/(?:در|محله)\s+([^·|]{2,30})/),area=clean(am?.[1]||"مرودشت").slice(0,80),now=new Date().toISOString();
-    const detail=await fetchDivarDetail(externalId);
-    const finalTitle=clean(detail?.title||title).slice(0,70),finalPrice=clean(detail?.price||price).slice(0,32),finalArea=clean(detail?.area||area).slice(0,80);
-    const categoryCandidate=detail?.category||categoryFor(finalTitle+" "+fullText,page.category);
-    const finalCategory=ALLOWED_CATEGORIES.has(categoryCandidate)?categoryCandidate:(ALLOWED_CATEGORIES.has(page.category)?page.category:"سایر");
-    const finalDescription=clean(detail?.description||"آگهی عمومی منتشرشده در دیوار مرودشت.").slice(0,700);
-    const rawDetails=detail?.details&&Object.keys(detail.details).length?detail.details:{"منبع آگهی":"دیوار","شهر منبع":"مرودشت"};
-    const finalDetails=safeDetails(rawDetails);
-    if(detail?.description&&detail.description.length>15)descriptionsFetched++;
-    if(detail?.details&&Object.keys(detail.details).length)specificationsFetched++;
-    if(finalCategory!==page.category)categoriesMapped++;
-    const patch={title:finalTitle,category:finalCategory,price:finalPrice,area:finalArea,description:finalDescription,details:finalDetails,source_updated_at:new Date(startedMs).toISOString(),expires_at:new Date(Date.now()+30*86400000).toISOString()};
-    const existingResponse=await client("ads?select=id,status,image_paths,source_sync_managed&source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&limit=1");
-    if(!existingResponse.ok){errors.push(externalId+": lookup "+existingResponse.status+" "+(await existingResponse.text()).slice(0,120));continue;}
-    const existing=await existingResponse.json();
-    let adId:string|null=null,shouldSave=false;
-    if(Array.isArray(existing)&&existing.length){
-     adId=existing[0].id;
-     if(existing[0].status==="pending"){
-      const u=await client("ads?source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&status=eq.pending",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(patch)});
-      if(u.ok){const rows=await u.json();if(Array.isArray(rows)&&rows.length)updated++;else unchanged++;}
-      else errors.push(externalId+": update "+u.status+" "+(await u.text()).slice(0,120));
-     }else{
-      const u=await client("ads?id=eq."+encodeURIComponent(adId),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify(patch)});
-      if(u.ok)updated++;else errors.push(externalId+": metadata update "+u.status+" "+(await u.text()).slice(0,120));
-     }
-     shouldSave=!Array.isArray(existing[0].image_paths)||existing[0].image_paths.length===0;
-    }else{
-     const row={...patch,seller:"آگهی‌دهنده دیوار",phone:null,icon:"📦",image_paths:[],status:"pending",source:"divar",source_sync_managed:true,external_id:externalId,source_url:"https://divar.ir"+item.href.split("?")[0]};
-     const ins=await client("ads?select=id",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify([row])});
-     if(ins.ok){const rows=await ins.json();if(Array.isArray(rows)&&rows.length){inserted++;adId=rows[0].id;shouldSave=true;}else unchanged++;}
-     else {const raw=await ins.text();let msg=raw;try{const e=JSON.parse(raw);msg=[e.code,e.message,e.details].filter(Boolean).join(" | ")||raw;}catch{}errors.push(externalId+": insert "+ins.status+" "+msg.slice(0,260));}
-    }
-    if(adId&&shouldSave){
-     try{
-      const sources=(detail?.images?.length?detail.images:[imageCandidate(item.chunk)].filter(Boolean)).slice(0,5);
-      const paths:string[]=[];
-      for(let i=0;i<sources.length;i++){const p=await saveImageUrl(sources[i],adId,externalId,i,url,service);if(p)paths.push(p);}
-      if(paths.length){const upd=await client("ads?id=eq."+encodeURIComponent(adId),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({image_paths:paths})});if(upd.ok)imagesSaved+=paths.length;else errors.push(externalId+": image db "+upd.status);}
-      else imagesMissing++;
-     }catch(e){errors.push(externalId+": image "+String(e).slice(0,130));}
-    }
-   }
-  }catch(e){errors.push(page.path+": "+String(e).slice(0,160));}
-  await new Promise(resolve=>setTimeout(resolve,900));
+ const page=CATEGORIES[pageIndex];
+ const progressLookup=await client("divar_sync_category_progress?select=items,next_offset,scanned_count,complete&run_id=eq."+runId+"&page_index=eq."+pageIndex+"&limit=1");
+ if(!progressLookup.ok)return Response.json({error:"خواندن پیشرفت دسته ناموفق بود."},{status:500,headers:corsHeaders});
+ let progressRows=await progressLookup.json(),progress=progressRows[0];
+ if(!progress){
+  const listing=await fetch(CITY_URL+page.path,{headers});
+  if(listing.status===429)return Response.json({error:"DIVAR_RATE_LIMIT_429"},{status:429,headers:corsHeaders});
+  if(!listing.ok)return Response.json({error:page.path+": HTTP "+listing.status},{status:502,headers:corsHeaders});
+  const html=await listing.text();
+  const anchors=html.split(/<a\b/i).slice(1).map(part=>{
+   const close=part.search(/<\/a\s*>/i),chunk=close>=0?part.slice(0,close):part;
+   const m=chunk.match(/\bhref\s*=\s*["']([^"']+)["']/i);
+   return {chunk,href:decodeEntities(m?.[1]||"")};
+  }).filter(x=>x.href.includes("/v/"));
+  const items:any[]=[],seenTokens=new Set<string>();
+  for(const item of anchors){
+   const match=item.href.match(/\/v\/([^/?#]+)\/([A-Za-z0-9_-]{5,})/);
+   if(!match)continue;
+   const externalId=match[2];
+   if(seenTokens.has(externalId))continue;
+   seenTokens.add(externalId);
+   const fullText=clean(item.chunk).slice(0,500);
+   const h2=item.chunk.match(/<h2\b[^>]*>([\s\S]*?)<\/h2\s*>/i);
+   const title=clean(h2?.[1]||fullText).slice(0,70);
+   if(title.length<3)continue;
+   const canonicalPath=item.href.startsWith("http")?new URL(item.href).pathname:item.href.split("?")[0];
+   items.push({externalId,href:canonicalPath,title,fullText,imageCandidate:imageCandidate(item.chunk)});
+  }
+  const createProgress=await client("divar_sync_category_progress",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({
+   run_id:runId,page_index:pageIndex,items,next_offset:0,scanned_count:0,complete:false
+  })});
+  if(!createProgress.ok)return Response.json({error:"ذخیره فهرست ثابت آگهی‌های دسته ناموفق بود: "+createProgress.status},{status:500,headers:corsHeaders});
+  progress={items,next_offset:0,scanned_count:0,complete:false};
  }
+ const allItems=Array.isArray(progress.items)?progress.items:[];
+ const offset=Number(progress.next_offset||0);
+ const CHUNK_SIZE=4;
+ const chunk=allItems.slice(offset,offset+CHUNK_SIZE);
+ let inserted=0,updated=0,unchanged=0,scanned=0,imagesSaved=0,imagesMissing=0,descriptionsFetched=0,specificationsFetched=0,categoriesMapped=0;
+ const errors:string[]=[];
+ try{
+  for(const item of chunk){
+   const externalId=String(item.externalId||"");
+   const fullText=String(item.fullText||"");
+   const title=String(item.title||"");
+   if(!externalId||!item.href)continue;
+   scanned++;
+   const category=categoryFor(title+" "+fullText,page.category);
+   const pm=fullText.match(/([۰-۹٠-٩0-9,٬.]+\s*(?:تومان|میلیارد|میلیون|هزار\s*تومان))/);
+   const price=(pm?.[1]||"توافقی").slice(0,32);
+   const am=fullText.match(/(?:در|محله)\s+([^·|]{2,30})/);
+   const area=clean(am?.[1]||"مرودشت").slice(0,80);
+   const detail=await fetchDivarDetail(externalId);
+   const finalTitle=clean(detail?.title||title).slice(0,70);
+   const finalPrice=clean(detail?.price||price).slice(0,32);
+   const finalArea=clean(detail?.area||area).slice(0,80);
+   const categoryCandidate=detail?.category||categoryFor(finalTitle+" "+fullText,page.category);
+   const finalCategory=ALLOWED_CATEGORIES.has(categoryCandidate)?categoryCandidate:(ALLOWED_CATEGORIES.has(page.category)?page.category:"سایر");
+   const finalDescription=clean(detail?.description||"آگهی عمومی منتشرشده در دیوار مرودشت.").slice(0,700);
+   const rawDetails=detail?.details&&Object.keys(detail.details).length?detail.details:{"منبع آگهی":"دیوار","شهر منبع":"مرودشت"};
+   const finalDetails=safeDetails(rawDetails);
+   if(detail?.description&&detail.description.length>15)descriptionsFetched++;
+   if(detail?.details&&Object.keys(detail.details).length)specificationsFetched++;
+   if(finalCategory!==page.category)categoriesMapped++;
+   const patch={title:finalTitle,category:finalCategory,price:finalPrice,area:finalArea,description:finalDescription,details:finalDetails,source_updated_at:new Date(startedMs).toISOString(),expires_at:new Date(Date.now()+30*86400000).toISOString()};
+   const existingResponse=await client("ads?select=id,status,image_paths,source_sync_managed&source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&limit=1");
+   if(!existingResponse.ok)throw new Error(externalId+": lookup "+existingResponse.status+" "+(await existingResponse.text()).slice(0,120));
+   const existing=await existingResponse.json();
+   let adId:string|null=null,shouldSave=false;
+   if(Array.isArray(existing)&&existing.length){
+    adId=existing[0].id;
+    if(existing[0].status==="pending"){
+     const u=await client("ads?source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&status=eq.pending",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(patch)});
+     if(u.ok){const rows=await u.json();if(Array.isArray(rows)&&rows.length)updated++;else unchanged++;}
+     else throw new Error(externalId+": update "+u.status+" "+(await u.text()).slice(0,120));
+    }else{
+     const u=await client("ads?id=eq."+encodeURIComponent(adId),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify(patch)});
+     if(u.ok)updated++;else throw new Error(externalId+": metadata update "+u.status+" "+(await u.text()).slice(0,120));
+    }
+    shouldSave=!Array.isArray(existing[0].image_paths)||existing[0].image_paths.length===0;
+   }else{
+    const row={...patch,seller:"آگهی‌دهنده دیوار",phone:null,icon:"📦",image_paths:[],status:"pending",source:"divar",source_sync_managed:true,external_id:externalId,source_url:"https://divar.ir"+String(item.href).split("?")[0]};
+    const ins=await client("ads?select=id",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify([row])});
+    if(ins.ok){const rows=await ins.json();if(Array.isArray(rows)&&rows.length){inserted++;adId=rows[0].id;shouldSave=true;}else unchanged++;}
+    else{const raw=await ins.text();let msg=raw;try{const e=JSON.parse(raw);msg=[e.code,e.message,e.details].filter(Boolean).join(" | ")||raw;}catch{}throw new Error(externalId+": insert "+ins.status+" "+msg.slice(0,260));}
+   }
+   if(adId&&shouldSave){
+    const sources=(detail?.images?.length?detail.images:[item.imageCandidate].filter(Boolean)).slice(0,5);
+    const paths:string[]=[];
+    for(let i=0;i<sources.length;i++){const p=await saveImageUrl(sources[i],adId,externalId,i,url,service);if(p)paths.push(p);}
+    if(paths.length){const upd=await client("ads?id=eq."+encodeURIComponent(adId),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({image_paths:paths})});if(upd.ok)imagesSaved+=paths.length;else throw new Error(externalId+": image db "+upd.status);}
+    else imagesMissing++;
+   }
+   await new Promise(resolve=>setTimeout(resolve,900));
+  }
+ }catch(e){
+  errors.push(String(e).slice(0,220));
+ }
+ if(errors.length){
+  const failedPatch=await client("divar_sync_runs?run_id=eq."+runId,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({has_errors:true})});
+  if(!failedPatch.ok)return Response.json({error:"ثبت خطای دسته در دفتر همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
+  return Response.json({city:"مرودشت",page_index:pageIndex,complete:false,next_offset:offset,total_items:allItems.length,scanned,inserted,updated,errors:errors.slice(0,12),note:"دسته متوقف شد؛ اجرا باید متوقف شود و پاک‌سازی انجام نمی‌شود."},{status:502,headers:corsHeaders});
+ }
+ const nextOffset=Math.min(offset+chunk.length,allItems.length);
+ const isComplete=nextOffset>=allItems.length;
+ const progressPatch=await client("divar_sync_category_progress?run_id=eq."+runId+"&page_index=eq."+pageIndex,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({
+  next_offset:nextOffset,scanned_count:nextOffset,complete:isComplete,updated_at:new Date().toISOString()
+ })});
+ if(!progressPatch.ok)return Response.json({error:"ذخیره نقطه ادامه دسته ناموفق بود: "+progressPatch.status},{status:500,headers:corsHeaders});
  const runStateRes=await client("divar_sync_runs?select=completed_categories,category_scanned,has_errors&run_id=eq."+runId+"&limit=1");
- if(!runStateRes.ok)return Response.json({error:"ثبت نتیجه دسته در دفتر همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
+ if(!runStateRes.ok)return Response.json({error:"خواندن وضعیت اجرای همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
  const runStateRows=await runStateRes.json(),runState=runStateRows[0]||{completed_categories:[],category_scanned:Array(9).fill(0),has_errors:false};
- const completedSet=new Set(Array.isArray(runState.completed_categories)?runState.completed_categories:[]);completedSet.add(pageIndex);
- const categoryScanned=Array.isArray(runState.category_scanned)?[...runState.category_scanned]:Array(9).fill(0);categoryScanned[pageIndex]=scanned;
- const runPatch=await client("divar_sync_runs?run_id=eq."+runId,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({completed_categories:[...completedSet].sort((a,b)=>a-b),category_scanned:categoryScanned,has_errors:Boolean(runState.has_errors)||errors.length>0})});
+ const completedSet=new Set(Array.isArray(runState.completed_categories)?runState.completed_categories:[]);
+ if(isComplete)completedSet.add(pageIndex);
+ const categoryScanned=Array.isArray(runState.category_scanned)?[...runState.category_scanned]:Array(9).fill(0);
+ categoryScanned[pageIndex]=nextOffset;
+ const runPatch=await client("divar_sync_runs?run_id=eq."+runId,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({
+  completed_categories:[...completedSet].sort((a,b)=>a-b),category_scanned:categoryScanned,has_errors:Boolean(runState.has_errors)
+ })});
  if(!runPatch.ok)return Response.json({error:"ثبت وضعیت نهایی دسته ناموفق بود."},{status:500,headers:corsHeaders});
  const count=await client("ads?select=id&source=eq.divar&status=eq.pending&limit=1000");let pending:number|null=null;
  if(count.ok)pending=(await count.json()).length;else errors.push("pending count "+count.status);
- return Response.json({city:"مرودشت",page_index:pageIndex,page_count:CATEGORIES.length,page_path:pages[0].path,scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"آگهی‌های خودکار فقط پس از تکمیل موفق هر ۹ دسته با دیوار تطبیق داده می‌شوند. شماره تماس خصوصی از منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
+ return Response.json({city:"مرودشت",page_index:pageIndex,page_count:CATEGORIES.length,page_path:page.path,complete:isComplete,next_offset:nextOffset,total_items:allItems.length,scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"آگهی‌های خودکار فقط پس از تکمیل موفق هر ۹ دسته با دیوار تطبیق داده می‌شوند. شماره تماس خصوصی از منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
 });
