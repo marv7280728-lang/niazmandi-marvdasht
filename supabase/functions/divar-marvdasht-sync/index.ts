@@ -138,7 +138,7 @@ async function fetchDivarDetail(token:string):Promise<{title:string;description:
   if(!out.images.length&&seo.image)out.images.push(seo.image);
   out.images=out.images.filter((u:string)=>{try{const x=new URL(u);return x.protocol==="https:"&&(x.hostname==="divarcdn.com"||x.hostname.endsWith(".divarcdn.com"));}catch{return false;}}).slice(0,5);
   return out;
- }catch(e){return null;}
+ }catch(e){if(e instanceof Error&&e.message==="DIVAR_RATE_LIMIT_429")throw e;return null;}
 }
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:corsHeaders});
