@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+
+Sitemap: https://marv7280728-lang.github.io/niazmandi-marvdasht/sitemap.xml
