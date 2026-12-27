@@ -33,7 +33,7 @@ $("#cards").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;cons
   window.open(sourceUrl,"_blank","noopener");toast("برای ثبت مستقیم شماره، از نسخه اندرویدی برنامه استفاده کنید.");return
  }
  if(!confirm("صفحه رسمی این آگهی در دیوار باز می‌شود. پس از ورود، خودتان «نمایش شماره تماس» را بزنید و سپس ثبت شماره را انتخاب کنید. ادامه می‌دهید؟"))return;
- window.AndroidBridge.openDivarContact(sourceUrl,a.external_id);return
+ window.AndroidBridge.openDivarContact(sourceUrl,a.external_id,token);return
 }if(act==="edit"){const f=$("#editForm");["id","title","category","price","area","description","seller","phone"].forEach(k=>f.elements[k].value=a[k]??"");if(f.elements.details_json)f.elements.details_json.value=JSON.stringify(a.details||{},null,2);$("#editModal").classList.add("show");return}if(act==="delete"&&!confirm("این آگهی برای همیشه حذف شود؟"))return;if(act!=="delete"&&!confirm("از انجام این عملیات مطمئن هستید؟"))return;const patch=act==="approve"?{status:"approved"}:act==="reject"?{status:"rejected"}:act==="pending"?{status:"pending"}:null;busy=true;const call=act==="delete"?api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"DELETE"}):api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(patch)});call.then(()=>toast(act==="approve"?"آگهی منتشر شد.":act==="delete"?"آگهی حذف شد.":"وضعیت آگهی تغییر کرد.")).catch(x=>err("عملیات ناموفق بود: "+x.message)).finally(()=>{busy=false;load()})};
 window.onDivarPhoneCaptured=async(externalId,rawPhone)=>{
  if(!token){toast("نشست مدیر معتبر نیست؛ دوباره وارد پنل شوید.");return}
