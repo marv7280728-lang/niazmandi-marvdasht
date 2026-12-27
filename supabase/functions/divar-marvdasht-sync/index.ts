@@ -326,6 +326,7 @@ Deno.serve(async(req:Request)=>{
     if(paths.length){const upd=await client("ads?id=eq."+encodeURIComponent(adId),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({image_paths:paths})});if(upd.ok)imagesSaved+=paths.length;else throw new Error(externalId+": image db "+upd.status);}
     else imagesMissing++;
    }
+   await new Promise(resolve=>setTimeout(resolve,900));
   }
  }catch(e){
   errors.push(String(e).slice(0,220));
