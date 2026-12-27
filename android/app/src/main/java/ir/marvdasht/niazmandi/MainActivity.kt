@@ -131,6 +131,17 @@ class MainActivity : Activity() {
             }
         }
 
+
+        @JavascriptInterface
+        fun reportDivarBatchSaveResult(externalId: String, saved: Boolean) {
+            runOnUiThread {
+                val item = batchItems.getOrNull(batchIndex) ?: return@runOnUiThread
+                if (item.externalId != externalId || batchPaused) return@runOnUiThread
+                if (saved) batchCaptured++ else batchSkipped++
+                reportDivarBatchProgress(externalId, if (saved) "captured" else "skipped")
+                advanceDivarBatch()
+            }
+        }
         @JavascriptInterface
         fun startDivarBatchCapture(itemsJson: String, adminToken: String) {
             runOnUiThread {
@@ -427,7 +438,8 @@ class MainActivity : Activity() {
               const buttons=[...document.querySelectorAll("button,[role='button'],a")].filter(visible);
               const reveal=buttons.find(e=>/نمایش شماره تماس|نمایش شماره/.test((e.innerText||e.getAttribute('aria-label')||'').trim()));
               const phoneLabel=/(شماره موبایل|شمارهٔ موبایل|شماره تماس|تماس با آگهی.?دهنده)/.test(text);
-              if(tel.length||phoneLabel)return JSON.stringify({state:'visible',tel:tel,text:text.slice(-14000)});
+              const visibleNumber=/(?:\\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}/.test(text);
+              if(tel.length||(phoneLabel&&visibleNumber))return JSON.stringify({state:'visible',tel:tel,text:text.slice(-14000)});
               if(captcha)return JSON.stringify({state:'captcha'});
               if(login)return JSON.stringify({state:'login'});
               if(reveal){reveal.click();return JSON.stringify({state:'clicked'});}
@@ -463,12 +475,7 @@ class MainActivity : Activity() {
     private fun saveCurrentBatchPhone(item: DivarBatchItem, phone: String) {
         val callback = "window.onDivarBatchPhoneCaptured&&window.onDivarBatchPhoneCaptured(" +
             JSONObject.quote(item.id) + "," + JSONObject.quote(item.externalId) + "," + JSONObject.quote(phone) + ")"
-        webView.evaluateJavascript(callback) { result ->
-            val saved = result == "true"
-            if (saved) batchCaptured++ else batchSkipped++
-            reportDivarBatchProgress(item.externalId, if (saved) "captured" else "skipped")
-            advanceDivarBatch()
-        }
+        webView.evaluateJavascript(callback, null)
     }
 
     private fun skipCurrentBatchListing(reason: String) {
