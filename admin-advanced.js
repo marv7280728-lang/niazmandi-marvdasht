@@ -1,0 +1,146 @@
+(() => {
+  "use strict";
+  const $ = (s, r=document) => r.querySelector(s);
+  const fa = n => Number(n || 0).toLocaleString("fa-IR");
+  const safe = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const root = document.createElement("section");
+  root.id = "adminCommandCenter";
+  root.className = "command-center";
+  const analytics = $("#analyticsPanel");
+  if (!analytics) return;
+  analytics.parentNode.insertBefore(root, analytics);
+  root.innerHTML = [
+    '<div class="cc-head"><div><span class="cc-eyebrow">MARVDASHT · ADMIN INTELLIGENCE</span><h2>مرکز فرماندهی مدیریت</h2><p>نمای زنده سلامت بازار، عملکرد آگهی‌ها و کیفیت خدمات</p></div><div class="cc-head-actions"><span id="ccUpdated">در انتظار داده‌ها…</span><button id="ccRefresh" type="button">بروزرسانی</button><button id="ccExport" type="button">خروجی CSV آگهی‌ها</button></div></div>',
+    '<nav class="cc-tabs" aria-label="بخش‌های داشبورد"><button class="active" data-cc-tab="overview">نمای کلی</button><button data-cc-tab="market">عملکرد بازار</button><button data-cc-tab="quality">کیفیت و اعتماد</button><button data-cc-tab="operations">عملیات و همگام‌سازی</button></nav>',
+    '<div class="cc-pane active" data-cc-pane="overview"><div class="cc-kpis"><article><small>کل آگهی‌ها</small><b id="ccTotal">—</b><span>موجود در پایگاه داده</span></article><article class="cc-pending"><small>در انتظار بررسی</small><b id="ccPending">—</b><span>نیازمند اقدام مدیر</span></article><article class="cc-approved"><small>منتشرشده</small><b id="ccApproved">—</b><span>آگهی‌های فعال در بازار</span></article><article class="cc-rejected"><small>ردشده</small><b id="ccRejected">—</b><span>آگهی‌های ردشده</span></article><article><small>ثبت آگهی در ۳۰ روز</small><b id="ccNewAds">—</b><span>ورودی جدید بازار</span></article><article><small>کاربران ثبت‌نامی در ۳۰ روز</small><b id="ccNewUsers">—</b><span>بر اساس رویداد ثبت‌نام</span></article><article><small>بازدید صفحه در ۳۰ روز</small><b id="ccPageViews">—</b><span>Page views</span></article><article><small>بازدید آگهی در ۳۰ روز</small><b id="ccAdViews">—</b><span>Ad detail views</span></article></div><div class="cc-grid"><article class="cc-card cc-span"><div class="cc-card-title"><div><b>نبض بازار در ۳۰ روز اخیر</b><small>روند بازدید صفحه، بازدید آگهی و تماس</small></div><span>داده ثبت‌شده</span></div><div id="ccTrend" class="cc-trend"><div class="cc-empty">در حال دریافت…</div></div><div class="cc-legend"><i class="l-page"></i>صفحه <i class="l-ad"></i>آگهی <i class="l-contact"></i>تماس</div></article><article class="cc-card"><div class="cc-card-title"><div><b>قیف تعامل کاربران</b><small>از بازدید تا اقدام تماس</small></div></div><div id="ccFunnel" class="cc-funnel"><div class="cc-empty">در حال دریافت…</div></div></article><article class="cc-card"><div class="cc-card-title"><div><b>صف رسیدگی مدیر</b><small>مواردی که اولویت اقدام دارند</small></div></div><div id="ccAttention" class="cc-list"></div></article></div></div>',
+    '<div class="cc-pane" data-cc-pane="market"><div class="cc-grid"><article class="cc-card"><div class="cc-card-title"><div><b>ترکیب آگهی‌ها بر اساس منبع</b><small>نمونه ۱۰۰۰ آگهی تازه‌تر</small></div></div><div id="ccSources" class="cc-bars"></div></article><article class="cc-card"><div class="cc-card-title"><div><b>دسته‌بندی‌های بازار</b><small>نمونه آگهی‌های تازه‌تر</small></div></div><div id="ccCategories" class="cc-bars"></div></article><article class="cc-card cc-span"><div class="cc-card-title"><div><b>آگهی‌های پربازدید</b><small>۳۰ روز اخیر</small></div></div><div id="ccTopAds" class="cc-topads"></div></article></div></div>',
+    '<div class="cc-pane" data-cc-pane="quality"><div class="cc-kpis cc-kpis-small"><article><small>گزارش‌های در انتظار</small><b id="ccReportsPending">—</b><span>نیازمند رسیدگی</span></article><article><small>گزارش‌های بررسی‌شده</small><b id="ccReportsDone">—</b><span>رسیدگی تکمیل‌شده</span></article><article><small>آگهی‌های منقضی</small><b id="ccExpired">—</b><span>در نمونه آگهی‌های تازه‌تر</span></article><article><small>آگهی‌های بدون تصویر</small><b id="ccNoImage">—</b><span>در نمونه آگهی‌های تازه‌تر</span></article></div><div class="cc-grid"><article class="cc-card"><div class="cc-card-title"><div><b>شاخص‌های کیفیت داده</b><small>بررسی نمونه ۱۰۰۰ آگهی تازه‌تر</small></div></div><div id="ccDataQuality" class="cc-list"></div></article><article class="cc-card"><div class="cc-card-title"><div><b>راهنمای تفسیر آمار</b><small>برای تصمیم‌گیری درست</small></div></div><p class="cc-note">کلیک تماس نشان‌دهنده قصد تماس است، نه تماس موفق. شناسه نشست معادل شخص یکتا نیست. آمار نمونه‌ای از آگهی‌ها با برچسب نمونه نمایش داده می‌شود و به کل پایگاه تعمیم داده نمی‌شود.</p><p class="cc-note">اگر رویدادی ثبت نشده باشد، عدد صفر نمایش داده می‌شود؛ خطای دریافت داده با پیام خطا مشخص خواهد شد.</p></article></div></div>',
+    '<div class="cc-pane" data-cc-pane="operations"><div class="cc-kpis cc-kpis-small"><article><small>آخرین اجرای همگام‌سازی</small><b id="ccSyncState">—</b><span id="ccSyncTime">—</span></article><article><small>دسته‌های تکمیل‌شده</small><b id="ccSyncCategories">—</b><span>از ۹ دسته</span></article><article><small>آگهی بررسی‌شده در اجرا</small><b id="ccSyncScanned">—</b><span>طبق گزارش اجرای آخر</span></article><article><small>خطای اجرا</small><b id="ccSyncError">—</b><span>وضعیت کنترل‌شده</span></article></div><div class="cc-grid"><article class="cc-card cc-span"><div class="cc-card-title"><div><b>جزئیات آخرین اجرای دیوار</b><small>وضعیت پردازش دسته‌ها و ایمنی پاک‌سازی</small></div></div><div id="ccSyncDetail" class="cc-list"></div></article></div></div>',
+    '<div id="ccError" class="cc-error" role="status" aria-live="polite"></div>'
+  ].join("");
+
+  function bridge() { return window.__adminConsole || null; }
+  async function request(path, options={}) {
+    const b=bridge(); if(!b || !b.getToken()) throw new Error("نشست مدیر فعال نیست.");
+    const response=await fetch(b.baseUrl+path,{...options,headers:{...b.headers(),...(options.headers||{})}});
+    const body=await response.text();
+    if(!response.ok) throw new Error("HTTP "+response.status+" · "+body.slice(0,220));
+    return {body:body?JSON.parse(body):null,headers:response.headers};
+  }
+  async function exactCount(path) {
+    const r=await request(path,{method:"HEAD",headers:{"Prefer":"count=exact","Range":"0-0"}});
+    const cr=r.headers.get("content-range")||"";
+    const m=cr.match(/\/(\d+)$/);
+    return m?Number(m[1]):0;
+  }
+  async function sampleAds() {
+    const r=await request("/rest/v1/ads?select=id,title,category,status,source,created_at,expires_at,image_paths,phone,seller,area&order=created_at.desc&limit=1000");
+    return Array.isArray(r.body)?r.body:[];
+  }
+  function put(id,value){const el=$("#"+id,root);if(el)el.textContent=value;}
+  function barList(id,items,labelKey,valueKey) {
+    const el=$("#"+id,root); if(!el)return;
+    if(!items.length){el.innerHTML='<div class="cc-empty">داده‌ای برای نمایش موجود نیست.</div>';return;}
+    const max=Math.max(1,...items.map(x=>Number(x[valueKey]||0)));
+    el.innerHTML=items.map(x=>'<div class="cc-bar-row"><div><span>'+safe(x[labelKey])+'</span><b>'+fa(x[valueKey])+'</b></div><i><span style="width:'+Math.max(2,Math.round(Number(x[valueKey]||0)/max*100))+'%"></span></i></div>').join("");
+  }
+  function trend(rows) {
+    const el=$("#ccTrend",root); if(!rows.length){el.innerHTML='<div class="cc-empty">هنوز رویدادی در این بازه ثبت نشده است.</div>';return;}
+    const W=700,H=190,L=35,R=10,T=12,B=28;
+    const vals=rows.flatMap(x=>[+x.page_views||0,+x.ad_views||0,+x.contact_clicks||0]),max=Math.max(1,...vals);
+    const x=i=>L+(W-L-R)*(rows.length===1?.5:i/(rows.length-1)),y=v=>T+(H-T-B)*(1-v/max);
+    const path=k=>rows.map((r,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(+r[k]||0).toFixed(1)).join(" ");
+    const lines=[["page_views","#667eea"],["ad_views","#12a77a"],["contact_clicks","#e6a23c"]].map(([k,c])=>'<path d="'+path(k)+'" fill="none" stroke="'+c+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>').join("");
+    const grid=[0,.25,.5,.75,1].map(v=>'<line x1="'+L+'" y1="'+y(max*v)+'" x2="'+(W-R)+'" y2="'+y(max*v)+'" stroke="#e8eeeb"/>').join("");
+    el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="روند تعامل بازار">'+grid+lines+'</svg>';
+  }
+  function renderFunnel(t) {
+    const views=Number(t.page_views||0),ad=Number(t.ad_views||0),contact=Number(t.contact_clicks||0),pct=(n,d)=>d?Math.min(100,Math.round(n/d*100)):0;
+    $("#ccFunnel",root).innerHTML=[
+      ["بازدید صفحه",views,100],["بازدید جزئیات آگهی",ad,pct(ad,views)],["کلیک تماس",contact,pct(contact,ad)]
+    ].map(x=>'<div class="cc-funnel-row"><div><span>'+x[0]+'</span><b>'+fa(x[1])+'</b></div><i><span style="width:'+Math.max(x[1]?2:0,x[2])+'%"></span></i><small>'+fa(x[2])+'٪ نسبت به مرحله قبل</small></div>').join("");
+  }
+  async function refresh() {
+    const b=bridge(); if(!b || !b.getToken()) return;
+    const refreshBtn=$("#ccRefresh",root); if(refreshBtn){refreshBtn.disabled=true;refreshBtn.textContent="در حال بروزرسانی…";}
+    $("#ccError",root).textContent="";
+    try {
+      const to=new Date(),from=new Date(to);from.setDate(from.getDate()-29);
+      const [total,pending,approved,rejected,newAds,analytics,reportsPending,reportsDone,ads,sync]=await Promise.all([
+        exactCount("/rest/v1/ads?select=id"),
+        exactCount("/rest/v1/ads?select=id&status=eq.pending"),
+        exactCount("/rest/v1/ads?select=id&status=eq.approved"),
+        exactCount("/rest/v1/ads?select=id&status=eq.rejected"),
+        exactCount("/rest/v1/ads?select=id&created_at=gte."+encodeURIComponent(from.toISOString())),
+        request("/rest/v1/rpc/admin_analytics",{method:"POST",body:JSON.stringify({p_from:from.toISOString(),p_to:to.toISOString(),p_bucket:"day"})}),
+        exactCount("/rest/v1/ad_reports?select=id&status=eq.pending"),
+        exactCount("/rest/v1/ad_reports?select=id&status=in.(reviewed,dismissed)"),
+        sampleAds(),
+        request("/rest/v1/divar_sync_runs?select=run_id,started_at,completed_categories,has_errors,finalized_at,category_scanned&order=started_at.desc&limit=1").catch(()=>({body:[]}))
+      ]);
+      const d=analytics.body||{},t=d.totals||{};
+      put("ccTotal",fa(total));put("ccPending",fa(pending));put("ccApproved",fa(approved));put("ccRejected",fa(rejected));put("ccNewAds",fa(newAds));
+      put("ccNewUsers",fa(t.registered_users));put("ccPageViews",fa(t.page_views));put("ccAdViews",fa(t.ad_views));
+      trend(d.series||[]);renderFunnel(t);
+      const attention=[];
+      if(pending)attention.push("تعداد "+fa(pending)+" آگهی در صف بررسی است.");
+      if(reportsPending)attention.push("تعداد "+fa(reportsPending)+" گزارش تخلف باز است.");
+      if(!pending&&!reportsPending)attention.push("در حال حاضر صف رسیدگی باز گزارش نشده است.");
+      $("#ccAttention",root).innerHTML=attention.map(x=>'<div class="cc-list-item">'+safe(x)+'</div>').join("");
+      const src=[{name:"ثبت مستقیم",count:ads.filter(a=>a.source!=="divar").length},{name:"دیوار",count:ads.filter(a=>a.source==="divar").length}];
+      barList("ccSources",src,"name","count");
+      const cats={};ads.forEach(a=>{cats[a.category||"بدون دسته"]=(cats[a.category||"بدون دسته"]||0)+1;});
+      barList("ccCategories",Object.entries(cats).map(([category,count])=>({category,count})).sort((a,b)=>b.count-a.count).slice(0,9),"category","count");
+      const tops=d.top_ads||[];
+      $("#ccTopAds",root).innerHTML=tops.length?tops.slice(0,8).map((a,i)=>'<div class="cc-top-row"><b>'+fa(i+1)+'</b><span>'+safe(a.title)+'</span><strong>'+fa(a.views)+' بازدید</strong><small>'+fa(a.contacts)+' کلیک تماس</small></div>').join(""):'<div class="cc-empty">در این بازه آگهی پربازدیدی ثبت نشده است.</div>';
+      put("ccReportsPending",fa(reportsPending));put("ccReportsDone",fa(reportsDone));
+      const now=Date.now(),expired=ads.filter(a=>a.expires_at&&new Date(a.expires_at).getTime()<now).length,noImage=ads.filter(a=>!Array.isArray(a.image_paths)||!a.image_paths.length).length;
+      put("ccExpired",fa(expired));put("ccNoImage",fa(noImage));
+      $("#ccDataQuality",root).innerHTML=[
+        "فاقد تصویر: "+fa(noImage)+" مورد در نمونه",
+        "بدون شماره تماس: "+fa(ads.filter(a=>!a.phone).length)+" مورد در نمونه",
+        "بدون محدوده: "+fa(ads.filter(a=>!a.area).length)+" مورد در نمونه",
+        "تعداد آگهی بررسی‌شده در نمونه: "+fa(ads.length)
+      ].map(x=>'<div class="cc-list-item">'+safe(x)+'</div>').join("");
+      const run=Array.isArray(sync.body)&&sync.body[0]?sync.body[0]:null;
+      if(run){
+        const done=Array.isArray(run.completed_categories)?run.completed_categories.length:0;
+        const scanned=(run.category_scanned||[]).reduce((a,n)=>a+Number(n||0),0);
+        put("ccSyncState",run.has_errors?"ناموفق":done===9&&run.finalized_at?"موفق":"ناتمام");
+        put("ccSyncTime",new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(run.started_at)));
+        put("ccSyncCategories",fa(done));put("ccSyncScanned",fa(scanned));put("ccSyncError",run.has_errors?"دارد":"ثبت نشده");
+        const detail=(run.category_scanned||[]).map((n,i)=>'<div class="cc-list-item">دسته '+fa(i+1)+' · '+fa(n)+' آگهی بررسی‌شده</div>').join("");
+        $("#ccSyncDetail",root).innerHTML=detail+'<div class="cc-list-item">'+(run.finalized_at?"پایان اجرا ثبت شده است.":"پایان نهایی ثبت نشده؛ پاک‌سازی خودکار نباید انجام شود.")+'</div>';
+      } else {
+        ["ccSyncState","ccSyncTime","ccSyncCategories","ccSyncScanned","ccSyncError"].forEach(id=>put(id,"داده موجود نیست"));
+        $("#ccSyncDetail",root).textContent="سابقه اجرای همگام‌سازی در دسترس نیست.";
+      }
+      put("ccUpdated","آخرین بروزرسانی: "+new Intl.DateTimeFormat("fa-IR",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(new Date()));
+    } catch(e) {
+      $("#ccError",root).textContent="بخشی از آمار دریافت نشد: "+e.message;
+    } finally {
+      if(refreshBtn){refreshBtn.disabled=false;refreshBtn.textContent="بروزرسانی";}
+    }
+  }
+  root.addEventListener("click",e=>{
+    const tab=e.target.closest("[data-cc-tab]");
+    if(tab){
+      root.querySelectorAll("[data-cc-tab]").forEach(x=>x.classList.toggle("active",x===tab));
+      root.querySelectorAll("[data-cc-pane]").forEach(x=>x.classList.toggle("active",x.dataset.ccPane===tab.dataset.ccTab));
+    }
+  });
+  $("#ccRefresh",root).addEventListener("click",refresh);
+  $("#ccExport",root).addEventListener("click",async()=>{
+    try{
+      const rows=await sampleAds();
+      const cols=["title","category","status","source","price","area","seller","phone","created_at"];
+      const csv=[cols.join(","),...rows.map(a=>cols.map(k=>'"'+String(a[k]??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");
+      const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+      const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="niazmandi-marvdasht-ads-sample.csv";a.click();URL.revokeObjectURL(url);
+    }catch(e){$("#ccError",root).textContent="خروجی آماده نشد: "+e.message;}
+  });
+  let interval=null;
+  window.addEventListener("admin:ready",()=>{refresh();clearInterval(interval);interval=setInterval(refresh,60000);});
+  window.addEventListener("admin:logout",()=>{clearInterval(interval);});
+  if(bridge()?.getToken()) {refresh();interval=setInterval(refresh,60000);}
+})();
