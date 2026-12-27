@@ -110,7 +110,7 @@ divarSyncBtn?.addEventListener("click", async () => {
    (totals.errors.length?"\nخطاها: "+totals.errors.slice(0,20).join(" | "):"\nتمام ۹ مرحله با موفقیت پایان یافت.");
   toast(success?"بروزرسانی آگهی‌ها کامل شد.":"بروزرسانی ناقص بود؛ پاک‌سازی انجام نشد.");
   await load();
-  if(typeof window.startDivarBatchPhoneSync==="function"){
+  if(success&&typeof window.startDivarBatchPhoneSync==="function"){
    document.querySelector("#divarContactBatchProgress").classList.remove("hidden");
    document.querySelector("#divarContactBatchProgress").textContent=success
     ?"همگام‌سازی آگهی‌ها کامل شد؛ دریافت گروهی شماره تماس‌ها آغاز می‌شود…"
