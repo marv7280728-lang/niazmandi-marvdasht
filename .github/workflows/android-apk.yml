@@ -10,6 +10,8 @@ on:
       - "admin.html"
       - "admin.js"
       - "admin.css"
+      - "admin-advanced.js"
+      - "admin-advanced.css"
       - "app.js"
       - "app.css"
       - "sw.js"
@@ -55,7 +57,7 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Validate JavaScript syntax
-        run: node --check app.js && node --check admin.js && node --check sw.js && node --check divar-sync.js
+        run: node --check app.js && node --check admin.js && node --check admin-advanced.js && node --check sw.js && node --check divar-sync.js
 
       - name: Build installable APK
         working-directory: android
