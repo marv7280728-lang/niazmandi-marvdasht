@@ -113,6 +113,7 @@ begin
     'https://divar.ir/v/testslug/SYNCTESTTOKEN12345'
   ) returning id into managed_divar_id;
 
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   result := public.auto_approve_pending_ads(100);
 
   select status into current_status from public.ads where id=native_id;
