@@ -135,5 +135,3 @@ body:has(#login:not(.hidden)) .top{display:none}
 .login-brand-mark img{display:block;width:48px;height:48px;object-fit:contain}
 @media(max-width:520px){.login-brand-mark img{width:44px;height:44px}}
 
-.login-brand-mark img{display:block;width:48px;height:48px;object-fit:contain}
-@media(max-width:520px){.login-brand-mark img{width:44px;height:44px}}
