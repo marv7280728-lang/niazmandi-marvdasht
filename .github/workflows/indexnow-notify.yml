@@ -1,0 +1,89 @@
+name: Notify search engines with IndexNow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "sitemap.xml"
+      - "seo/**"
+      - "67f4bb3fd24cf2afaf4c3966b21d8e41.txt"
+      - ".github/workflows/indexnow-notify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out sitemap
+        uses: actions/checkout@v4
+
+      - name: Wait for published pages and notify IndexNow
+        env:
+          INDEXNOW_KEY: "67f4bb3fd24cf2afaf4c3966b21d8e41"
+          SITE_HOST: "niazmandi-marvdasht.pages.dev"
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import time
+          import urllib.error
+          import urllib.request
+          import xml.etree.ElementTree as ET
+
+          host = os.environ["SITE_HOST"]
+          key = os.environ["INDEXNOW_KEY"]
+          key_location = f"https://{host}/{key}.txt"
+          sitemap_path = "sitemap.xml"
+          root = ET.parse(sitemap_path).getroot()
+          ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          urls = [node.text.strip() for node in root.findall("sm:url/sm:loc", ns) if node.text]
+          if not urls:
+              raise SystemExit("Sitemap contains no URLs.")
+
+          pending = urls[:]
+          for attempt in range(12):
+              still_pending = []
+              for url in pending:
+                  try:
+                      req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 IndexNowPublisher"})
+                      with urllib.request.urlopen(req, timeout=15) as response:
+                          if response.status != 200:
+                              still_pending.append(url)
+                  except Exception:
+                      still_pending.append(url)
+              pending = still_pending
+              if not pending:
+                  break
+              print(f"Waiting for {len(pending)} page(s) to publish; attempt {attempt + 1}/12.")
+              time.sleep(10)
+
+          if pending:
+              raise SystemExit("Some sitemap URLs are not publicly available yet: " + ", ".join(pending))
+
+          payload = {
+              "host": host,
+              "key": key,
+              "keyLocation": key_location,
+              "urlList": urls,
+          }
+          request = urllib.request.Request(
+              "https://api.indexnow.org/indexnow",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json; charset=utf-8"},
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  print(f"IndexNow response: HTTP {response.status}")
+                  if response.status not in (200, 202):
+                      raise SystemExit("IndexNow did not accept the submission.")
+          except urllib.error.HTTPError as error:
+              body = error.read().decode("utf-8", errors="replace")
+              raise SystemExit(f"IndexNow HTTP {error.code}: {body}")
+          print(f"IndexNow accepted {len(urls)} URL(s). Acceptance is not an indexing guarantee.")
+          PY
