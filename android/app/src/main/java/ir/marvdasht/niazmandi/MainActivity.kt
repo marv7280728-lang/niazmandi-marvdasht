@@ -435,9 +435,9 @@ class MainActivity : Activity() {
               const login=!!document.querySelector("input[type='tel'],input[autocomplete='tel-national'],input[placeholder*='موبایل']")&&/(ورود|تایید|تأیید|کد)/.test(text);
               const buttons=[...document.querySelectorAll("button,[role='button'],a,[tabindex='0']")].filter(visible);
               const reveal=buttons.find(e=>/نمایش.{0,16}شماره|شماره.{0,16}نمایش|اطلاعات تماس|شماره تماس|دیدن شماره|تماس با آگهی.?دهنده/i.test([e.innerText,e.getAttribute('aria-label'),e.getAttribute('title'),e.getAttribute('data-testid')].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()));
-              if(/\b429\b|too many requests|تعداد درخواست.{0,30}(?:زیاد|مجاز)|لطفا چند لحظه دیگر/itest(text))return JSON.stringify({state:'rate_limited'});
+              if(/\b429\b|too many requests|تعداد درخواست.{0,30}(?:زیاد|مجاز)|لطفا چند لحظه دیگر/i.test(text))return JSON.stringify({state:'rate_limited'});
               const phoneLabel=/(شماره موبایل|شمارهٔ موبایل|شماره تماس|تماس با آگهی.?دهنده)/.test(text);
-              const visibleNumber=/(?:\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}.test(text);
+              const visibleNumber=/(?:\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}/.test(text);
               if(tel.length||(phoneLabel&&visibleNumber))return JSON.stringify({state:'visible',tel:tel,text:text.slice(-14000)});
               if(captcha)return JSON.stringify({state:'captcha'});
               if(login)return JSON.stringify({state:'login'});
