@@ -43,8 +43,17 @@ window.onDivarPhoneCaptured=async(externalId,rawPhone)=>{
 window.startDivarBatchPhoneSync=async()=>{
  const panel=$("#divarContactBatchProgress");
  if(!token){toast("نشست مدیر معتبر نیست؛ دوباره وارد پنل شوید.");return}
- if(!window.AndroidBridge||typeof window.AndroidBridge.startDivarBatchCapture!=="function"){
-  panel.classList.remove("hidden");panel.textContent="برای دریافت گروهی شماره‌ها، همگام‌سازی را از نسخه اندرویدی برنامه اجرا کنید.";return
+ panel.classList.remove("hidden");panel.textContent="در حال اتصال به بخش اندروید…";
+ // Android may expose the bridge just after the admin document is restored.
+ let bridge=window.AndroidBridge||window.NiazmandiBridge||null;
+ for(let attempt=0;!bridge||typeof bridge.startDivarBatchCapture!=="function";attempt++){
+  if(attempt>=10)break;
+  await new Promise(resolve=>setTimeout(resolve,300));
+  bridge=window.AndroidBridge||window.NiazmandiBridge||null;
+ }
+ if(!bridge||typeof bridge.startDivarBatchCapture!=="function"){
+  panel.textContent="اتصال اندروید برقرار نیست. پنل باید داخل اپ نصب‌شده باز باشد؛ از منوی برنامه خارج شو، دوباره با ۷ ضربه وارد پنل شو و این دکمه را بزن.";
+  return
  }
  panel.classList.remove("hidden");panel.textContent="در حال شناسایی آگهی‌های دیوار مرودشت فاقد شماره…";
  try{
@@ -56,7 +65,7 @@ window.startDivarBatchPhoneSync=async()=>{
   }));
   if(!items.length){panel.textContent="همه آگهی‌های همگام‌سازی‌شده مرودشت شماره دارند یا شماره‌ای برای دریافت باقی نمانده است.";return}
   panel.textContent="آماده‌سازی دریافت خودکار شماره‌ها برای "+items.length.toLocaleString("fa-IR")+" آگهی مرودشت…";
-  window.AndroidBridge.startDivarBatchCapture(JSON.stringify(items),token);
+  bridge.startDivarBatchCapture(JSON.stringify(items),token);
  }catch(e){panel.textContent="آماده‌سازی دریافت شماره‌ها ناموفق بود: "+e.message;err("دریافت فهرست شماره‌ها ناموفق بود: "+e.message)}
 };
 window.onDivarBatchProgress=(index,total,externalId,state)=>{
@@ -178,3 +187,6 @@ externalForm?.addEventListener("submit",async e=>{
  finally{b.disabled=false;b.textContent="ثبت در صف بررسی"}
 });
 
+
+// Manual retry is available without repeating the 9-category import.
+document.querySelector("#startDivarPhoneBatchBtn")?.addEventListener("click",()=>window.startDivarBatchPhoneSync());
