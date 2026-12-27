@@ -18,9 +18,24 @@ begin
     raise exception 'Cannot run sold-status integration check: no Auth user exists in this project.';
   end if;
 
-  if has_table_privilege('anon','public.ads','INSERT')
-    or has_table_privilege('authenticated','public.ads','INSERT') then
-    raise exception 'FAIL: client roles still have direct INSERT privilege on public.ads';
+  if not has_table_privilege('anon','public.ads','SELECT')
+    or has_table_privilege('anon','public.ads','INSERT')
+    or has_table_privilege('anon','public.ads','UPDATE')
+    or has_table_privilege('anon','public.ads','DELETE')
+    or has_table_privilege('anon','public.ads','TRUNCATE')
+    or has_table_privilege('anon','public.ads','REFERENCES')
+    or has_table_privilege('anon','public.ads','TRIGGER') then
+    raise exception 'FAIL: anon grants on public.ads are not read-only';
+  end if;
+
+  if not has_table_privilege('authenticated','public.ads','SELECT')
+    or not has_table_privilege('authenticated','public.ads','UPDATE')
+    or not has_table_privilege('authenticated','public.ads','DELETE')
+    or has_table_privilege('authenticated','public.ads','INSERT')
+    or has_table_privilege('authenticated','public.ads','TRUNCATE')
+    or has_table_privilege('authenticated','public.ads','REFERENCES')
+    or has_table_privilege('authenticated','public.ads','TRIGGER') then
+    raise exception 'FAIL: authenticated grants on public.ads are not least-privilege';
   end if;
 
   if exists (
@@ -28,6 +43,16 @@ begin
     where schemaname='public' and tablename='ads' and cmd='INSERT'
   ) then
     raise exception 'FAIL: a client INSERT policy still exists on public.ads';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='ads' and cmd='UPDATE'
+      and policyname='Admins can update ads'
+      and coalesce(qual,'') like '%is_admin%'
+      and coalesce(with_check,'') like '%is_admin%'
+  ) then
+    raise exception 'FAIL: admin-only UPDATE RLS policy is missing';
   end if;
 
   if exists (
