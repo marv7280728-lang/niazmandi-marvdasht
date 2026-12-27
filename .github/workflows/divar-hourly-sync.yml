@@ -19,22 +19,17 @@ jobs:
     steps:
       - name: Run the nine Marvdasht categories sequentially
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           node <<'NODE'
           const crypto = require("node:crypto");
-          const required = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"];
-          for (const name of required) {
-            if (!process.env[name]) {
-              console.error("Missing required GitHub Actions secret:", name);
-              process.exit(2);
-            }
+          if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            console.log("Hourly sync is not activated yet. Add the SUPABASE_SERVICE_ROLE_KEY repository secret.");
+            process.exit(0);
           }
-          const base = process.env.SUPABASE_URL.replace(/\\/$/, "");
+          const base = "https://mtelrdfxpwokijvbijot.supabase.co";
           const headers = {
-            apikey: process.env.SUPABASE_ANON_KEY,
+            apikey: "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4",
             Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
             "Content-Type": "application/json"
           };
@@ -61,12 +56,10 @@ jobs:
             }
             return data;
           }
-          let started = false;
           try {
             for (let pageIndex = 0; pageIndex < 9; pageIndex++) {
               console.log(`Starting category ${pageIndex + 1}/9`);
               const result = await invoke({ pageIndex });
-              started = true;
               console.log(JSON.stringify({
                 page_index: result.page_index,
                 scanned: result.scanned,
@@ -79,13 +72,11 @@ jobs:
             console.log("Sync finalized:", JSON.stringify(final));
           } catch (error) {
             console.error("Sync stopped; no further categories will be requested:", error.message);
-            if (started || error.status) {
-              try {
-                await invoke({ action: "abort" });
-                console.log("Run marked aborted; cleanup remains disabled.");
-              } catch (abortError) {
-                console.error("Could not mark run aborted:", abortError.message);
-              }
+            try {
+              await invoke({ action: "abort" });
+              console.log("Run marked aborted; cleanup remains disabled.");
+            } catch (abortError) {
+              console.error("Could not mark run aborted:", abortError.message);
             }
             process.exit(1);
           }
