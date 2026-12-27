@@ -95,3 +95,5 @@
  .analytics-kpis b{font-size:22px}
  .analytics-card{padding:12px}
 }
+
+.logo img{display:block;width:100%;height:100%;object-fit:contain}
