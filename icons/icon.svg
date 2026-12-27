@@ -1,9 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
 <title>نشان نیازمندی‌های مرودشت</title>
+<desc>نشان موقعیت با ستون الهام‌گرفته از معماری تخت جمشید و سرستون گاو دوسر هخامنشی</desc>
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#178363"/><stop offset="1" stop-color="#0b503b"/></linearGradient></defs>
 <rect width="512" height="512" rx="112" fill="url(#g)"/>
-<path d="M256 54c-99 0-179 76-179 171 0 128 179 233 179 233s179-105 179-233C435 130 355 54 256 54Z" fill="#fff"/>
-<path d="m153 234 103-84 103 84-17 20-20-16v116H190V238l-20 16Z" fill="#0e6048"/>
-<path d="M226 286h60v68h-60z" fill="#fff"/><path d="M246 306h20v48h-20z" fill="#0e6048"/>
-<rect x="204" y="260" width="22" height="22" rx="4" fill="#c9e8d8"/><rect x="286" y="260" width="22" height="22" rx="4" fill="#c9e8d8"/>
+<path d="M256 48c-104 0-188 80-188 180 0 133 188 240 188 240s188-107 188-240C444 128 360 48 256 48Z" fill="#fff"/>
+<g fill="#0e6048" stroke="#0e6048" stroke-linejoin="round">
+  <!-- Achaemenid double-bull capital, simplified for small-size legibility -->
+  <path d="M166 174h180v22H166z"/>
+  <path d="M207 171c-9-18-25-27-43-25 9-8 12-19 8-30 20 3 34 15 40 32 9-10 21-15 36-15v37z"/>
+  <path d="M305 171c9-18 25-27 43-25-9-8-12-19-8-30-20 3-34 15-40 32-9-10-21-15-36-15v37z"/>
+  <path d="M218 195h76l13 27h-102z"/>
+  <!-- fluted column shaft -->
+  <path d="M220 220h72l12 132h-96z"/>
+  <path d="M236 230v110M256 230v110M276 230v110" fill="none" stroke="#c9e8d8" stroke-width="8" stroke-linecap="round"/>
+  <!-- stepped base -->
+  <path d="M198 352h116v18H198zM184 370h144v20H184z"/>
+</g>
 </svg>

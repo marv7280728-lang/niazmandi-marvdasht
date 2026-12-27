@@ -1,1 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 220" role="img" aria-labelledby="title desc"><title id="title">نیازمندی‌های مرودشت</title><desc id="desc">نشان سبز موقعیت و خانه، همراه با نام نیازمندی‌های مرودشت</desc><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#178363"/><stop offset="1" stop-color="#0b503b"/></linearGradient></defs><g transform="translate(790 18)"><rect width="184" height="184" rx="48" fill="url(#g)"/><path d="M92 22C54 22 25 51 25 88c0 48 67 95 67 95s67-47 67-95c0-37-29-66-67-66Z" fill="#fff"/><path d="m49 89 43-35 43 35-7 8-8-7v47H64V90l-8 7Z" fill="#0e6048"/><path d="M80 111h24v26H80z" fill="#fff"/><path d="M88 119h8v18h-8z" fill="#0e6048"/><rect x="70" y="98" width="9" height="9" rx="2" fill="#c9e8d8"/><rect x="105" y="98" width="9" height="9" rx="2" fill="#c9e8d8"/></g><g fill="#153d30" font-family="Vazirmatn,Tahoma,sans-serif" text-anchor="end" direction="rtl"><text x="755" y="105" font-size="62" font-weight="800">نیازمندی‌های مرودشت</text><text x="755" y="157" font-size="27" font-weight="500" fill="#668276">بازار آگهی‌های محلی مرودشت</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 220" role="img" aria-labelledby="title desc">
+<title id="title">نیازمندی‌های مرودشت</title>
+<desc id="desc">نشان سبز موقعیت با ستون الهام‌گرفته از تخت جمشید و نام نیازمندی‌های مرودشت</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#178363"/><stop offset="1" stop-color="#0b503b"/></linearGradient></defs>
+<g transform="translate(790 18)">
+<rect width="184" height="184" rx="48" fill="url(#g)"/>
+<path d="M92 12C48 12 14 46 14 88c0 55 78 108 78 108s78-53 78-108c0-42-34-76-78-76Z" fill="#fff"/>
+<g fill="#0e6048" stroke="#0e6048" stroke-linejoin="round">
+<path d="M48 75h88v11H48z"/>
+<path d="M68 73c-5-9-12-14-21-13 5-4 6-9 4-15 10 2 16 7 20 16 5-5 10-7 18-7v19z"/>
+<path d="M116 73c5-9 12-14 21-13-5-4-6-9-4-15-10 2-16 7-20 16-5-5-10-7-18-7v19z"/>
+<path d="M69 86h46l7 13H62z"/>
+<path d="M70 99h44l7 55H63z"/>
+<path d="M81 104v44M92 104v44M103 104v44" fill="none" stroke="#c9e8d8" stroke-width="4" stroke-linecap="round"/>
+<path d="M61 154h62v8H61zM54 162h76v9H54z"/>
+</g></g>
+<g fill="#153d30" font-family="Vazirmatn,Tahoma,sans-serif" text-anchor="end" direction="rtl">
+<text x="755" y="105" font-size="62" font-weight="800">نیازمندی‌های مرودشت</text>
+<text x="755" y="157" font-size="27" font-weight="500" fill="#668276">بازار آگهی‌های محلی مرودشت</text>
+</g></svg>
