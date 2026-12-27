@@ -83,6 +83,7 @@ async function saveImageUrl(src:string,adId:string,externalId:string,index:numbe
   const u=new URL(src);const host=u.hostname.toLowerCase();
   if(u.protocol!=="https:"||!(host==="divarcdn.com"||host.endsWith(".divarcdn.com")))return null;
   const r=await fetch(u.toString(),{headers});
+  if(r.status===429)throw new Error("DIVAR_RATE_LIMIT_429");
   if(!r.ok)return null;
   const mime=(r.headers.get("content-type")||"").split(";")[0].toLowerCase();
   const ext=mime==="image/webp"?"webp":mime==="image/png"?"png":mime==="image/jpeg"?"jpg":null;
@@ -98,6 +99,7 @@ async function saveImageUrl(src:string,adId:string,externalId:string,index:numbe
 async function fetchDivarDetail(token:string):Promise<{title:string;description:string;price:string;area:string;category:string;details:Record<string,string>;images:string[]}|null>{
  try{
   const r=await fetch("https://api.divar.ir/v8/posts-v2/web/"+encodeURIComponent(token),{headers});
+  if(r.status===429)throw new Error("DIVAR_RATE_LIMIT_429");
   if(!r.ok)return null;
   const data=await r.json();const out={title:"",description:"",price:"",area:"",category:"",details:{} as Record<string,string>,images:[] as string[]};let pendingKey:string|undefined;
   for(const section of (data.sections||[])){
@@ -136,15 +138,21 @@ async function fetchDivarDetail(token:string):Promise<{title:string;description:
   if(!out.images.length&&seo.image)out.images.push(seo.image);
   out.images=out.images.filter((u:string)=>{try{const x=new URL(u);return x.protocol==="https:"&&(x.hostname==="divarcdn.com"||x.hostname.endsWith(".divarcdn.com"));}catch{return false;}}).slice(0,5);
   return out;
- }catch(e){return null;}
+ }catch(e){if(e instanceof Error&&e.message==="DIVAR_RATE_LIMIT_429")throw e;return null;}
 }
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:corsHeaders});
  if(req.method!=="POST")return new Response("Method not allowed",{status:405,headers:corsHeaders});
  const auth=req.headers.get("Authorization")||"",key=req.headers.get("apikey")||"",url=Deno.env.get("SUPABASE_URL")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
  if(!auth.startsWith("Bearer ")||!key)return Response.json({error:"Unauthorized"},{status:401,headers:corsHeaders});
- try{const payload=JSON.parse(atob(auth.slice(7).split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));if(payload.role!=="authenticated"||payload.app_metadata?.role!=="admin")return Response.json({error:"Admin role required"},{status:403,headers:corsHeaders});}
+ let payload:any;
+ try{payload=JSON.parse(atob(auth.slice(7).split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));}
  catch{return Response.json({error:"Invalid session"},{status:401,headers:corsHeaders});}
+ // Browser admins retain their existing session flow. Scheduled jobs must present the exact
+ // service-role JWT held in GitHub Actions secrets; never accept a caller-supplied role claim alone.
+ const isAdmin=payload.role==="authenticated"&&payload.app_metadata?.role==="admin";
+ const isInternal=payload.role==="service_role"&&auth.slice(7)===service;
+ if(!isAdmin&&!isInternal)return Response.json({error:"Admin or trusted scheduler authorization required"},{status:403,headers:corsHeaders});
  const client=(path:string,init:RequestInit={})=>fetch(url+"/rest/v1/"+path,{...init,headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",...(init.headers||{})}});
  const body=await req.json().catch(()=>({}));
  const runId=String(body?.runId||"");

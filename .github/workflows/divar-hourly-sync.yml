@@ -1,0 +1,83 @@
+name: Hourly Divar Marvdasht Sync
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: divar-marvdasht-hourly-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Run the nine Marvdasht categories sequentially
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node <<'NODE'
+          const crypto = require("node:crypto");
+          if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            console.log("Hourly sync is not activated yet. Add the SUPABASE_SERVICE_ROLE_KEY repository secret.");
+            process.exit(0);
+          }
+          const base = "https://mtelrdfxpwokijvbijot.supabase.co";
+          const headers = {
+            apikey: "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4",
+            Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+            "Content-Type": "application/json"
+          };
+          const runId = crypto.randomUUID();
+          const runStartedAt = new Date().toISOString();
+          async function invoke(body) {
+            const response = await fetch(`${base}/functions/v1/divar-marvdasht-sync`, {
+              method: "POST",
+              headers,
+              body: JSON.stringify({ ...body, runId, runStartedAt }),
+              signal: AbortSignal.timeout(12 * 60 * 1000)
+            });
+            const raw = await response.text();
+            let data;
+            try { data = raw ? JSON.parse(raw) : {}; }
+            catch { data = { error: raw.slice(0, 500) }; }
+            if (!response.ok) {
+              const error = new Error(data.error || `HTTP ${response.status}`);
+              error.status = response.status;
+              throw error;
+            }
+            if (Array.isArray(data.errors) && data.errors.length) {
+              throw new Error(data.errors.slice(0, 8).join(" | "));
+            }
+            return data;
+          }
+          try {
+            for (let pageIndex = 0; pageIndex < 9; pageIndex++) {
+              console.log(`Starting category ${pageIndex + 1}/9`);
+              const result = await invoke({ pageIndex });
+              console.log(JSON.stringify({
+                page_index: result.page_index,
+                scanned: result.scanned,
+                inserted: result.inserted,
+                updated: result.updated,
+                pending_divar_ads: result.pending_divar_ads
+              }));
+            }
+            const final = await invoke({ action: "finalize" });
+            console.log("Sync finalized:", JSON.stringify(final));
+          } catch (error) {
+            console.error("Sync stopped; no further categories will be requested:", error.message);
+            try {
+              await invoke({ action: "abort" });
+              console.log("Run marked aborted; cleanup remains disabled.");
+            } catch (abortError) {
+              console.error("Could not mark run aborted:", abortError.message);
+            }
+            process.exit(1);
+          }
+          NODE
