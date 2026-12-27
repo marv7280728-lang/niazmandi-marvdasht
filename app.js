@@ -277,3 +277,17 @@ renderCategoryFilters();savedSearchRefresh();updateAccountUI();
   document.querySelector("#ads")?.scrollIntoView({behavior:"smooth",block:"start"});
  });
 })();
+
+
+/* Private native-app admin shortcut: seven quick taps on the brand. */
+(function(){
+ const brand=document.querySelector(".brand");
+ if(!brand||!window.AndroidBridge)return;
+ let taps=0,timer=null;
+ brand.addEventListener("click",()=>{
+  taps++;
+  clearTimeout(timer);
+  if(taps>=7){taps=0;window.location.href="./admin.html";return}
+  timer=setTimeout(()=>{taps=0},3200);
+ });
+})();
