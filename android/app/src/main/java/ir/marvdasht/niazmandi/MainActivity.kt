@@ -365,7 +365,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
                 if (batchPaused || batchIndex >= batchItems.size) return
-                view.postDelayed({ inspectCurrentBatchListing() }, 900)
+                view.postDelayed({ inspectCurrentBatchListing() }, 1500)
             }
         }
         browser.webChromeClient = WebChromeClient()
@@ -432,11 +432,11 @@ class MainActivity : Activity() {
             (function(){
               const visible=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none');
               const text=document.body?(document.body.innerText||''):'';
-              const tel=[...document.querySelectorAll("a[href^='tel:']")].map(a=>a.getAttribute('href')||'');
+              const tel=[...document.querySelectorAll("a[href^='tel:']")].filter(visible).map(a=>a.getAttribute('href')||'');
               const captcha=!!document.querySelector("iframe[src*='captcha'],[class*='captcha'],[id*='captcha']")||/(captcha|کپچا|کد امنیتی)/i.test(text);
               const login=!!document.querySelector("input[type='tel'],input[autocomplete='tel-national'],input[placeholder*='موبایل']")&&/(ورود|تایید|تأیید|کد)/.test(text);
-              const buttons=[...document.querySelectorAll("button,[role='button'],a")].filter(visible);
-              const reveal=buttons.find(e=>/نمایش شماره تماس|نمایش شماره/.test((e.innerText||e.getAttribute('aria-label')||'').trim()));
+              const buttons=[...document.querySelectorAll("button,[role='button'],a,[tabindex='0']")].filter(visible);
+              const reveal=buttons.find(e=>/نمایش.{0,16}شماره|شماره.{0,16}نمایش|اطلاعات تماس|شماره تماس|دیدن شماره|تماس با آگهی.?دهنده/i.test([e.innerText,e.getAttribute('aria-label'),e.getAttribute('title'),e.getAttribute('data-testid')].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()));
               const phoneLabel=/(شماره موبایل|شمارهٔ موبایل|شماره تماس|تماس با آگهی.?دهنده)/.test(text);
               const visibleNumber=/(?:\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}/.test(text);
               if(tel.length||(phoneLabel&&visibleNumber))return JSON.stringify({state:'visible',tel:tel,text:text.slice(-14000)});
@@ -456,19 +456,29 @@ class MainActivity : Activity() {
                 "visible" -> {
                     val phone = extractVisiblePhone(data.optJSONArray("tel"), data.optString("text"))
                     if (phone != null) saveCurrentBatchPhone(item, phone)
-                    else skipCurrentBatchListing("شماره معتبر در بخش تماس صفحه دیده نشد.")
+                    else retryCurrentBatchInspection("شماره در صفحه هنوز کامل بارگذاری نشده است.")
                 }
                 "captcha" -> pauseDivarBatch("دیوار کپچا یا تأیید امنیتی نمایش داده است. آن را در همین صفحه تکمیل کنید و ادامه را بزنید.")
                 "login" -> pauseDivarBatch("برای ادامه، یک‌بار در همین صفحه وارد حساب دیوار شوید و سپس ادامه را بزنید.")
                 "clicked" -> {
                     batchRevealAttempts++
-                    if (batchRevealAttempts <= 2) {
+                    if (batchRevealAttempts <= 4) {
                         batchStatus?.text = "${batchIndex + 1} از ${batchItems.size} · دکمه رسمی نمایش شماره زده شد؛ در حال بررسی نتیجه…"
                         browser.postDelayed({ inspectCurrentBatchListing() }, 1800)
                     } else skipCurrentBatchListing("پس از دو تلاش، شماره در صفحه قابل مشاهده نشد.")
                 }
-                else -> skipCurrentBatchListing("دکمه رسمی نمایش شماره یا شماره تماس در صفحه پیدا نشد.")
+                else -> retryCurrentBatchInspection("صفحه آگهی هنوز کامل آماده نشده یا دکمه تماس پیدا نشد.")
             }
+        }
+    }
+
+    private fun retryCurrentBatchInspection(reason: String) {
+        batchRevealAttempts++
+        if (batchRevealAttempts <= 4) {
+            batchStatus?.text = (batchIndex + 1).toString() + " از " + batchItems.size + " · " + reason + " تلاش " + batchRevealAttempts + " از ۴…"
+            batchBrowser?.postDelayed({ inspectCurrentBatchListing() }, 1600)
+        } else {
+            skipCurrentBatchListing("پس از ۴ بررسی، شماره قابل دریافت نبود؛ احتمال دارد آگهی شماره را مخفی کرده باشد یا دیوار ورود/تأیید بخواهد.")
         }
     }
 
