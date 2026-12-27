@@ -434,7 +434,7 @@ class MainActivity : Activity() {
               const text=document.body?(document.body.innerText||''):'';
               const tel=[...document.querySelectorAll("a[href^='tel:']")].map(a=>a.getAttribute('href')||'');
               const captcha=!!document.querySelector("iframe[src*='captcha'],[class*='captcha'],[id*='captcha']")||/(captcha|کپچا|کد امنیتی)/i.test(text);
-              const login=/(ورود به دیوار|ورود به حساب|شماره موبایل خود را وارد کنید|ورود یا ثبت.?نام)/i.test(text);
+              const login=!!document.querySelector("input[type='tel'],input[autocomplete='tel-national'],input[placeholder*='موبایل']")&&/(ورود|تایید|تأیید|کد)/.test(text);
               const buttons=[...document.querySelectorAll("button,[role='button'],a")].filter(visible);
               const reveal=buttons.find(e=>/نمایش شماره تماس|نمایش شماره/.test((e.innerText||e.getAttribute('aria-label')||'').trim()));
               const phoneLabel=/(شماره موبایل|شمارهٔ موبایل|شماره تماس|تماس با آگهی.?دهنده)/.test(text);
