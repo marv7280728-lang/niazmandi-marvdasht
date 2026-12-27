@@ -269,7 +269,6 @@ Deno.serve(async(req:Request)=>{
  }
  const allItems=Array.isArray(progress.items)?progress.items:[];
  const offset=Number(progress.next_offset||0);
- if(progress.complete)return Response.json({city:"مرودشت",page_index:pageIndex,complete:true,next_offset:offset,total_items:allItems.length,scanned:0,inserted:0,updated:0,pending_divar_ads:null,errors:[]},{headers:corsHeaders});
  const CHUNK_SIZE=4;
  const chunk=allItems.slice(offset,offset+CHUNK_SIZE);
  let inserted=0,updated=0,unchanged=0,scanned=0,imagesSaved=0,imagesMissing=0,descriptionsFetched=0,specificationsFetched=0,categoriesMapped=0;
@@ -355,5 +354,5 @@ Deno.serve(async(req:Request)=>{
  if(!runPatch.ok)return Response.json({error:"ثبت وضعیت نهایی دسته ناموفق بود."},{status:500,headers:corsHeaders});
  const count=await client("ads?select=id&source=eq.divar&status=eq.pending&limit=1000");let pending:number|null=null;
  if(count.ok)pending=(await count.json()).length;else errors.push("pending count "+count.status);
- return Response.json({city:"مرودشت",page_index:pageIndex,page_count:CATEGORIES.length,page_path:pages[0].path,scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"آگهی‌های خودکار فقط پس از تکمیل موفق هر ۹ دسته با دیوار تطبیق داده می‌شوند. شماره تماس خصوصی از منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
+ return Response.json({city:"مرودشت",page_index:pageIndex,page_count:CATEGORIES.length,page_path:page.path,complete:isComplete,next_offset:nextOffset,total_items:allItems.length,scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"آگهی‌های خودکار فقط پس از تکمیل موفق هر ۹ دسته با دیوار تطبیق داده می‌شوند. شماره تماس خصوصی از منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
 });
