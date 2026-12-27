@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(17);
 
 select ok(not has_table_privilege('anon','public.ads','INSERT'),
   'anon cannot insert directly into ads');
@@ -36,6 +36,7 @@ insert into _security_test_ids default values;
 
 select set_config('request.jwt.claims',
   '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}',true);
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
 
 update _security_test_ids
 set native_id=public.submit_ad(
@@ -101,6 +102,7 @@ values(
 
 select set_config('request.jwt.claims',
   '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}',true);
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
 select ok(public.mark_own_ad_sold('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
   'owner sold-status RPC returns true');
 select is((select status from public.ads where id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
