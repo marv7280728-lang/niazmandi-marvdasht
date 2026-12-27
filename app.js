@@ -269,7 +269,6 @@ renderCategoryFilters();savedSearchRefresh();updateAccountUI();
   else if(action==="post")$("#new")?.click();
   else if(action==="messages")loadConversations();
   else if(action==="account"){if(session?.access_token)showMyAds();else $("#accountModal")?.classList.add("show");}
-  else if(action==="admin"){window.location.href="./admin.html";}
  });
  const quick=$("#quickSearch");
  if(quick)quick.addEventListener("click",e=>{
