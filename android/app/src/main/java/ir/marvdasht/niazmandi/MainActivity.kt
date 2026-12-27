@@ -465,7 +465,7 @@ class MainActivity : Activity() {
                     if (batchRevealAttempts <= 4) {
                         batchStatus?.text = "${batchIndex + 1} از ${batchItems.size} · دکمه رسمی نمایش شماره زده شد؛ در حال بررسی نتیجه…"
                         browser.postDelayed({ inspectCurrentBatchListing() }, 1800)
-                    } else skipCurrentBatchListing("پس از دو تلاش، شماره در صفحه قابل مشاهده نشد.")
+                    } else skipCurrentBatchListing("پس از چند تلاش، شماره در صفحه قابل مشاهده نشد.")
                 }
                 else -> retryCurrentBatchInspection("صفحه آگهی هنوز کامل آماده نشده یا دکمه تماس پیدا نشد.")
             }
@@ -545,7 +545,7 @@ class MainActivity : Activity() {
         val text = normalizeDigits(visibleText)
         val labels = listOf("شماره موبایل", "شمارهٔ موبایل", "شماره تماس", "تماس با آگهی‌دهنده", "تماس با آگهی دهنده")
         val labelAt = labels.map { text.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: return null
-        val context = text.substring(labelAt, minOf(text.length, labelAt + 260))
+        val context = text.substring(labelAt, minOf(text.length, labelAt + 700))
         val match = Regex("(?:\\+?98|0098|0)?9[0-9]{9}").find(context) ?: return null
         return normalizePhone(match.value)
     }
