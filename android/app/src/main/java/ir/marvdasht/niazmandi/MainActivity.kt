@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.HttpURLConnection
@@ -35,6 +36,20 @@ class MainActivity : Activity() {
     private val supabaseUrl = "https://mtelrdfxpwokijvbijot.supabase.co"
     private val supabaseKey = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4"
     private val ioExecutor = Executors.newSingleThreadExecutor()
+
+    private data class DivarBatchItem(val id: String, val externalId: String, val url: String)
+    private var batchItems: List<DivarBatchItem> = emptyList()
+    private var batchIndex = 0
+    private var batchCaptured = 0
+    private var batchSkipped = 0
+    private var batchRevealAttempts = 0
+    private var batchBusy = false
+    private var batchPaused = false
+    private var batchDialog: Dialog? = null
+    private var batchBrowser: WebView? = null
+    private var batchStatus: TextView? = null
+    private var batchResume: Button? = null
+    private var batchStop: Button? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,6 +125,62 @@ class MainActivity : Activity() {
                 verifyAdminSession(adminToken) { allowed ->
                     runOnUiThread {
                         if (allowed) openDivarContactDialog(parsed.toString(), id)
+                        else Toast.makeText(this@MainActivity, "تأیید دسترسی مدیر ناموفق بود؛ دوباره وارد پنل شوید.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+
+
+        @JavascriptInterface
+        fun reportDivarBatchSaveResult(externalId: String, saved: Boolean) {
+            runOnUiThread {
+                val item = batchItems.getOrNull(batchIndex) ?: return@runOnUiThread
+                if (item.externalId != externalId || batchPaused) return@runOnUiThread
+                if (saved) batchCaptured++ else batchSkipped++
+                reportDivarBatchProgress(externalId, if (saved) "captured" else "skipped")
+                advanceDivarBatch()
+            }
+        }
+        @JavascriptInterface
+        fun startDivarBatchCapture(itemsJson: String, adminToken: String) {
+            runOnUiThread {
+                val current = Uri.parse(webView.url ?: "")
+                if (current.host != trustedHost || !current.path.orEmpty().endsWith("/admin.html")) {
+                    Toast.makeText(this@MainActivity, "این قابلیت فقط از پنل مدیریت قابل اجراست.", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                if (adminToken.length !in 100..5000) {
+                    Toast.makeText(this@MainActivity, "نشست مدیر معتبر نیست؛ دوباره وارد پنل شوید.", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                val items = try {
+                    val array = JSONArray(itemsJson)
+                    if (array.length() > 500) throw IllegalArgumentException("حداکثر ۵۰۰ آگهی در هر نوبت مجاز است.")
+                    (0 until array.length()).mapNotNull { index ->
+                        val item = array.getJSONObject(index)
+                        val id = item.optString("id").trim()
+                        val externalId = item.optString("external_id").trim()
+                        val url = Uri.parse(item.optString("url"))
+                        if (item.optString("source") != "divar" || !item.optBoolean("source_sync_managed", false) ||
+                            !id.matches(Regex("[A-Fa-f0-9-]{36}")) ||
+                            !externalId.matches(Regex("[A-Za-z0-9_-]{6,32}")) ||
+                            url.scheme != "https" || url.host !in listOf("divar.ir", "www.divar.ir") ||
+                            url.pathSegments.lastOrNull() != externalId) null
+                        else DivarBatchItem(id, externalId, url.toString())
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "فهرست آگهی‌ها معتبر نیست: ${e.message}", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                if (items.isEmpty()) {
+                    Toast.makeText(this@MainActivity, "آگهی واجد شرایطی برای دریافت شماره وجود ندارد.", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                if (batchDialog?.isShowing == true) return@runOnUiThread
+                verifyAdminSession(adminToken) { allowed ->
+                    runOnUiThread {
+                        if (allowed) openDivarBatchDialog(items)
                         else Toast.makeText(this@MainActivity, "تأیید دسترسی مدیر ناموفق بود؛ دوباره وارد پنل شوید.", Toast.LENGTH_LONG).show()
                     }
                 }
@@ -237,6 +308,221 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun openDivarBatchDialog(items: List<DivarBatchItem>) {
+        batchItems = items
+        batchIndex = 0
+        batchCaptured = 0
+        batchSkipped = 0
+        batchRevealAttempts = 0
+        batchBusy = false
+        batchPaused = false
+        val dialog = Dialog(this)
+        batchDialog = dialog
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(Color.WHITE)
+        }
+        val heading = TextView(this).apply {
+            text = "همگام‌سازی خودکار شماره‌های دیوار مرودشت"
+            textSize = 17f
+            setTextColor(Color.rgb(20, 55, 43))
+            setPadding(dp(4), dp(5), dp(4), dp(8))
+        }
+        val help = TextView(this).apply {
+            text = "آگهی‌ها یکی‌یکی بررسی می‌شوند. در صورت درخواست ورود یا کپچا، همان مرحله رسمی را تکمیل کنید و «ادامه» را بزنید. هیچ کپچا یا محدودیت دسترسی دور زده نمی‌شود."
+            textSize = 13f
+            setTextColor(Color.rgb(75, 85, 80))
+            setPadding(dp(4), 0, dp(4), dp(8))
+        }
+        val status = TextView(this).apply {
+            text = "آماده‌سازی…"
+            textSize = 13f
+            setTextColor(Color.rgb(20, 75, 55))
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+        }
+        batchStatus = status
+        val browser = WebView(this)
+        batchBrowser = browser
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(browser, true)
+        browser.settings.javaScriptEnabled = true
+        browser.settings.domStorageEnabled = true
+        browser.settings.databaseEnabled = true
+        browser.settings.allowFileAccess = false
+        browser.settings.allowContentAccess = false
+        browser.settings.javaScriptCanOpenWindowsAutomatically = false
+        browser.settings.setSupportMultipleWindows(false)
+        browser.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        browser.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                return request.url.scheme != "https"
+            }
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                if (batchPaused || batchIndex >= batchItems.size) return
+                view.postDelayed({ inspectCurrentBatchListing() }, 900)
+            }
+        }
+        browser.webChromeClient = WebChromeClient()
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(2))
+        }
+        val resume = Button(this).apply { text = "ادامه پس از ورود/تأیید"; isEnabled = false }
+        val stop = Button(this).apply { text = "توقف" }
+        batchResume = resume
+        batchStop = stop
+        actions.addView(resume, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+        actions.addView(stop, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        layout.addView(heading)
+        layout.addView(help)
+        layout.addView(status)
+        layout.addView(browser, LinearLayout.LayoutParams(-1, 0, 1f))
+        layout.addView(actions)
+        dialog.setContentView(layout)
+        dialog.setCancelable(true)
+        dialog.setOnDismissListener {
+            CookieManager.getInstance().flush()
+            browser.stopLoading()
+            browser.destroy()
+            batchBrowser = null
+            batchDialog = null
+            batchStatus = null
+            batchResume = null
+            batchStop = null
+            batchPaused = false
+            batchBusy = false
+        }
+        dialog.show()
+        dialog.window?.setLayout(LinearLayout.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.90f).toInt())
+        resume.setOnClickListener {
+            if (batchIndex >= batchItems.size) return@setOnClickListener
+            batchPaused = false
+            batchBusy = false
+            resume.isEnabled = false
+            status.text = "در حال ادامه؛ نشست دیوار بررسی می‌شود…"
+            browser.loadUrl(batchItems[batchIndex].url)
+        }
+        stop.setOnClickListener {
+            finishDivarBatch(cancelled = true)
+            dialog.dismiss()
+        }
+        status.text = "۰ از ${batchItems.size} · در حال بررسی اولین آگهی…"
+        browser.loadUrl(batchItems.first().url)
+    }
+
+    private fun inspectCurrentBatchListing() {
+        val browser = batchBrowser ?: return
+        if (batchBusy || batchPaused || batchIndex >= batchItems.size) return
+        val item = batchItems[batchIndex]
+        val current = Uri.parse(browser.url ?: "")
+        if (current.host !in listOf("divar.ir", "www.divar.ir") || current.pathSegments.lastOrNull() != item.externalId) {
+            pauseDivarBatch("صفحه ورود/تأیید دیوار باز است. مرحله رسمی را کامل کنید و سپس ادامه را بزنید.")
+            return
+        }
+        batchBusy = true
+        batchStatus?.text = "${batchIndex + 1} از ${batchItems.size} · در حال بررسی آگهی…"
+        val script = """
+            (function(){
+              const visible=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none');
+              const text=document.body?(document.body.innerText||''):'';
+              const tel=[...document.querySelectorAll("a[href^='tel:']")].map(a=>a.getAttribute('href')||'');
+              const captcha=!!document.querySelector("iframe[src*='captcha'],[class*='captcha'],[id*='captcha']")||/(captcha|کپچا|کد امنیتی)/i.test(text);
+              const login=!!document.querySelector("input[type='tel'],input[autocomplete='tel-national'],input[placeholder*='موبایل']")&&/(ورود|تایید|تأیید|کد)/.test(text);
+              const buttons=[...document.querySelectorAll("button,[role='button'],a")].filter(visible);
+              const reveal=buttons.find(e=>/نمایش شماره تماس|نمایش شماره/.test((e.innerText||e.getAttribute('aria-label')||'').trim()));
+              const phoneLabel=/(شماره موبایل|شمارهٔ موبایل|شماره تماس|تماس با آگهی.?دهنده)/.test(text);
+              const visibleNumber=/(?:\+?98|0098|0)?9[0-9۰-۹٠-٩]{9}/.test(text);
+              if(tel.length||(phoneLabel&&visibleNumber))return JSON.stringify({state:'visible',tel:tel,text:text.slice(-14000)});
+              if(captcha)return JSON.stringify({state:'captcha'});
+              if(login)return JSON.stringify({state:'login'});
+              if(reveal){reveal.click();return JSON.stringify({state:'clicked'});}
+              return JSON.stringify({state:'missing'});
+            })();
+        """.trimIndent()
+        browser.evaluateJavascript(script) { raw ->
+            batchBusy = false
+            val data = try {
+                val decoded = JSONTokener(raw ?: "null").nextValue() as? String
+                JSONObject(decoded ?: "{}")
+            } catch (_: Exception) { JSONObject() }
+            when (data.optString("state")) {
+                "visible" -> {
+                    val phone = extractVisiblePhone(data.optJSONArray("tel"), data.optString("text"))
+                    if (phone != null) saveCurrentBatchPhone(item, phone)
+                    else skipCurrentBatchListing("شماره معتبر در بخش تماس صفحه دیده نشد.")
+                }
+                "captcha" -> pauseDivarBatch("دیوار کپچا یا تأیید امنیتی نمایش داده است. آن را در همین صفحه تکمیل کنید و ادامه را بزنید.")
+                "login" -> pauseDivarBatch("برای ادامه، یک‌بار در همین صفحه وارد حساب دیوار شوید و سپس ادامه را بزنید.")
+                "clicked" -> {
+                    batchRevealAttempts++
+                    if (batchRevealAttempts <= 2) {
+                        batchStatus?.text = "${batchIndex + 1} از ${batchItems.size} · دکمه رسمی نمایش شماره زده شد؛ در حال بررسی نتیجه…"
+                        browser.postDelayed({ inspectCurrentBatchListing() }, 1800)
+                    } else skipCurrentBatchListing("پس از دو تلاش، شماره در صفحه قابل مشاهده نشد.")
+                }
+                else -> skipCurrentBatchListing("دکمه رسمی نمایش شماره یا شماره تماس در صفحه پیدا نشد.")
+            }
+        }
+    }
+
+    private fun saveCurrentBatchPhone(item: DivarBatchItem, phone: String) {
+        val callback = "window.onDivarBatchPhoneCaptured&&window.onDivarBatchPhoneCaptured(" +
+            JSONObject.quote(item.id) + "," + JSONObject.quote(item.externalId) + "," + JSONObject.quote(phone) + ")"
+        webView.evaluateJavascript(callback, null)
+    }
+
+    private fun skipCurrentBatchListing(reason: String) {
+        val item = batchItems.getOrNull(batchIndex) ?: return
+        batchSkipped++
+        batchStatus?.text = "${batchIndex + 1} از ${batchItems.size} · رد شد: $reason"
+        reportDivarBatchProgress(item.externalId, "skipped")
+        batchBrowser?.postDelayed({ advanceDivarBatch() }, 350)
+    }
+
+    private fun reportDivarBatchProgress(externalId: String, state: String) {
+        val total = batchItems.size
+        val completed = batchCaptured + batchSkipped
+        val callback = "window.onDivarBatchProgress&&window.onDivarBatchProgress(" +
+            completed + "," + total + "," + JSONObject.quote(externalId) + "," + JSONObject.quote(state) + ")"
+        webView.evaluateJavascript(callback, null)
+        batchStatus?.text = "${completed} از ${total} · ثبت‌شده: ${batchCaptured} · غیرقابل‌دریافت: ${batchSkipped}"
+    }
+
+    private fun pauseDivarBatch(message: String) {
+        batchPaused = true
+        batchBusy = false
+        batchStatus?.text = message
+        batchResume?.isEnabled = true
+        batchResume?.text = "ادامه پس از ورود/تأیید"
+    }
+
+    private fun advanceDivarBatch() {
+        if (batchPaused || batchIndex >= batchItems.size) return
+        batchIndex++
+        batchRevealAttempts = 0
+        if (batchIndex >= batchItems.size) {
+            finishDivarBatch(cancelled = false)
+            batchStop?.text = "بستن"
+            batchStop?.setOnClickListener { batchDialog?.dismiss() }
+            batchStatus?.text = "بررسی پایان یافت · کل: ${batchItems.size} · ثبت‌شده: ${batchCaptured} · غیرقابل‌دریافت: ${batchSkipped}"
+            return
+        }
+        batchStatus?.text = "${batchIndex + 1} از ${batchItems.size} · در حال بازکردن آگهی بعدی…"
+        batchBrowser?.loadUrl(batchItems[batchIndex].url)
+    }
+
+    private fun finishDivarBatch(cancelled: Boolean) {
+        val callback = "window.onDivarBatchFinished&&window.onDivarBatchFinished(" +
+            batchItems.size + "," + batchCaptured + "," + batchSkipped + "," + cancelled + ")"
+        webView.evaluateJavascript(callback, null)
+        if (cancelled) batchStatus?.text = "عملیات متوقف شد · ثبت‌شده: ${batchCaptured} · ردشده: ${batchSkipped}"
     }
 
     private fun extractVisiblePhone(telLinks: org.json.JSONArray?, visibleText: String): String? {
