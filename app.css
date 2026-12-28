@@ -122,3 +122,9 @@ main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 
 .brand-logo{display:block;width:min(270px,62vw);height:auto;max-height:58px;object-fit:contain;object-position:right center}
 
+
+
+/* Publication timestamp and listing metadata */
+.published-time{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:#087653;font-weight:700;font-variant-numeric:tabular-nums}
+.detailitem small{font-size:9px;color:var(--muted);font-weight:500}
+.detailitem span[dir="ltr"]{font-variant-numeric:tabular-nums;letter-spacing:.5px}
