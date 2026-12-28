@@ -1,6 +1,11 @@
 name: Divar Sync Watchdog
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/divar-sync-watchdog.yml"
+      - ".github/workflows/divar-hourly-sync.yml"
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
