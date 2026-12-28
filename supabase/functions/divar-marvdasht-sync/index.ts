@@ -8,6 +8,29 @@ const CATEGORIES = [
 ];
 const ALLOWED_CATEGORIES = new Set(["املاک","خودرو و موتور","استخدام","خانه و زندگی","موبایل و دیجیتال","خدمات","کشاورزی","خرید و فروش","سایر"]);
 const headers = {"User-Agent":"Mozilla/5.0 (compatible; MarvdashtListingsBot/1.2; +https://github.com/marv7280728-lang/niazmandi-marvdasht)","Accept-Language":"fa-IR,fa;q=0.9","Referer":"https://divar.ir/"};
+const RETRYABLE_UPSTREAM_STATUSES = new Set([408,425,500,502,503,504,520,521,522,524,546]);
+async function fetchWithRetry(input:RequestInfo|URL,init:RequestInit={},options:{timeoutMs?:number;maxAttempts?:number}={}):Promise<Response>{
+ const method=String(init.method||"GET").toUpperCase();
+ const safeRead=method==="GET"||method==="HEAD";
+ const timeoutMs=options.timeoutMs??(safeRead?8000:12000);
+ const maxAttempts=safeRead?Math.max(1,Math.min(3,options.maxAttempts??2)):1;
+ let lastError:unknown;
+ for(let attempt=1;attempt<=maxAttempts;attempt++){
+  try{
+   const response=await fetch(input,{...init,signal:AbortSignal.timeout(timeoutMs)});
+   if(!safeRead||!RETRYABLE_UPSTREAM_STATUSES.has(response.status)||attempt===maxAttempts)return response;
+   try{await response.body?.cancel();}catch{}
+   console.warn("Transient upstream HTTP "+response.status+"; retry "+(attempt+1)+"/"+maxAttempts+" after bounded delay.");
+  }catch(error){
+   lastError=error;
+   if(!safeRead||attempt===maxAttempts)throw error;
+   console.warn("Transient upstream network/timeout failure; retry "+(attempt+1)+"/"+maxAttempts+".");
+  }
+  await new Promise(resolve=>setTimeout(resolve,350*attempt));
+ }
+ if(lastError instanceof Error)throw lastError;
+ throw new Error("Upstream request failed after bounded retries.");
+}
 function decodeEntities(value:string):string {
  const named:Record<string,string>={nbsp:" ",amp:"&",quot:'"',apos:"'",lt:"<",gt:">",zwnj:"\u200c",zwj:"\u200d"};
  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(whole,entity:string)=>{
@@ -82,7 +105,7 @@ async function saveImageUrl(src:string,adId:string,externalId:string,index:numbe
  try{
   const u=new URL(src);const host=u.hostname.toLowerCase();
   if(u.protocol!=="https:"||!(host==="divarcdn.com"||host.endsWith(".divarcdn.com")))return null;
-  const r=await fetch(u.toString(),{headers});
+  const r=await fetchWithRetry(u.toString(),{headers},{timeoutMs:5000,maxAttempts:2});
   if(r.status===429)throw new Error("DIVAR_RATE_LIMIT_429");
   if(!r.ok)return null;
   const mime=(r.headers.get("content-type")||"").split(";")[0].toLowerCase();
@@ -91,14 +114,14 @@ async function saveImageUrl(src:string,adId:string,externalId:string,index:numbe
   const bytes=new Uint8Array(await r.arrayBuffer());
   if(!bytes.length||bytes.length>5*1024*1024)return null;
   const path=adId+"/"+externalId+"-"+index+"."+ext;
-  const put=await fetch(baseUrl+"/storage/v1/object/ad-images/"+path,{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":mime,"x-upsert":"true","cache-control":"31536000"},body:bytes});
+  const put=await fetchWithRetry(baseUrl+"/storage/v1/object/ad-images/"+path,{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":mime,"x-upsert":"true","cache-control":"31536000"},body:bytes},{timeoutMs:12000,maxAttempts:1});
   if(!put.ok)throw new Error("storage "+put.status+" "+(await put.text()).slice(0,120));
   return path;
- }catch(e){throw e;}
+ }catch(e){if(e instanceof Error&&e.message==="DIVAR_RATE_LIMIT_429")throw e;return null;}
 }
 async function fetchDivarDetail(token:string):Promise<{title:string;description:string;price:string;area:string;category:string;details:Record<string,string>;images:string[]}|null>{
  try{
-  const r=await fetch("https://api.divar.ir/v8/posts-v2/web/"+encodeURIComponent(token),{headers});
+  const r=await fetchWithRetry("https://api.divar.ir/v8/posts-v2/web/"+encodeURIComponent(token),{headers},{timeoutMs:7000,maxAttempts:2});
   if(r.status===429)throw new Error("DIVAR_RATE_LIMIT_429");
   if(!r.ok)return null;
   const data=await r.json();const out={title:"",description:"",price:"",area:"",category:"",details:{} as Record<string,string>,images:[] as string[]};let pendingKey:string|undefined;
@@ -153,7 +176,7 @@ Deno.serve(async(req:Request)=>{
  const isAdmin=payload.role==="authenticated"&&payload.app_metadata?.role==="admin";
  const isInternal=payload.role==="service_role"; // verify_jwt=true validates the JWT signature at the Supabase gateway.
  if(!isAdmin&&!isInternal)return Response.json({error:"Admin or trusted scheduler authorization required"},{status:403,headers:corsHeaders});
- const client=(path:string,init:RequestInit={})=>fetch(url+"/rest/v1/"+path,{...init,headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",...(init.headers||{})}});
+ const client=(path:string,init:RequestInit={})=>fetchWithRetry(url+"/rest/v1/"+path,{...init,headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",...(init.headers||{})}},{timeoutMs:String(init.method||"GET").toUpperCase()==="GET"?8000:12000,maxAttempts:2});
  const body=await req.json().catch(()=>({}));
  if(body?.action==="status"){
   const latest=await client("divar_sync_runs?select=started_at,completed_categories,category_scanned,has_errors,finalized_at&order=started_at.desc&limit=1");
@@ -238,7 +261,7 @@ Deno.serve(async(req:Request)=>{
  if(!progressLookup.ok)return Response.json({error:"خواندن پیشرفت دسته ناموفق بود."},{status:500,headers:corsHeaders});
  let progressRows=await progressLookup.json(),progress=progressRows[0];
  if(!progress){
-  const listing=await fetch(CITY_URL+page.path,{headers});
+  const listing=await fetchWithRetry(CITY_URL+page.path,{headers},{timeoutMs:10000,maxAttempts:2});
   if(listing.status===429)return Response.json({error:"DIVAR_RATE_LIMIT_429"},{status:429,headers:corsHeaders});
   if(!listing.ok)return Response.json({error:page.path+": HTTP "+listing.status},{status:502,headers:corsHeaders});
   const html=await listing.text();
