@@ -364,11 +364,11 @@ Deno.serve(async(req:Request)=>{
    if(detail?.description&&detail.description.length>15)descriptionsFetched++;
    if(detail?.details&&Object.keys(detail.details).length)specificationsFetched++;
    if(finalCategory!==page.category)categoriesMapped++;
-   // Reconcile contact data on every sync: a previously public number must be cleared
-   // if Divar no longer exposes it publicly on this exact listing.
-   const publicPhone=detail?.phone||null;
-   const contactPatch={phone:publicPhone,contact_consent:Boolean(publicPhone),contact_consent_at:publicPhone?new Date().toISOString():null,contact_consent_by:null,contact_consent_source:publicPhone?"divar_support_authorization":null};
-   if(publicPhone)contactsFound++;
+   // Reconcile contact data only after a successful public-detail response.
+   // A successful response without a visible phone clears stale contact data; a fetch
+   // failure is inconclusive and must preserve the last verified public number.
+   const contactPatch=detail?{phone:detail.phone,contact_consent:Boolean(detail.phone),contact_consent_at:detail.phone?new Date().toISOString():null,contact_consent_by:null,contact_consent_source:detail.phone?"divar_support_authorization":null}:{};
+   if(detail?.phone)contactsFound++;
    const patch={title:finalTitle,category:finalCategory,price:finalPrice,area:finalArea,description:finalDescription,details:finalDetails,source_updated_at:new Date(startedMs).toISOString(),expires_at:new Date(Date.now()+30*86400000).toISOString(),...contactPatch};
    const existingResponse=await client("ads?select=id,status,image_paths,source_sync_managed&source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&limit=1");
    if(!existingResponse.ok)throw new Error(externalId+": lookup "+existingResponse.status+" "+(await existingResponse.text()).slice(0,120));
