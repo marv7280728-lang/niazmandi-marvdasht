@@ -242,3 +242,6 @@ footer{padding:22px 10px 12px;line-height:2}
 @keyframes splash-rise{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes splash-orbit{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.app-splash *{animation:none!important}.app-splash{transition:none}}
+
+/* Readable Persian listing copy */
+.ad .ad-title-row h3,.detail-heading h2,#detail>h2{line-height:1.9;overflow-wrap:anywhere}.description,.ad .description{line-height:2.15;white-space:normal;overflow-wrap:anywhere}.ad .body .ad-title-row h3{line-height:1.8}
