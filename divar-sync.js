@@ -122,7 +122,8 @@ divarSyncBtn?.addEventListener("click", async () => {
    "\nدسته‌بندی‌های تشخیص‌داده‌شده: "+totals.categories_mapped+
    "\nتکراری/بدون تغییر: "+totals.unchanged_or_non_pending+
    "\nعکس‌های ذخیره‌شده: "+totals.images_saved+
-   "\nعکس‌های در دسترس نبود: "+totals.images_missing_or_unavailable+\n   "\nشماره‌های تماس عمومی دریافت‌شده: "+totals.contacts_found+
+   "\nعکس‌های در دسترس نبود: "+totals.images_missing_or_unavailable+
+   "\nشماره‌های تماس عمومی دریافت‌شده: "+totals.contacts_found+
    "\nدر انتظار بررسی: "+totals.pending_divar_ads+
    (totals.errors.length?"\nخطاها: "+totals.errors.slice(0,20).join(" | "):"\nتمام ۹ مرحله با موفقیت پایان یافت.");
   toast(success?"بروزرسانی آگهی‌ها کامل شد.":"بروزرسانی ناقص بود؛ پاک‌سازی انجام نشد.");
