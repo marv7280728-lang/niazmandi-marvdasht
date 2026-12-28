@@ -55,12 +55,28 @@ jobs:
             }
             return data;
           }
+          async function invokeWithLockRetry(body) {
+            const maxAttempts = 20;
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+              try {
+                return await invoke(body);
+              } catch (error) {
+                const activeRunConflict =
+                  error.status === 409 &&
+                  String(error.message).includes("یک همگام‌سازی دیگر هنوز باز است");
+                if (!activeRunConflict || attempt === maxAttempts) throw error;
+                console.log("Another sync is active; waiting 30 seconds before retry " + (attempt + 1) + "/" + maxAttempts + ".");
+                await new Promise(resolve => setTimeout(resolve, 30_000));
+              }
+            }
+            throw new Error("Active sync lock wait expired.");
+          }
           try {
             for (let pageIndex = 0; pageIndex < 9; pageIndex++) {
               console.log('Starting category ' + (pageIndex + 1) + '/9');
               let result = null;
               for (let chunk = 0; chunk < 80; chunk++) {
-                result = await invoke({ pageIndex });
+                result = await invokeWithLockRetry({ pageIndex });
                 console.log(JSON.stringify({
                   page_index: result.page_index,
                   complete: result.complete,
@@ -79,7 +95,7 @@ jobs:
                 throw new Error('Category ' + (pageIndex + 1) + ' exceeded the safe chunk limit; finalization cancelled.');
               }
             }
-            const final = await invoke({ action: "finalize" });
+            const final = await invokeWithLockRetry({ action: "finalize" });
             console.log("Sync finalized:", JSON.stringify(final));
           } catch (error) {
             console.error("Sync stopped; no further categories will be requested:", error.message);
