@@ -48,6 +48,7 @@ jobs:
             if (!response.ok) {
               const error = new Error(data.error || `HTTP ${response.status}`);
               error.status = response.status;
+              error.details = data;
               throw error;
             }
             if (Array.isArray(data.errors) && data.errors.length) {
@@ -56,20 +57,35 @@ jobs:
             return data;
           }
           async function invokeWithLockRetry(body) {
-            const maxAttempts = 20;
-            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            let lockRetries = 0;
+            let transientRetries = 0;
+            while (true) {
               try {
                 return await invoke(body);
               } catch (error) {
                 const activeRunConflict =
                   error.status === 409 &&
                   String(error.message).includes("یک همگام‌سازی دیگر هنوز باز است");
-                if (!activeRunConflict || attempt === maxAttempts) throw error;
-                console.log("Another sync is active; waiting 30 seconds before retry " + (attempt + 1) + "/" + maxAttempts + ".");
-                await new Promise(resolve => setTimeout(resolve, 30_000));
+                if (activeRunConflict && lockRetries < 20) {
+                  lockRetries++;
+                  console.log("Another sync is active; waiting 30 seconds before retry " + lockRetries + "/20.");
+                  await new Promise(resolve => setTimeout(resolve, 30_000));
+                  continue;
+                }
+                const applicationErrors = Array.isArray(error.details?.errors) && error.details.errors.length > 0;
+                const fatalWriteError = String(error.details?.error || "").includes("ثبت خطای دسته در دفتر همگام‌سازی");
+                const transientStatus = [500, 502, 503, 504, 520, 521, 522, 524, 546].includes(error.status);
+                const transientNetwork = !error.status && ["TimeoutError", "AbortError", "TypeError"].includes(error.name);
+                if (!applicationErrors && !fatalWriteError && (transientStatus || transientNetwork) && transientRetries < 2) {
+                  transientRetries++;
+                  const waitMs = 5_000 * transientRetries;
+                  console.log("Transient sync/gateway failure (" + (error.status || error.name) + "); retrying the same idempotent step in " + waitMs / 1000 + "s (" + transientRetries + "/2).");
+                  await new Promise(resolve => setTimeout(resolve, waitMs));
+                  continue;
+                }
+                throw error;
               }
             }
-            throw new Error("Active sync lock wait expired.");
           }
           try {
             for (let pageIndex = 0; pageIndex < 9; pageIndex++) {
