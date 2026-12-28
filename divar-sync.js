@@ -42,7 +42,7 @@ divarSyncBtn?.addEventListener("click", async () => {
  divarSyncBtn.disabled=true;
  divarSyncBtn.innerHTML='<span class="sync-spinner"></span><span>بروزرسانی در حال اجراست…</span>';
  const output=document.querySelector("#divarSyncResult");
- const totals={scanned:0,inserted:0,updated:0,removed:0,unchanged_or_non_pending:0,descriptions_fetched:0,specifications_fetched:0,categories_mapped:0,images_saved:0,images_missing_or_unavailable:0,errors:[],pending_divar_ads:0};
+ const totals={scanned:0,inserted:0,updated:0,removed:0,unchanged_or_non_pending:0,descriptions_fetched:0,specifications_fetched:0,categories_mapped:0,images_saved:0,images_missing_or_unavailable:0,contacts_found:0,errors:[],pending_divar_ads:0};
  const pageCount=syncLabels.length,runId=crypto.randomUUID(),runStartedAt=new Date().toISOString();
  let completed=0;
  syncProgressInit();
@@ -61,7 +61,7 @@ divarSyncBtn?.addEventListener("click", async () => {
      const raw=await response.text();let data={};
      try{data=raw?JSON.parse(raw):{}}catch{data={error:raw.slice(0,250)}}
      if(!response.ok)throw new Error(data.error||"HTTP "+response.status);
-     for(const key of ["scanned","inserted","updated","unchanged_or_non_pending","descriptions_fetched","specifications_fetched","categories_mapped","images_saved","images_missing_or_unavailable"])totals[key]+=Number(data[key]||0);
+     for(const key of ["scanned","inserted","updated","unchanged_or_non_pending","descriptions_fetched","specifications_fetched","categories_mapped","images_saved","images_missing_or_unavailable","contacts_found"])totals[key]+=Number(data[key]||0);
      totals.pending_divar_ads=data.pending_divar_ads??totals.pending_divar_ads;
      if(Array.isArray(data.errors)&&data.errors.length){
       totals.errors.push(...data.errors.map(x=>syncLabels[pageIndex]+": "+x));
@@ -123,6 +123,7 @@ divarSyncBtn?.addEventListener("click", async () => {
    "\nتکراری/بدون تغییر: "+totals.unchanged_or_non_pending+
    "\nعکس‌های ذخیره‌شده: "+totals.images_saved+
    "\nعکس‌های در دسترس نبود: "+totals.images_missing_or_unavailable+
+   "\nشماره‌های تماس عمومی دریافت‌شده: "+totals.contacts_found+
    "\nدر انتظار بررسی: "+totals.pending_divar_ads+
    (totals.errors.length?"\nخطاها: "+totals.errors.slice(0,20).join(" | "):"\nتمام ۹ مرحله با موفقیت پایان یافت.");
   toast(success?"بروزرسانی آگهی‌ها کامل شد.":"بروزرسانی ناقص بود؛ پاک‌سازی انجام نشد.");

@@ -31,6 +31,17 @@ async function fetchWithRetry(input:RequestInfo|URL,init:RequestInit={},options:
  if(lastError instanceof Error)throw lastError;
  throw new Error("Upstream request failed after bounded retries.");
 }
+function normalizeIranPhone(value:string):string|null {
+ const digits=String(value||"")
+  .replace(/[۰-۹]/g,c=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(c)))
+  .replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c)))
+  .replace(/\D/g,"");
+ let normalized=digits;
+ if(normalized.startsWith("0098"))normalized="0"+normalized.slice(4);
+ else if(normalized.startsWith("98")&&normalized.length===12)normalized="0"+normalized.slice(2);
+ else if(normalized.length===10&&normalized.startsWith("9"))normalized="0"+normalized;
+ return /^09[0-9]{9}$/.test(normalized)?normalized:null;
+}
 function decodeEntities(value:string):string {
  const named:Record<string,string>={nbsp:" ",amp:"&",quot:'"',apos:"'",lt:"<",gt:">",zwnj:"\u200c",zwj:"\u200d"};
  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(whole,entity:string)=>{
@@ -119,12 +130,12 @@ async function saveImageUrl(src:string,adId:string,externalId:string,index:numbe
   return path;
  }catch(e){if(e instanceof Error&&e.message==="DIVAR_RATE_LIMIT_429")throw e;return null;}
 }
-async function fetchDivarDetail(token:string):Promise<{title:string;description:string;price:string;area:string;category:string;details:Record<string,string>;images:string[]}|null>{
+async function fetchDivarDetail(token:string):Promise<{title:string;description:string;price:string;area:string;category:string;details:Record<string,string>;images:string[];phone:string|null}|null>{
  try{
   const r=await fetchWithRetry("https://api.divar.ir/v8/posts-v2/web/"+encodeURIComponent(token),{headers},{timeoutMs:7000,maxAttempts:2});
   if(r.status===429)throw new Error("DIVAR_RATE_LIMIT_429");
   if(!r.ok)return null;
-  const data=await r.json();const out={title:"",description:"",price:"",area:"",category:"",details:{} as Record<string,string>,images:[] as string[]};let pendingKey:string|undefined;
+  const data=await r.json();const out={title:"",description:"",price:"",area:"",category:"",details:{} as Record<string,string>,images:[] as string[],phone:null as string|null};let pendingKey:string|undefined;
   for(const section of (data.sections||[])){
    for(const widget of (section.widgets||[])){
     const d=widget.data||{};
@@ -141,6 +152,7 @@ async function fetchDivarDetail(token:string):Promise<{title:string;description:
      if(widget.widget_type==="UNEXPANDABLE_ROW"&&d.title&&d.value){
       const k=clean(d.title),v=clean(d.value);
       if(k==="قیمت")out.price=v;
+      else if(/^(شماره تماس|شماره تلفن|شماره موبایل|شماره همراه|موبایل|تلفن)$/i.test(k))out.phone=normalizeIranPhone(v);
       else out.details[k]=v;
      }
      if(widget.widget_type==="DESCRIPTION_ROW"&&d.text)pendingKey=clean(d.text);
@@ -214,6 +226,18 @@ Deno.serve(async(req:Request)=>{
   if(run.has_errors||CATEGORIES.some((_,i)=>!completed.has(i)))return Response.json({error:"همه ۹ دسته با موفقیت بررسی نشده‌اند؛ پاک‌سازی لغو شد.",completed_categories:[...completed],has_errors:run.has_errors},{status:409,headers:corsHeaders});
   const categoryScanned=Array.isArray(run.category_scanned)?run.category_scanned:Array(9).fill(0);
   const scannedTotal=categoryScanned.reduce((sum:number,n:number)=>sum+Number(n||0),0);
+  const directCategoryIndexes=[1,2,3,4,5,6,7];
+  const existingCategoriesRes=await client("ads?select=category&source_sync_managed=eq.true&limit=5000");
+  if(!existingCategoriesRes.ok)return Response.json({error:"بررسی ایمنی دسته‌بندی‌ها ناموفق بود؛ پاک‌سازی لغو شد."},{status:500,headers:corsHeaders});
+  const existingCategoryCounts=new Map<string,number>();
+  for(const row of await existingCategoriesRes.json())existingCategoryCounts.set(String(row.category||""),(existingCategoryCounts.get(String(row.category||""))||0)+1);
+  const emptyCategories=directCategoryIndexes.filter(i=>Number(categoryScanned[i]||0)===0&&(existingCategoryCounts.get(CATEGORIES[i].category)||0)>0).map(i=>CATEGORIES[i].category);
+  if(emptyCategories.length){
+   const reason="پاک‌سازی به‌علت دریافت صفر آگهی در دسته‌های دارای سابقه متوقف شد: "+[...new Set(emptyCategories)].join("، ");
+   const safeFinalize=await client("divar_sync_runs?run_id=eq."+runId,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({finalized_at:new Date().toISOString(),cleanup_skipped_reason:reason})});
+   if(!safeFinalize.ok)return Response.json({error:"ثبت توقف ایمن پاک‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
+   return Response.json({finalized:true,removed:0,cleanup_skipped:true,cleanup_skipped_reason:reason},{headers:corsHeaders});
+  }
   const managedCountRes=await client("ads?select=id&source_sync_managed=eq.true&limit=5000");
   if(!managedCountRes.ok)return Response.json({error:"بررسی تعداد آگهی‌های قبلی ناموفق بود."},{status:500,headers:corsHeaders});
   const managedCount=(await managedCountRes.json()).length;
@@ -294,7 +318,7 @@ Deno.serve(async(req:Request)=>{
  const offset=Number(progress.next_offset||0);
  const CHUNK_SIZE=4;
  const chunk=allItems.slice(offset,offset+CHUNK_SIZE);
- let inserted=0,updated=0,unchanged=0,scanned=0,imagesSaved=0,imagesMissing=0,descriptionsFetched=0,specificationsFetched=0,categoriesMapped=0;
+ let inserted=0,updated=0,unchanged=0,scanned=0,imagesSaved=0,imagesMissing=0,descriptionsFetched=0,specificationsFetched=0,categoriesMapped=0,contactsFound=0;
  const errors:string[]=[];
  try{
   for(const item of chunk){
@@ -320,7 +344,9 @@ Deno.serve(async(req:Request)=>{
    if(detail?.description&&detail.description.length>15)descriptionsFetched++;
    if(detail?.details&&Object.keys(detail.details).length)specificationsFetched++;
    if(finalCategory!==page.category)categoriesMapped++;
-   const patch={title:finalTitle,category:finalCategory,price:finalPrice,area:finalArea,description:finalDescription,details:finalDetails,source_updated_at:new Date(startedMs).toISOString(),expires_at:new Date(Date.now()+30*86400000).toISOString()};
+   const contactPatch=detail?.phone?{phone:detail.phone,contact_consent:true,contact_consent_at:new Date().toISOString(),contact_consent_by:null,contact_consent_source:"divar_support_authorization"}:{};
+   if(detail?.phone)contactsFound++;
+   const patch={title:finalTitle,category:finalCategory,price:finalPrice,area:finalArea,description:finalDescription,details:finalDetails,source_updated_at:new Date(startedMs).toISOString(),expires_at:new Date(Date.now()+30*86400000).toISOString(),...contactPatch};
    const existingResponse=await client("ads?select=id,status,image_paths,source_sync_managed&source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&limit=1");
    if(!existingResponse.ok)throw new Error(externalId+": lookup "+existingResponse.status+" "+(await existingResponse.text()).slice(0,120));
    const existing=await existingResponse.json();
@@ -337,7 +363,7 @@ Deno.serve(async(req:Request)=>{
     }
     shouldSave=!Array.isArray(existing[0].image_paths)||existing[0].image_paths.length===0;
    }else{
-    const row={...patch,seller:"آگهی‌دهنده دیوار",phone:null,icon:"📦",image_paths:[],status:"pending",source:"divar",source_sync_managed:true,external_id:externalId,source_url:"https://divar.ir"+String(item.href).split("?")[0]};
+    const row={...patch,seller:"آگهی‌دهنده دیوار",phone:detail?.phone||null,icon:"📦",image_paths:[],status:"pending",source:"divar",source_sync_managed:true,external_id:externalId,source_url:"https://divar.ir"+String(item.href).split("?")[0]};
     const ins=await client("ads?select=id",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify([row])});
     if(ins.ok){const rows=await ins.json();if(Array.isArray(rows)&&rows.length){inserted++;adId=rows[0].id;shouldSave=true;}else unchanged++;}
     else{const raw=await ins.text();let msg=raw;try{const e=JSON.parse(raw);msg=[e.code,e.message,e.details].filter(Boolean).join(" | ")||raw;}catch{}throw new Error(externalId+": insert "+ins.status+" "+msg.slice(0,260));}
@@ -378,5 +404,5 @@ Deno.serve(async(req:Request)=>{
  if(!runPatch.ok)return Response.json({error:"ثبت وضعیت نهایی دسته ناموفق بود."},{status:500,headers:corsHeaders});
  const count=await client("ads?select=id&source=eq.divar&status=eq.pending&limit=1000");let pending:number|null=null;
  if(count.ok)pending=(await count.json()).length;else errors.push("pending count "+count.status);
- return Response.json({city:"مرودشت",page_index:pageIndex,page_count:CATEGORIES.length,page_path:page.path,complete:isComplete,next_offset:nextOffset,total_items:allItems.length,scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,pending_divar_ads:pending,errors:errors.slice(0,12),note:"آگهی‌های خودکار فقط پس از تکمیل موفق هر ۹ دسته با دیوار تطبیق داده می‌شوند. شماره تماس خصوصی از منبع عمومی دریافت نمی‌شود."},{headers:corsHeaders});
+ return Response.json({city:"مرودشت",page_index:pageIndex,page_count:CATEGORIES.length,page_path:page.path,complete:isComplete,next_offset:nextOffset,total_items:allItems.length,scanned,inserted,updated,unchanged_or_non_pending:unchanged,descriptions_fetched:descriptionsFetched,specifications_fetched:specificationsFetched,categories_mapped:categoriesMapped,images_saved:imagesSaved,images_missing_or_unavailable:imagesMissing,contacts_found:contactsFound,pending_divar_ads:pending,errors:errors.slice(0,12),note:"شماره فقط از فیلد تماس صریحاً درج‌شده در پاسخ عمومی آگهی خوانده می‌شود؛ داده پنهان یا نیازمند ورود دریافت نمی‌شود."},{headers:corsHeaders});
 });
