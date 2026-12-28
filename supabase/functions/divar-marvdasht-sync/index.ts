@@ -42,6 +42,25 @@ function normalizeIranPhone(value:string):string|null {
  else if(normalized.length===10&&normalized.startsWith("9"))normalized="0"+normalized;
  return /^09[0-9]{9}$/.test(normalized)?normalized:null;
 }
+
+// Accept a phone number only when the public Divar post response explicitly renders
+// it as a visible contact row. Never inspect private/authenticated contact endpoints.
+function extractPublicDivarPhone(data:any):string|null {
+ const sections=Array.isArray(data?.sections)?data.sections:[];
+ const publicLabels=new Set(["شماره تماس","شماره تلفن","شماره موبایل","شماره همراه","موبایل","تلفن"]);
+ for(const section of sections){
+  const widgets=Array.isArray(section?.widgets)?section.widgets:[];
+  for(const widget of widgets){
+   if(widget?.widget_type!=="UNEXPANDABLE_ROW")continue;
+   const row=widget?.data||{};
+   const label=clean(String(row.title||""));
+   if(!publicLabels.has(label))continue;
+   const phone=normalizeIranPhone(String(row.value||""));
+   if(phone)return phone;
+  }
+ }
+ return null;
+}
 function decodeEntities(value:string):string {
  const named:Record<string,string>={nbsp:" ",amp:"&",quot:'"',apos:"'",lt:"<",gt:">",zwnj:"\u200c",zwj:"\u200d"};
  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(whole,entity:string)=>{
@@ -145,9 +164,6 @@ async function fetchDivarDetail(token:string):Promise<{title:string;description:
      if(m)out.area=clean(m[1]).slice(0,80);
     }
     if(widget.widget_type==="DESCRIPTION_ROW"&&section.section_name==="DESCRIPTION"&&d.text)out.description=clean(d.text).slice(0,700);
-    if(widget.widget_type==="UNEXPANDABLE_ROW"&&d.title&&d.value&&/^(شماره تماس|شماره تلفن|شماره موبایل|شماره همراه|موبایل|تلفن)$/i.test(clean(d.title))){
-     out.phone=normalizeIranPhone(String(d.value));
-    }
     if(widget.widget_type==="IMAGE_CAROUSEL"&&Array.isArray(d.items)){
      for(const item of d.items){const u=item?.image?.url;if(typeof u==="string"&&u.startsWith("https://")&&!out.images.includes(u))out.images.push(u);}
     }
@@ -155,7 +171,6 @@ async function fetchDivarDetail(token:string):Promise<{title:string;description:
      if(widget.widget_type==="UNEXPANDABLE_ROW"&&d.title&&d.value){
       const k=clean(d.title),v=clean(d.value);
       if(k==="قیمت")out.price=v;
-      else if(/^(شماره تماس|شماره تلفن|شماره موبایل|شماره همراه|موبایل|تلفن)$/i.test(k))out.phone=normalizeIranPhone(v);
       else out.details[k]=v;
      }
      if(widget.widget_type==="DESCRIPTION_ROW"&&d.text)pendingKey=clean(d.text);
@@ -167,6 +182,8 @@ async function fetchDivarDetail(token:string):Promise<{title:string;description:
     }
    }
   }
+  // The source is the unauthenticated public post response; absent public rows mean no phone.
+  out.phone=extractPublicDivarPhone(data);
   const seo=data.seo?.post_seo_schema||{};
   if(!out.title)out.title=clean(seo.name||"");
   if(!out.description)out.description=clean(seo.description||"").slice(0,700);
@@ -347,8 +364,11 @@ Deno.serve(async(req:Request)=>{
    if(detail?.description&&detail.description.length>15)descriptionsFetched++;
    if(detail?.details&&Object.keys(detail.details).length)specificationsFetched++;
    if(finalCategory!==page.category)categoriesMapped++;
-   const contactPatch=detail?.phone?{phone:detail.phone,contact_consent:true,contact_consent_at:new Date().toISOString(),contact_consent_by:null,contact_consent_source:"divar_support_authorization"}:{};
-   if(detail?.phone)contactsFound++;
+   // Reconcile contact data on every sync: a previously public number must be cleared
+   // if Divar no longer exposes it publicly on this exact listing.
+   const publicPhone=detail?.phone||null;
+   const contactPatch={phone:publicPhone,contact_consent:Boolean(publicPhone),contact_consent_at:publicPhone?new Date().toISOString():null,contact_consent_by:null,contact_consent_source:publicPhone?"divar_support_authorization":null};
+   if(publicPhone)contactsFound++;
    const patch={title:finalTitle,category:finalCategory,price:finalPrice,area:finalArea,description:finalDescription,details:finalDetails,source_updated_at:new Date(startedMs).toISOString(),expires_at:new Date(Date.now()+30*86400000).toISOString(),...contactPatch};
    const existingResponse=await client("ads?select=id,status,image_paths,source_sync_managed&source=eq.divar&external_id=eq."+encodeURIComponent(externalId)+"&limit=1");
    if(!existingResponse.ok)throw new Error(externalId+": lookup "+existingResponse.status+" "+(await existingResponse.text()).slice(0,120));
