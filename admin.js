@@ -1,5 +1,5 @@
 const URL="https://mtelrdfxpwokijvbijot.supabase.co",KEY="sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4",$=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let token=null,ads=[],status="pending",busy=false,timer,syncStatusTimer,hasExtendedSchema=false;const selectedAds=new Set();
+let token=null,ads=[],status="pending",busy=false,timer,syncStatusTimer,hasExtendedSchema=false,editingAdSource="native";const selectedAds=new Set();
 const hdr=()=>({apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"});
 async function api(path,opt={}){const r=await fetch(URL+path,{...opt,headers:{...hdr(),...(opt.headers||{})}}),t=await r.text();if(!r.ok)throw Error("HTTP "+r.status+" · "+t.slice(0,450));return t?JSON.parse(t):null}
 function claims(t){try{return JSON.parse(decodeURIComponent(escape(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")))))}catch{return null}}
@@ -22,7 +22,7 @@ function render(){
  const labels={pending:"در انتظار بررسی",approved:"منتشرشده",rejected:"ردشده",sold:"فروخته‌شده"};
  $("#cards").innerHTML=rows.map(a=>'<article class="card" data-id="'+esc(a.id)+'"><div class="ctop"><div class="card-title-wrap">'+(a.status==="pending"?'<label class="ad-select"><input type="checkbox" data-select-ad="'+esc(a.id)+'" '+(selectedAds.has(a.id)?"checked":"")+'><span>انتخاب</span></label>':"")+'<h3>'+esc(a.title)+'</h3></div><span class="pill '+esc(a.status)+'">'+labels[a.status]+'</span></div><div class="category">'+esc(a.icon||"📦")+' · '+esc(a.category)+(a.source==="divar"?' · <b>منبع: دیوار</b>':"")+'</div><div class="price">'+esc(a.price||"توافقی")+'</div><p class="desc">'+esc(a.description||"بدون توضیحات")+'</p>'+(a.details&&Object.keys(a.details).length?'<div class="desc"><b>مشخصات:</b> '+Object.entries(a.details).map(([k,v])=>esc(k)+': '+esc(v)).join(' · ')+'</div>':'')+(Array.isArray(a.image_paths)&&a.image_paths.length?'<div class="adminphotos">'+a.image_paths.slice(0,5).map(p=>'<img loading="lazy" src="'+esc(imageURL(p))+'" alt="تصویر آگهی">').join('')+'</div>':'')+'<div class="meta"><div>آگهی‌دهنده<b>'+esc(a.seller)+'</b></div><div>موبایل<b dir="ltr">'+(a.phone?esc(a.phone):"ثبت نشده")+'</b></div><div>محدوده<b>'+esc(a.area||"مرودشت")+'</b></div><div>ثبت<b>'+esc(date(a.created_at))+'</b></div></div><div class="actions">'+'<button class="btn ghost" data-act="edit">ویرایش</button>'+(a.status!=="approved"?'<button class="btn green" data-act="approve">تأیید و انتشار</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+(a.status!=="rejected"?'<button class="btn red" data-act="reject">رد</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+'<button class="btn ghost" data-act="delete">حذف</button></div></article>').join("");
 }
-async function load(){if(busy)return;busy=true;$("#cards").style.opacity=".55";$("#error").classList.add("hidden");try{try{ads=await api("/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,icon,status,created_at,details,image_paths,source,external_id,source_url&order=created_at.desc&limit=500")||[];hasExtendedSchema=true}catch(x){if(!/details|image_paths|42703|PGRST/i.test(x.message))throw x;ads=await api("/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,icon,status,created_at,source,external_id,source_url&order=created_at.desc&limit=500")||[];hasExtendedSchema=false}const pendingIds=new Set(ads.filter(a=>a.status==="pending").map(a=>a.id));selectedAds.forEach(id=>{if(!pendingIds.has(id))selectedAds.delete(id)});stats();render()}catch(e){err("دریافت آگهی‌ها ناموفق بود: "+e.message);$("#cards").innerHTML='<div class="empty">مجوزهای مدیریتی یا اتصال را بررسی کنید.</div>'}finally{busy=false;$("#cards").style.opacity="1"}}
+async function load(){if(busy)return;busy=true;$("#cards").style.opacity=".55";$("#error").classList.add("hidden");try{try{ads=await api("/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,icon,status,created_at,details,image_paths,source,external_id,source_url,contact_consent,contact_consent_at,contact_consent_source&order=created_at.desc&limit=500")||[];hasExtendedSchema=true}catch(x){if(!/details|image_paths|42703|PGRST/i.test(x.message))throw x;ads=await api("/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,icon,status,created_at,source,external_id,source_url,contact_consent,contact_consent_at,contact_consent_source&order=created_at.desc&limit=500")||[];hasExtendedSchema=false}const pendingIds=new Set(ads.filter(a=>a.status==="pending").map(a=>a.id));selectedAds.forEach(id=>{if(!pendingIds.has(id))selectedAds.delete(id)});stats();render()}catch(e){err("دریافت آگهی‌ها ناموفق بود: "+e.message);$("#cards").innerHTML='<div class="empty">مجوزهای مدیریتی یا اتصال را بررسی کنید.</div>'}finally{busy=false;$("#cards").style.opacity="1"}}
 async function loadDivarSyncStatus(){
  const box=$("#divarScheduleStatus");
  if(!box||!token)return;
@@ -48,74 +48,7 @@ let analyticsTimer=null;function startAnalytics(){loadAnalytics();clearInterval(
 $("#loginForm").onsubmit=async e=>{e.preventDefault();const b=$("#loginBtn");b.disabled=true;b.textContent="در حال ورود…";$("#loginError").classList.add("hidden");try{const r=await fetch(URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({email:$("#email").value.trim(),password:$("#password").value})}),d=await r.json();if(!r.ok)throw Error(d.msg||d.message||d.error_description||"ورود ناموفق بود");if(claims(d.access_token)?.app_metadata?.role!=="admin"){await fetch(URL+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+d.access_token}});throw Error("این حساب نقش مدیر ندارد. راه‌اندازی SQL مدیر را انجام دهید.")}token=d.access_token;$("#login").classList.add("hidden");$("#dashboard").classList.remove("hidden");$("#logout").classList.remove("hidden");$("#identity").textContent=d.user?.email||"";await load();await loadDivarSyncStatus();startAnalytics();window.dispatchEvent(new Event("admin:ready"));clearInterval(syncStatusTimer);syncStatusTimer=setInterval(loadDivarSyncStatus,60000)}catch(x){$("#loginError").textContent=x.message;$("#loginError").classList.remove("hidden")}finally{b.disabled=false;b.textContent="ورود"}};
 $("#logout").onclick=async()=>{if(token)await fetch(URL+"/auth/v1/logout",{method:"POST",headers:hdr()}).catch(()=>{});token=null;ads=[];clearInterval(analyticsTimer);clearInterval(syncStatusTimer);window.dispatchEvent(new Event("admin:logout"));$("#dashboard").classList.add("hidden");$("#login").classList.remove("hidden");$("#logout").classList.add("hidden")};
 $("#refresh").onclick=()=>{load();loadDivarSyncStatus()};$("#q").oninput=render;$("#tabs").onclick=e=>{const b=e.target.closest("[data-status]");if(!b)return;status=b.dataset.status;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));render()};
-$("#cards").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;const a=ads.find(x=>x.id===b.closest("[data-id]").dataset.id),act=b.dataset.act;if(act==="edit"){const f=$("#editForm");["id","title","category","price","area","description","seller","phone"].forEach(k=>f.elements[k].value=a[k]??"");if(f.elements.details_json)f.elements.details_json.value=JSON.stringify(a.details||{},null,2);$("#editModal").classList.add("show");return}if(act==="delete"&&!confirm("این آگهی برای همیشه حذف شود؟"))return;if(act!=="delete"&&!confirm("از انجام این عملیات مطمئن هستید؟"))return;const patch=act==="approve"?{status:"approved"}:act==="reject"?{status:"rejected"}:act==="pending"?{status:"pending"}:null;busy=true;const call=act==="delete"?api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"DELETE"}):api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(patch)});call.then(()=>toast(act==="approve"?"آگهی منتشر شد.":act==="delete"?"آگهی حذف شد.":"وضعیت آگهی تغییر کرد.")).catch(x=>err("عملیات ناموفق بود: "+x.message)).finally(()=>{busy=false;load()})};
-window.onDivarPhoneCaptured=async(externalId,rawPhone)=>{
- if(!token){toast("نشست مدیر معتبر نیست؛ دوباره وارد پنل شوید.");return}
- const phone=String(rawPhone||"").replace(/[۰-۹]/g,ch=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(ch))).replace(/\D/g,"");
- if(!/^09[0-9]{9}$/.test(phone)){toast("شماره دریافت‌شده معتبر نیست.");return}
- const ad=ads.find(x=>x.source==="divar"&&String(x.external_id)===String(externalId));
- if(!ad){toast("آگهی متناظر در پایگاه داده پیدا نشد.");return}
- try{
-  const rows=await api("/rest/v1/ads?id=eq."+encodeURIComponent(ad.id)+"&source=eq.divar&external_id=eq."+encodeURIComponent(externalId),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({phone})});
-  if(!Array.isArray(rows)||!rows.length)throw Error("هیچ ردیفی به‌روزرسانی نشد؛ دسترسی مدیر را بررسی کنید.");
-  toast("شماره تماس با موفقیت در آگهی ذخیره شد.");await load();
- }catch(e){err("ذخیره شماره ناموفق بود: "+e.message)}
-};
-
-window.startDivarBatchPhoneSync=async()=>{
- const panel=$("#divarContactBatchProgress");
- if(!token){toast("نشست مدیر معتبر نیست؛ دوباره وارد پنل شوید.");return}
- panel.classList.remove("hidden");panel.textContent="در حال اتصال به بخش اندروید…";
- // Android may expose the bridge just after the admin document is restored.
- let bridge=window.AndroidBridge||window.NiazmandiBridge||null;
- for(let attempt=0;!bridge||typeof bridge.startDivarBatchCapture!=="function";attempt++){
-  if(attempt>=10)break;
-  await new Promise(resolve=>setTimeout(resolve,300));
-  bridge=window.AndroidBridge||window.NiazmandiBridge||null;
- }
- if(!bridge||typeof bridge.startDivarBatchCapture!=="function"){
-  panel.textContent="اتصال اندروید برقرار نیست. پنل باید داخل اپ نصب‌شده باز باشد؛ از منوی برنامه خارج شو، دوباره با ۷ ضربه وارد پنل شو و این دکمه را بزن.";
-  return
- }
- panel.classList.remove("hidden");panel.textContent="در حال شناسایی آگهی‌های دیوار مرودشت فاقد شماره…";
- try{
-  const rows=await api("/rest/v1/ads?select=id,external_id,source_url,source,source_sync_managed,phone&source=eq.divar&source_sync_managed=eq.true&phone=is.null&order=created_at.asc&limit=500");
-  const items=(Array.isArray(rows)?rows:[]).filter(a=>a.source==="divar"&&a.source_sync_managed===true&&!a.phone&&/^[A-Za-z0-9_-]{6,32}$/.test(String(a.external_id||""))).map(a=>({
-   id:String(a.id),external_id:String(a.external_id),
-   url:(a.source_url&&/^https:\/\/(www\.)?divar\.ir\//i.test(a.source_url)?a.source_url:"https://divar.ir/v/"+encodeURIComponent(a.external_id)).split("?")[0],
-   source:"divar",source_sync_managed:true
-  }));
-  if(!items.length){panel.textContent="همه آگهی‌های همگام‌سازی‌شده مرودشت شماره دارند یا شماره‌ای برای دریافت باقی نمانده است.";return}
-  panel.textContent="آماده‌سازی دریافت خودکار شماره‌ها برای "+items.length.toLocaleString("fa-IR")+" آگهی مرودشت…";
-  bridge.startDivarBatchCapture(JSON.stringify(items),token);
- }catch(e){panel.textContent="آماده‌سازی دریافت شماره‌ها ناموفق بود: "+e.message;err("دریافت فهرست شماره‌ها ناموفق بود: "+e.message)}
-};
-window.onDivarBatchProgress=(index,total,externalId,state)=>{
- const panel=$("#divarContactBatchProgress");panel.classList.remove("hidden");
- const pct=total?Math.round(index/total*100):0;
- panel.textContent="دریافت گروهی شماره‌های دیوار مرودشت · "+pct.toLocaleString("fa-IR")+"٪ · "+index.toLocaleString("fa-IR")+" از "+total.toLocaleString("fa-IR")+" آگهی بررسی شد · "+(state==="captured"?"شماره ثبت شد":state==="skipped"?"شماره قابل دریافت نبود":"در حال بررسی");
-};
-window.onDivarBatchPhoneCaptured=async(adId,externalId,rawPhone)=>{
- try{
-  const phone=String(rawPhone||"").replace(/[۰-۹]/g,ch=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(ch))).replace(/\D/g,"");
-  if(!/^09[0-9]{9}$/.test(phone))throw Error("شماره دریافت‌شده معتبر نیست.");
-  const rows=await api("/rest/v1/ads?id=eq."+encodeURIComponent(adId)+"&source=eq.divar&source_sync_managed=eq.true&external_id=eq."+encodeURIComponent(externalId),{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify({phone})});
-  if(!Array.isArray(rows)||!rows.length)throw Error("رکورد متناظر مرودشت به‌روزرسانی نشد.");
-  toast("شماره آگهی ذخیره شد.");
-  if(window.AndroidBridge&&typeof window.AndroidBridge.reportDivarBatchSaveResult==="function")window.AndroidBridge.reportDivarBatchSaveResult(externalId,true);
-  return true;
- }catch(e){
-  err("ذخیره شماره آگهی ناموفق بود: "+e.message);
-  if(window.AndroidBridge&&typeof window.AndroidBridge.reportDivarBatchSaveResult==="function")window.AndroidBridge.reportDivarBatchSaveResult(externalId,false);
-  return false;
- }
-};
-window.onDivarBatchFinished=(total,captured,skipped,cancelled)=>{
- const panel=$("#divarContactBatchProgress");panel.classList.remove("hidden");
- panel.textContent=(cancelled?"همگام‌سازی شماره‌ها متوقف شد. ":"بررسی شماره‌های دیوار پایان یافت. ")+
- "کل: "+Number(total||0).toLocaleString("fa-IR")+" · ثبت‌شده: "+Number(captured||0).toLocaleString("fa-IR")+" · غیرقابل‌دریافت/ردشده: "+Number(skipped||0).toLocaleString("fa-IR");
- load();
-};
+$("#cards").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;const a=ads.find(x=>x.id===b.closest("[data-id]").dataset.id),act=b.dataset.act;if(act==="edit"){const f=$("#editForm");editingAdSource=a.source||"native";["id","title","category","price","area","description","seller","phone"].forEach(k=>f.elements[k].value=a[k]??"");if(f.elements.details_json)f.elements.details_json.value=JSON.stringify(a.details||{},null,2);const consent=$("#divarConsentField");if(consent){consent.classList.toggle("hidden",editingAdSource!=="divar");f.elements.contact_consent.checked=a.contact_consent===true;}$("#editModal").classList.add("show");return}if(act==="delete"&&!confirm("این آگهی برای همیشه حذف شود؟"))return;if(act!=="delete"&&!confirm("از انجام این عملیات مطمئن هستید؟"))return;const patch=act==="approve"?{status:"approved"}:act==="reject"?{status:"rejected"}:act==="pending"?{status:"pending"}:null;busy=true;const call=act==="delete"?api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"DELETE"}):api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(patch)});call.then(()=>toast(act==="approve"?"آگهی منتشر شد.":act==="delete"?"آگهی حذف شد.":"وضعیت آگهی تغییر کرد.")).catch(x=>err("عملیات ناموفق بود: "+x.message)).finally(()=>{busy=false;load()})};
 
 async function approveIds(ids,label){
  const unique=[...new Set(ids)].filter(Boolean);
@@ -169,7 +102,7 @@ $("#approveAllPending").addEventListener("click",async()=>{
  }catch(e){err("تأیید همه آگهی‌ها ناموفق بود: "+e.message);$("#bulkProgress").classList.remove("hidden")}
  finally{b.disabled=false;b.textContent="تأیید همه آگهی‌های در انتظار";render()}
 });
-$("#editForm").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),id=d.id;delete d.id;if(hasExtendedSchema){try{d.details=JSON.parse(d.details_json||"{}");if(!d.details||Array.isArray(d.details)||typeof d.details!=="object")throw Error("مشخصات باید یک شیء JSON باشد.");delete d.details_json}catch(x){toast("ساختار مشخصات معتبر نیست: "+x.message);return}}else delete d.details_json;if(!/^09[0-9]{9}$/.test(d.phone)){toast("شماره موبایل باید ۱۱ رقم باشد.");return}try{await api("/rest/v1/ads?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(d)});$("#editModal").classList.remove("show");toast("تغییرات ذخیره شد.");await load()}catch(x){err("ویرایش انجام نشد: "+x.message)}};
+$("#editForm").onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f)),id=d.id;delete d.id;const phone=String(d.phone||"").replace(/[۰-۹٠-٩]/g,ch=>{const p="۰۱۲۳۴۵۶۷۸۹".indexOf(ch);return String(p<0?"٠١٢٣٤٥٦٧٨٩".indexOf(ch):p)}).replace(/\D/g,"");delete d.contact_consent;if(hasExtendedSchema){try{d.details=JSON.parse(d.details_json||"{}");if(!d.details||Array.isArray(d.details)||typeof d.details!=="object")throw Error("مشخصات باید یک شیء JSON باشد.");delete d.details_json}catch(x){toast("ساختار مشخصات معتبر نیست: "+x.message);return}}else delete d.details_json;if(editingAdSource==="divar"){const allowed=f.elements.contact_consent.checked;if(phone&&!/^09[0-9]{9}$/.test(phone)){toast("شماره موبایل باید ۱۱ رقم باشد.");return}if(phone&&!allowed){toast("برای نمایش شماره دیوار، تأیید صریح اجازه صاحب آگهی الزامی است.");return}if(allowed&&!phone){toast("برای ثبت رضایت، ابتدا شماره معتبر را وارد کنید.");return}d.phone=phone||null;d.contact_consent=!!(phone&&allowed)}else{if(!/^09[0-9]{9}$/.test(phone)){toast("شماره موبایل باید ۱۱ رقم باشد.");return}d.phone=phone}try{await api("/rest/v1/ads?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(d)});$("#editModal").classList.remove("show");toast(editingAdSource==="divar"&&d.contact_consent?"شماره با ثبت اجازه صاحب آگهی ذخیره شد.":"تغییرات ذخیره شد.");await load()}catch(x){err("ویرایش انجام نشد: "+x.message)}};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$("#editModal").classList.remove("show"));$("#editModal").onclick=e=>{if(e.target.id==="editModal")e.currentTarget.classList.remove("show")};
 async function loadReports(){
  $("#cards").classList.add("hidden");$("#reportsPanel").classList.remove("hidden");$("#reportsPanel").innerHTML='<div class="empty">در حال دریافت گزارش‌ها…</div>';
@@ -187,9 +120,6 @@ $("#reportsPanel")?.addEventListener("click",async e=>{
 });
 
 
-
-// Manual retry is available without repeating the 9-category import.
-document.querySelector("#startDivarPhoneBatchBtn")?.addEventListener("click",()=>window.startDivarBatchPhoneSync());
 
 
 // Read-only bridge for the separately loaded advanced dashboard module.

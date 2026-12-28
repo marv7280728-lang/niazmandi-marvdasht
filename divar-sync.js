@@ -127,13 +127,6 @@ divarSyncBtn?.addEventListener("click", async () => {
    (totals.errors.length?"\nخطاها: "+totals.errors.slice(0,20).join(" | "):"\nتمام ۹ مرحله با موفقیت پایان یافت.");
   toast(success?"بروزرسانی آگهی‌ها کامل شد.":"بروزرسانی ناقص بود؛ پاک‌سازی انجام نشد.");
   await load();
-  if(success&&typeof window.startDivarBatchPhoneSync==="function"){
-   document.querySelector("#divarContactBatchProgress").classList.remove("hidden");
-   document.querySelector("#divarContactBatchProgress").textContent=success
-    ?"همگام‌سازی آگهی‌ها کامل شد؛ دریافت گروهی شماره تماس‌ها آغاز می‌شود…"
-    :"همگام‌سازی آگهی‌ها با چند خطا پایان یافت؛ آگهی‌های موجود مرودشت همچنان برای دریافت شماره بررسی می‌شوند…";
-   setTimeout(()=>window.startDivarBatchPhoneSync(),350);
-  }
  }catch(error){
   try{await fetch(URL+"/functions/v1/divar-marvdasht-sync",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action:"abort",runId,runStartedAt})})}catch(_){}
   document.querySelector("#syncProgressTitle").textContent="عملیات متوقف شد";
