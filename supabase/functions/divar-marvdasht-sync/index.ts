@@ -145,6 +145,9 @@ async function fetchDivarDetail(token:string):Promise<{title:string;description:
      if(m)out.area=clean(m[1]).slice(0,80);
     }
     if(widget.widget_type==="DESCRIPTION_ROW"&&section.section_name==="DESCRIPTION"&&d.text)out.description=clean(d.text).slice(0,700);
+    if(widget.widget_type==="UNEXPANDABLE_ROW"&&d.title&&d.value&&/^(شماره تماس|شماره تلفن|شماره موبایل|شماره همراه|موبایل|تلفن)$/i.test(clean(d.title))){
+     out.phone=normalizeIranPhone(String(d.value));
+    }
     if(widget.widget_type==="IMAGE_CAROUSEL"&&Array.isArray(d.items)){
      for(const item of d.items){const u=item?.image?.url;if(typeof u==="string"&&u.startsWith("https://")&&!out.images.includes(u))out.images.push(u);}
     }
