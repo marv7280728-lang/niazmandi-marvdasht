@@ -1,0 +1,83 @@
+name: Divar Sync Watchdog
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: divar-sync-watchdog
+  cancel-in-progress: false
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check latest sync and recover stale runs
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const base = "https://mtelrdfxpwokijvbijot.supabase.co";
+          const repo = process.env.GITHUB_REPOSITORY;
+          const workflow = "divar-hourly-sync.yml";
+          const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          const githubToken = process.env.GH_TOKEN;
+          if (!serviceKey || !githubToken || !repo) {
+            throw new Error("Missing required scheduler credentials or repository context.");
+          }
+          const response = await fetch(base + "/functions/v1/divar-marvdasht-sync", {
+            method: "POST",
+            headers: {
+              apikey: "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4",
+              Authorization: "Bearer " + serviceKey,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ action: "status" }),
+            signal: AbortSignal.timeout(15_000)
+          });
+          const raw = await response.text();
+          let latest;
+          try { latest = raw ? JSON.parse(raw) : {}; }
+          catch { throw new Error("Sync status endpoint returned invalid JSON."); }
+          if (!response.ok) {
+            throw new Error("Sync status check failed: HTTP " + response.status + " " + String(latest.error || "").slice(0, 180));
+          }
+          const started = Date.parse(latest.started_at || "");
+          const ageMs = Number.isFinite(started) ? Date.now() - started : Infinity;
+          const stale = !latest.found ||
+            ageMs > 90 * 60 * 1000 ||
+            (latest.status === "failed" && ageMs > 60 * 60 * 1000);
+          console.log(JSON.stringify({
+            found: Boolean(latest.found),
+            status: latest.status || "missing",
+            started_at: latest.started_at || null,
+            age_minutes: Number.isFinite(ageMs) ? Math.round(ageMs / 60000) : null,
+            recovery_dispatch_required: stale
+          }));
+          if (!stale) {
+            console.log("Latest Divar sync is recent enough; no recovery dispatch needed.");
+            process.exit(0);
+          }
+          const dispatch = await fetch("https://api.github.com/repos/" + repo + "/actions/workflows/" + workflow + "/dispatches", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + githubToken,
+              Accept: "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ ref: "main" }),
+            signal: AbortSignal.timeout(15_000)
+          });
+          if (dispatch.status !== 204) {
+            throw new Error("Could not dispatch recovery sync: HTTP " + dispatch.status + " " + (await dispatch.text()).slice(0, 200));
+          }
+          console.log("Recovery sync dispatched because the latest run was missing or stale.");
+          NODE
