@@ -1,5 +1,40 @@
 const URL="https://mtelrdfxpwokijvbijot.supabase.co",KEY="sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4",$=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let token=null,ads=[],status="pending",busy=false,timer,syncStatusTimer,hasExtendedSchema=false,editingAdSource="native";const selectedAds=new Set();
+
+/* Persian ad copy formatter: conservative word segmentation + readable paragraph layout. */
+const FA_AD_WORDS=new Set(("به نام خدا با سلام و عرض ادب خدمت همشهریان عزیز مرودشتی و حومه تعدادی فرش موجود است توجه داشته باشید قیمت قبل از خرید تمام فرش ها متری طرح شانه تراکم سبک سنگین وزن کیلو نخ تاب شفاف خواب بلند گوشتی ضخیم بدون پرز دهی ریز بافت صد درصد آکریلیک بایر آلمان برجسته ضمانت ساله فقط نقدی می باشد آدرس مغازه روبروی استخر کوثر فرش کاشان فروش خرید اجاره رهن ملک خانه زمین آپارتمان خودرو ماشین موتور موبایل گوشی نو کارکرده سالم تمیز فوری توافقی تومان میلیون هزار قیمت مناسب ارسال رایگان تماس شماره فروشنده خریدار تولید کننده کشاورزی خدمات استخدام کارگر کارمند شرکت روز ماه هفته امروز فردا بازدید لطفا امکان دارد دارد ندارد موجود موجودی ارسال شود ثبت آگهی توضیحات مشخصات بیشتر اطلاعات عکس تصویر رنگ مدل ساخت کارکرد کیلومتر متر مربع اتاق طبقه سند پارکینگ آسانسور انباری خیابان بلوار میدان مرکز شهر روستا محله نزدیک دارای مجهز مجهز به بهترین کیفیت عالی شیک زیبا ایرانی خارجی اصل درجه یک با کیفیت و مناسب برای مشتریان محترم عزیزان".split(/\s+/));
+function segmentPersianRun(run){
+ const chars=Array.from(run),n=chars.length,dp=Array(n+1).fill(null);dp[n]={score:0,parts:[]};
+ for(let i=n-1;i>=0;i--){
+  let best=null;
+  for(let j=i+1;j<=Math.min(n,i+16);j++){
+   const w=chars.slice(i,j).join("");
+   if(!FA_AD_WORDS.has(w)||!dp[j])continue;
+   const len=j-i,score=dp[j].score+len*len+2;
+   if(!best||score>best.score)best={score,parts:[w,...dp[j].parts]};
+  }
+  dp[i]=best;
+ }
+ if(!dp[0]||dp[0].parts.length<2)return run;
+ const coverage=dp[0].parts.join("").length/n;
+ return coverage>=.92?dp[0].parts.join(" "):run;
+}
+function formatAdText(value){
+ let s=String(value??"").normalize("NFC").replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/\u200c/g,"‌");
+ s=s.replace(/[\u200e\u200f\u202a-\u202e]/g,"").replace(/([۰-۹٠-٩0-9])(?=[آ-ی])/g,"$1 ").replace(/([آ-ی])(?=[۰-۹٠-٩0-9])/g,"$1 ");
+ s=s.replace(/([،؛:!?؟.])(?=[^\s\n])/g,"$1 ");
+ s=s.split(/(\s+)/).map(part=>/^\s+$/.test(part)||!/[آ-ی]{8,}/.test(part)?part:part.replace(/[آ-ی]{8,}/g,segmentPersianRun)).join("");
+ s=s.replace(/[ \t]+/g," ").replace(/ *\n */g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+ // Separate common list markers and paragraph-like sentence boundaries.
+ s=s.replace(/\s*(✔️|✅|🔹|🔸|▪️|•)\s*/g,"\n$1 ");
+ s=s.replace(/([.!؟])\s+(?=[آ-ی])/g,"$1\n");
+ return s;
+}
+function formattedAdHTML(value){
+ const s=formatAdText(value);
+ return esc(s).replace(/\n/g,"<br>");
+}
+
 const hdr=()=>({apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"});
 async function api(path,opt={}){const r=await fetch(URL+path,{...opt,headers:{...hdr(),...(opt.headers||{})}}),t=await r.text();if(!r.ok)throw Error("HTTP "+r.status+" · "+t.slice(0,450));return t?JSON.parse(t):null}
 function claims(t){try{return JSON.parse(decodeURIComponent(escape(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")))))}catch{return null}}
