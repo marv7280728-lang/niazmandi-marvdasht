@@ -10,8 +10,6 @@ on:
       - "67f4bb3fd24cf2afaf4c3966b21d8e41.txt"
       - ".github/workflows/indexnow-notify.yml"
   workflow_dispatch:
-  schedule:
-    - cron: "23 3 * * *"
 
 permissions:
   contents: read
