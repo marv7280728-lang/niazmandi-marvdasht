@@ -448,7 +448,7 @@ if(pushParams.get("openMessages")==="1"){
   else if(action==="favorites"){favoritesOnly=true;active="همه";categories();const ff=$("#favoriteFilter");if(ff)ff.classList.add("active");render();document.querySelector("#ads")?.scrollIntoView({behavior:"smooth",block:"start"});}
   else if(action==="post")$("#new")?.click();
   else if(action==="messages")loadConversations();
-  else if(action==="account"){if(session?.access_token)showMyAds();else $("#accountModal")?.classList.add("show");}
+  else if(action==="account"){const modal=$("#accountModal");if(modal){modal.classList.add("show");modal.setAttribute("aria-hidden","false");updateAccountUI();}}
  });
  const quick=$("#quickSearch");
  if(quick)quick.addEventListener("click",e=>{
