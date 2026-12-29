@@ -52,6 +52,7 @@ Web Push برای سایت و PWA مرورگر فعال است. کاربر با�
 مهاجرت‌های افزایشی اخیر که روی دیتابیس زنده اعمال شده‌اند:
 - `supabase/migrations/20261229_audit_image_upload_and_category_icon_fix.sql`
 - `supabase/migrations/20261229_free_ad_submission_antispam.sql`
+- `supabase/migrations/20261229_lock_legacy_submit_ad_rpc.sql`
 
 برای بررسی مجدد قواعد دیتابیس:
 - `supabase/verify_audit_alignment.sql`
