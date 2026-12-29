@@ -20,6 +20,7 @@
 - مهاجرت اعمال‌شده روی دیتابیس زنده: `supabase/migrations/20261229_free_ad_submission_antispam.sql`.
 - مهاجرت قفل‌کردن RPCهای قدیمی: `supabase/migrations/20261229_lock_legacy_submit_ad_rpc.sql`؛ دسترسی anon/authenticated به دو overload قدیمی `submit_ad` لغو شده است.
 - فایل‌های راستی‌آزمایی: `verify_audit_alignment.sql` و `verify_antispam.sql`.
+- تنظیمات Supabase CLI برای Edge Functions در `supabase/config.toml` اضافه شد؛ verify_jwt برای sync روشن و برای Web Push خاموش است (توکن/secret داخل تابع بررسی می‌شود).
 
 ## سیاست اطلاعات تماس دیوار
 - همگام‌ساز فقط پاسخ عمومی آگهی را می‌خواند.
@@ -28,7 +29,7 @@
 - شماره‌ای که خود صاحب آگهی در فرم مستقل وارد می‌کند، با رضایت صریح خودش مدیریت می‌شود.
 
 ## Snapshot و راه‌اندازی تازه
-- snapshot ساختار از دیتابیس زنده تولید شد: `supabase/bootstrap/000_live_app_schema.sql`.
+- snapshot ساختار از دیتابیس زنده تولید شد: `supabase/bootstrap/000_live_app_schema.sql`. راهنمای اختلاف ledger در `supabase/bootstrap/migration-ledger-audit.md` ثبت شده است.
 - محتوا: ۱۱ جدول، ۵۸ قید، ۱۹ ایندکس غیرقیدی، ۲۳ تابع، ۱۰ سیاست RLS، ۳ trigger و تنظیمات bucket.
 - snapshot شامل داده آگهی/کاربر/پیام، فایل‌های Storage، Vault secrets، Auth settings یا GitHub secrets نیست.
 - راهنمای پیش‌نیازها و نصب در `supabase/bootstrap/README.md`.
@@ -41,6 +42,14 @@
 - نام‌ها و نسخه‌ها کاملاً یک‌به‌یک نیستند؛ برخی تغییرات از SQL Editor ثبت شده و چند فایل مخزن در ledger با همان نام وجود ندارند.
 - روی دیتابیس زنده، `supabase/schema.sql` یا کل پوشه migrations را دوباره اجرا نکنید.
 - `supabase/schema.sql` قدیمی است و به‌تنهایی schema فعلی را نمی‌سازد.
+
+## آخرین نتیجه Database Advisor
+- ۲۰ تابع `SECURITY DEFINER` در schemaهای برنامه بررسی شدند؛ هیچ‌کدام `search_path` خالی را از دست نداده‌اند.
+- پس از بستن دو overload قدیمی `submit_ad`، فقط دو هشدار anon باقی مانده: `submit_ad_guarded` برای ثبت عمومی کنترل‌شده و `track_analytics_event` برای ثبت رویداد عمومی.
+- ۱۳ هشدار برای RPCهای `SECURITY DEFINER` قابل فراخوانی توسط کاربران واردشده باقی است؛ این‌ها برای عملیات حساب، پیام‌رسان، گزارش و پنل مدیریت لازم‌اند و باید کنترل مالکیت/نقش داخل تابع حفظ شود.
+- ۷ پیام INFO درباره RLS فعال بدون policy مربوط به جدول‌های خصوصی یا server-only است؛ چون policy وجود ندارد، دسترسی ردیفی به‌صورت پیش‌فرض deny است و نقش‌های anon/authenticated روی جدول‌های private هیچ grant ندارند.
+- ۶ ایندکس در آمار فعلی unused گزارش شده‌اند؛ فعلاً حذف نشدند تا با ترافیک واقعی و query plan تصمیم گرفته شود.
+- هشدار Leaked Password Protection همچنان باقی است و باید از Supabase Dashboard فعال شود.
 
 ## محدودیت‌ها و اقدام دستی
 - Leaked Password Protection در Supabase Auth خاموش است؛ باید در Dashboard → Authentication → Settings فعال شود. ابزار فعلی امکان تغییر مستقیم این گزینه را ندارد.
