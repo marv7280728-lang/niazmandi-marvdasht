@@ -94,6 +94,8 @@ jobs:
           grep -q 'اعلان‌ها روشن شد' app.js
           grep -q 'اعلان‌ها خاموش شد' app.js
           grep -q 'app-toast-host' app.css
+          grep -q 'app-toast-device' app.css
+          grep -q 'اعلان پیام‌های تازه فعال شد' app.js
           grep -q 'width:max-content' app.css
           grep -q 'aria-pressed="false"' index.html
           grep -q 'togglePushNotifications(event)' app.js
@@ -130,7 +132,7 @@ jobs:
           grep -q 'webpush_subscriptions' supabase/migrations/20261229_web_push_notifications.sql
           grep -q 'Shift + Enter' index.html
           grep -q 'postCategoryTiles' index.html
-          grep -q 'sw.js?v=88' app.js
+          grep -q 'sw.js?v=89' app.js
           if grep -q '"./account.css"' sw.js; then echo 'Service worker shell references a missing account.css'; exit 1; fi
           grep -q 'آگهی‌های مختص نیازمندی‌های مرودشت' index.html
           grep -q 'localAdsOnly' app.js
