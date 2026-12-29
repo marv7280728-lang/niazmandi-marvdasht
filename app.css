@@ -476,3 +476,24 @@ footer{padding:22px 10px 12px;line-height:2}
 .account-push-hint{margin:9px 2px 0;color:#64748b;font-size:10px;line-height:1.8}
 @media(max-width:480px){.account-notify-card{padding:12px;border-radius:17px}.account-push-copy b{font-size:12px}.account-push-state{font-size:10px}.account-device-chip{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.account-push-toggle,.account-push-switch,.account-push-switch i{transition:none}}
+
+
+/* Compact notification switch and polished in-app feedback */
+.account-push-toggle{width:max-content;min-width:0;max-width:100%;min-height:42px;align-self:flex-start;justify-content:flex-start;gap:10px;padding:8px 11px;border-radius:13px}
+.account-push-state{font-size:10px;white-space:nowrap}
+.account-push-switch{width:42px;height:24px;flex-basis:42px}
+.account-push-switch i{top:3px;right:3px;width:18px;height:18px}
+.account-push-toggle.is-enabled .account-push-switch i{transform:translateX(-18px)}
+.account-push-toggle:disabled{max-width:100%}
+@media(max-width:360px){.account-push-toggle{min-height:40px;padding:7px 9px;gap:8px}.account-push-state{font-size:9px}.account-push-switch{width:40px;height:23px;flex-basis:40px}.account-push-switch i{width:17px;height:17px}.account-push-toggle.is-enabled .account-push-switch i{transform:translateX(-17px)}}
+.app-toast-host{position:fixed;z-index:1000;inset:auto 14px calc(88px + env(safe-area-inset-bottom)) 14px;display:grid;justify-items:center;pointer-events:none}
+.app-toast{width:min(440px,100%);display:flex;align-items:center;gap:11px;padding:13px 14px;border:1px solid #dcebe3;border-radius:17px;background:#fff;color:#183b2c;box-shadow:0 14px 42px rgba(13,48,32,.2);direction:rtl;opacity:0;transform:translateY(12px) scale(.98);transition:opacity .2s ease,transform .24s cubic-bezier(.2,.8,.2,1);pointer-events:auto}
+.app-toast.is-visible{opacity:1;transform:translateY(0) scale(1)}
+.app-toast-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:11px;background:#e8f7ee;color:#087b59;font-size:19px;font-weight:900}
+.app-toast-error{border-color:#f2d4d4}.app-toast-error .app-toast-icon{background:#fff0f0;color:#c03945}
+.app-toast-info .app-toast-icon{background:#edf4ff;color:#3269aa}
+.app-toast-copy{min-width:0;display:grid;gap:3px;flex:1}.app-toast-copy b{font-size:12px;font-weight:900}.app-toast-copy small{font-size:10px;line-height:1.8;color:#687970;overflow-wrap:anywhere}
+.app-toast-close{width:28px;height:28px;flex:0 0 28px;border-radius:9px;background:#f2f6f3;color:#718078;font-size:19px;line-height:1}
+.app-toast-close:focus-visible{outline:2px solid #087b59;outline-offset:2px}
+@media(min-width:700px){.app-toast-host{inset:auto 20px 24px 20px}}
+@media(prefers-reduced-motion:reduce){.app-toast{transition:none;transform:none}.app-toast.is-visible{transform:none}}
