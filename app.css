@@ -637,3 +637,6 @@ main{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 #editAdModal[aria-hidden="true"]{visibility:hidden}
 @media(max-width:600px){.edit-ad-modal{align-items:flex-end;padding:0}.edit-ad-sheet{width:100%;max-height:95dvh;border-radius:24px 24px 0 0}.edit-ad-header{padding:15px 14px;border-radius:24px 24px 0 0}.edit-ad-form{padding:12px 13px calc(14px + env(safe-area-inset-bottom))}.edit-form-section{padding:13px 0}.edit-ad-form .dynamic{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.edit-photo-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.edit-photo-card img{height:74px}.edit-form-actions{margin:0 -13px calc(-14px - env(safe-area-inset-bottom));padding:10px 13px calc(10px + env(safe-area-inset-bottom))}}
 @media(max-width:360px){.edit-ad-form .dynamic,.edit-ad-form .fieldrow{grid-template-columns:1fr}.edit-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Invisible honeypot field for basic automated-spam detection */
+.post-honeypot{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;pointer-events:none!important}
