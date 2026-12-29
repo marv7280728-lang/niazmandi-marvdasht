@@ -102,7 +102,9 @@ jobs:
           grep -q 'webpush_subscriptions' supabase/migrations/20261229_web_push_notifications.sql
           grep -q 'Shift + Enter' index.html
           grep -q 'postCategoryTiles' index.html
-          grep -q 'sw.js?v=79' app.js
+          grep -q 'sw.js?v=80' app.js
+          grep -q 'آگهی‌های مختص نیازمندی‌های مرودشت' index.html
+          grep -q 'localAdsOnly' app.js
           grep -q 'id="localAdsFilter"' index.html
           grep -q 'localAdsOnly' app.js
           grep -q 'source!=="divar"' app.js
