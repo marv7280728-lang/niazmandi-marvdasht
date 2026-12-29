@@ -639,3 +639,20 @@ main{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 
 /* Invisible honeypot field for basic automated-spam detection */
 .post-honeypot{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;pointer-events:none!important}
+
+/* Related listing recommendations */
+.related-ads{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
+.related-head{display:flex;align-items:end;justify-content:space-between;gap:8px;margin-bottom:9px}
+.related-head span{font-size:9px;color:var(--green);font-weight:800}
+.related-head h3{font-size:14px;margin:3px 0 0;color:var(--ink)}
+.related-head>small{font-size:9px;color:var(--muted);text-align:left}
+.related-list{display:grid;gap:7px}
+.related-item{display:flex;align-items:center;gap:9px;width:100%;min-width:0;text-align:right;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);cursor:pointer}
+.related-item:active{background:var(--mint)}
+.related-icon{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:10px;background:var(--mint);font-size:17px}
+.related-copy{display:grid;gap:3px;flex:1;min-width:0}
+.related-copy b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.related-copy small{font-size:9px;color:var(--muted)}
+.related-item strong{font-size:10px;white-space:nowrap;color:var(--green)}
+.related-arrow{font-size:13px;color:var(--muted)}
+@media(max-width:380px){.related-item{gap:6px;padding:8px}.related-item strong{font-size:9px}}
