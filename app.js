@@ -579,8 +579,8 @@ async function sendChat(e){
  catch(err){alert("ارسال پیام ناموفق بود: "+err.message)}finally{b.disabled=false;field.focus()}
 }
 async function submitReport(e){
- e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));
- try{await sb("rpc/submit_ad_report",{method:"POST",body:JSON.stringify({p_ad_id:d.ad_id,p_reason:d.reason,p_description:d.description||""})});$("#reportModal").classList.remove("show");e.currentTarget.reset();alert("گزارش محرمانه ثبت شد و برای بررسی مدیر ارسال شد.")}catch(err){alert("ثبت گزارش انجام نشد: "+err.message)}
+ e.preventDefault();const form=e.currentTarget,d=Object.fromEntries(new FormData(form)),button=form.querySelector(".report-submit"),original=button.innerHTML;if(button.disabled)return;button.disabled=true;button.textContent="در حال ارسال گزارش…";
+ try{await sb("rpc/submit_ad_report",{method:"POST",body:JSON.stringify({p_ad_id:d.ad_id,p_reason:d.reason,p_description:d.description||""})});$("#reportModal").classList.remove("show");form.reset();$("#reportCharCount").textContent="۰";alert("گزارش محرمانه ثبت شد و برای بررسی مدیر ارسال شد.")}catch(err){alert("ثبت گزارش انجام نشد: "+err.message)}finally{button.disabled=false;button.innerHTML=original}
 }
 $("#categoryFilterFields")?.addEventListener("input",e=>{const k=e.target.dataset.catFilter;if(k){categoryFilterValues[k]=e.target.value;render()}});
 $("#categoryFilterFields")?.addEventListener("change",e=>{const k=e.target.dataset.catFilter;if(k){categoryFilterValues[k]=e.target.value;render()}});
@@ -593,6 +593,7 @@ $("#myAdsList")?.addEventListener("click",e=>{const edit=e.target.closest("[data
 $("#editCategory")?.addEventListener("change",()=>{$("#editDynamicFields").innerHTML=(FIELDS[$("#editCategory").value]||[]).map(fieldMarkup).join("");updateVehicleModelOptions($("#editDynamicFields"))});
 $("#editAdForm")?.addEventListener("submit",saveEditAd);
 $("#reportForm")?.addEventListener("submit",submitReport);
+$("#reportDescription")?.addEventListener("input",e=>{$("#reportCharCount").textContent=(e.target.value.length).toLocaleString("fa-IR")});
 $("#accountButton")?.insertAdjacentHTML("afterend",'<button id="messagesButton" class="chip message-top-button" hidden><span>پیام‌ها</span><i id="messagesUnreadBadge" class="top-unread" hidden>0</i></button>');
 $("#messagesButton")?.addEventListener("click",loadConversations);
 $("#pushToggle")?.addEventListener("click",togglePushNotifications);
