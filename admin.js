@@ -26,7 +26,7 @@ async function loadOverviewKpis(){
   try{
    const r=await fetch(URL+path,{method:"HEAD",signal:controller.signal,headers:{...hdr(),Prefer:"count=exact",Range:"0-0"}});
    if(!r.ok)throw Error("HTTP "+r.status);
-   const cr=r.headers.get("content-range")||"",m=cr.match(/\\/(\\d+)$/);
+   const cr=r.headers.get("content-range")||"",m=cr.match(/\/(\d+)$/);
    if(!m)throw Error("پاسخ شمارش نامعتبر است: "+(cr||"Content-Range موجود نیست"));
    return Number(m[1]);
   }finally{clearTimeout(timer)}
