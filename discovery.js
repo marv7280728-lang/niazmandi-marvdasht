@@ -7,7 +7,7 @@
   const $ = (selector) => document.querySelector(selector);
   if (typeof Fuse === "undefined" || typeof render !== "function") return;
 
-  const normalizeFa = (value) => String(value ?? "")
+  const normalizeFa = (value) => String(window.PersianMarketplaceText?.formatAdText(value) ?? value ?? "")
     .normalize("NFKC")
     .replace(/[يى]/g, "ی")
     .replace(/ك/g, "ک")
