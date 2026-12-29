@@ -1,4 +1,5 @@
 name: JavaScript syntax and app integrity
+# Re-run validation after source repair.
 
 on:
   push:
