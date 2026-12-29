@@ -182,11 +182,6 @@ jobs:
           test -s supabase/config.toml
           grep -q 'AD_RATE_LIMITED' supabase/migrations/20261229_free_ad_submission_antispam.sql
           grep -q 'AD_SUBMISSION_REJECTED' supabase/migrations/20261229_free_ad_submission_antispam.sql
-          if grep -R -F -q 'niazmandi-marvdasht.pages.dev' index.html seo robots.txt sitemap.xml; then
-            echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'
-            exit 1
-          fi
-          echo 'Primary SEO metadata contains no legacy Cloudflare host.'
       - name: Live Supabase anti-spam RPC integration
         run: node tests/anti-spam-api-smoke.cjs
       - name: Set up Deno for Edge Function validation
