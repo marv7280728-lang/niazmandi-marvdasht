@@ -19,6 +19,10 @@ assert(
   "Private rate-limit records must not be exposed to client roles."
 );
 
+const supabaseConfig = fs.readFileSync(path.join(process.cwd(), "supabase/config.toml"), "utf8");
+assert(supabaseConfig.includes("[functions.divar-marvdasht-sync]") && supabaseConfig.includes("verify_jwt = true"), "Divar Edge Function JWT verification config is missing.");
+assert(supabaseConfig.includes("[functions.webpush]") && supabaseConfig.includes("verify_jwt = false"), "Web Push Edge Function JWT configuration is missing.");
+
 const bootstrap = fs.readFileSync(
   path.join(process.cwd(), "supabase/bootstrap/000_live_app_schema.sql"),
   "utf8"
