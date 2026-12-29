@@ -665,8 +665,12 @@ document.addEventListener("click",e=>{
  if(compare){trackEvent("compare_add",null,{action_label:"مقایسه آگهی"});return;}
  const accountAction=target.closest("[data-account-action]");
  if(accountAction){trackEvent("account_action",null,{action_label:"اقدام در حساب کاربری",metadata:{action:String(accountAction.dataset.accountAction||"").slice(0,40)}});return;}
- if(target.closest("nav a,nav button,.bottom-nav a,.bottom-nav button,[data-nav]"))trackEvent("nav_click",null,{action_label:"کلیک ناوبری"});
+ if(target.closest("nav a,nav button,.bottom-nav a,.bottom-nav button,[data-nav]")){trackEvent("nav_click",null,{action_label:"کلیک ناوبری"});return;}
+ const clickable=target.closest('button,a,input,select,[role="button"],[data-click-track]');
+ if(clickable)trackEvent("ui_click",target.closest(".ad")?.dataset?.id||window.__analyticsCurrentAdId||null,{action_label:"کلیک رابط کاربری",metadata:{element:clickable.tagName.toLowerCase(),element_id:String(clickable.id||"").slice(0,60),role:String(clickable.getAttribute("role")||"").slice(0,30)}});
 });
+
+})();
 ["#minPrice","#maxPrice","#areaFilter"].forEach(sel=>{
  const el=document.querySelector(sel);
  el?.addEventListener("change",()=>trackEvent("filter_change",null,{action_label:"تغییر فیلتر",metadata:{filter:sel.slice(1)}}));
