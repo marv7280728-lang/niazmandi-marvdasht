@@ -252,7 +252,7 @@ function normalizeSearchText(value){
  return String(value??"").normalize("NFKC").toLocaleLowerCase("fa")
   .replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[ۀة]/g,"ه")
   .replace(/[۰-۹٠-٩]/g,ch=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(ch)>=0?"۰۱۲۳۴۵۶۷۸۹".indexOf(ch):"٠١٢٣٤٥٦٧٨٩".indexOf(ch)))
-  .replace(/[\u064b-\u065f\u0670\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,"")
+  .replace(/[\u064b-\u065f\u0670]/g,"").replace(/[\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g," ")
   .replace(/([0-9])(?=[آ-ی])/g,"$1 ").replace(/([آ-ی])(?=[0-9])/g,"$1 ")
   .replace(/[^a-z0-9آ-ی]+/g," ").replace(/\s+/g," ").trim();
 }
