@@ -1,5 +1,5 @@
 const URL="https://mtelrdfxpwokijvbijot.supabase.co",KEY="sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4",$=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let token=null,ads=[],status="pending",busy=false,timer,syncStatusTimer,hasExtendedSchema=false,editingAdSource="native";const selectedAds=new Set();
+let token=null,ads=[],status="pending",busy=false,timer,syncStatusTimer,overviewKpiTimer,hasExtendedSchema=false,editingAdSource="native";const selectedAds=new Set();
 
 /* Shared Persian text helpers used by moderation cards and edit views. */
 function formatAdText(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.formatAdText(value):String(value??"").trim()}
@@ -14,6 +14,44 @@ function err(s){$("#error").textContent=s;$("#error").classList.remove("hidden")
 function date(s){try{return new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(s))}catch{return ""}}
 function imageURL(p){return URL+"/storage/v1/object/public/ad-images/"+String(p).split("/").map(encodeURIComponent).join("/")}
 function stats(){$("#nPending").textContent=ads.filter(a=>a.status==="pending").length;$("#nApproved").textContent=ads.filter(a=>a.status==="approved").length;$("#nRejected").textContent=ads.filter(a=>a.status==="rejected").length;$("#nTotal").textContent=ads.length}
+
+async function loadOverviewKpis(){
+ const ids=["ccTotal","ccPending","ccApproved","ccRejected","ccNewAds","ccNewUsers","ccPageViews","ccAdViews"];
+ if(!token||!document.getElementById("ccTotal"))return;
+ const errorBox=document.getElementById("ccError");
+ if(errorBox)errorBox.textContent="در حال دریافت آمار نمای کلی…";
+ const to=new Date(),from=new Date(to);from.setDate(from.getDate()-29);
+ async function counted(path){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   const r=await fetch(URL+path,{method:"HEAD",signal:controller.signal,headers:{...hdr(),Prefer:"count=exact",Range:"0-0"}});
+   if(!r.ok)throw Error("HTTP "+r.status);
+   const cr=r.headers.get("content-range")||"",m=cr.match(/\\/(\\d+)$/);
+   if(!m)throw Error("پاسخ شمارش نامعتبر است: "+(cr||"Content-Range موجود نیست"));
+   return Number(m[1]);
+  }finally{clearTimeout(timer)}
+ }
+ const countJobs=[
+  ["ccTotal","/rest/v1/ads?select=id"],
+  ["ccPending","/rest/v1/ads?select=id&status=eq.pending"],
+  ["ccApproved","/rest/v1/ads?select=id&status=eq.approved"],
+  ["ccRejected","/rest/v1/ads?select=id&status=eq.rejected"],
+  ["ccNewAds","/rest/v1/ads?select=id&created_at=gte."+encodeURIComponent(from.toISOString())]
+ ];
+ const errors=[];
+ const tasks=countJobs.map(([id,path])=>counted(path).then(n=>{const el=document.getElementById(id);if(el)el.textContent=n.toLocaleString("fa-IR")}).catch(e=>{const el=document.getElementById(id);if(el)el.textContent="خطا";errors.push(id+": "+e.message)}));
+ tasks.push(api("/rest/v1/rpc/admin_analytics",{method:"POST",body:JSON.stringify({p_from:from.toISOString(),p_to:to.toISOString(),p_bucket:"day"})}).then(d=>{
+  const t=d?.totals||{};
+  for(const [id,key] of [["ccNewUsers","registered_users"],["ccPageViews","page_views"],["ccAdViews","ad_views"]]){
+   const el=document.getElementById(id);if(el)el.textContent=Number(t[key]||0).toLocaleString("fa-IR");
+  }
+ }).catch(e=>{
+  for(const id of ["ccNewUsers","ccPageViews","ccAdViews"]){const el=document.getElementById(id);if(el)el.textContent="خطا"}
+  errors.push("admin_analytics: "+e.message);
+ }));
+ await Promise.allSettled(tasks);
+ if(errorBox)errorBox.textContent=errors.length?"خطا در دریافت بعضی شاخص‌ها: "+errors.join(" | "):"آمار نمای کلی با موفقیت بروزرسانی شد.";
+}
 function render(){
  const q=$("#q").value.trim().toLowerCase(),rows=ads.filter(a=>(status==="all"||a.status===status)&&[a.title,a.category,a.area,a.seller,a.phone,a.description,JSON.stringify(a.details||{})].join(" ").toLowerCase().includes(q));
  $("#summary").textContent=rows.length+" آگهی";
@@ -53,8 +91,8 @@ function drawAnalyticsTrend(rows){const el=$("#analyticsTrend");if(!rows?.length
 async function loadAnalytics(){const range=$("#analyticsRange").value,to=new Date(),from=new Date(to);if(range==="today")from.setHours(0,0,0,0);else from.setDate(from.getDate()-(range==="30d"?29:range==="90d"?89:6));try{const d=await api("/rest/v1/rpc/admin_analytics",{method:"POST",body:JSON.stringify({p_from:from.toISOString(),p_to:to.toISOString(),p_bucket:range==="today"?"hour":"day"})}),t=d.totals||{};for(const [id,key] of [["anPageViews","page_views"],["anAdImpressions","ad_impressions"],["anAdViews","ad_views"],["anVisitors","unique_visitors"],["anActive","active_now"],["anContacts","contact_clicks"],["anWhatsapp","whatsapp_clicks"],["anSearches","searches"],["anFavorites","favorites"],["anRegistered","registered_users"]])$("#"+id).textContent=fmtN(t[key]);drawAnalyticsTrend(d.series||[]);const top=d.top_ads||[];let topTimes={};if(top.length){try{const timed=await api("/rest/v1/rpc/admin_analytics_top_ad_times",{method:"POST",body:JSON.stringify({p_from:from.toISOString(),p_to:to.toISOString(),p_ad_ids:top.map(a=>a.id)})});topTimes=Object.fromEntries((timed||[]).map(x=>[x.ad_id,x]));}catch(e){console.warn("دریافت زمان دقیق آگهی‌های پربازدید ناموفق بود:",e)}}$("#analyticsTopAds").innerHTML=top.length?top.map((a,i)=>{const tm=topTimes[a.id]||{};return '<div class="analytics-topad"><span class="top-rank">'+(i+1).toLocaleString("fa-IR")+'</span><div><b>'+esc(a.title)+'</b><small>'+esc(a.category)+'</small><em>آخرین نمایش: '+esc(analyticsExactDate(tm.last_impression_at))+'</em><em>آخرین بازشدن: '+esc(analyticsExactDate(tm.last_view_at))+'</em></div><strong>'+fmtN(a.impressions)+' <small>نمایش</small><em>'+fmtN(a.views)+' بازکردن · '+fmtN(a.contacts)+' تماس</em></strong></div>'}).join(""):'<div class="analytics-empty">در این بازه بازدیدی ثبت نشده است.</div>';const cats=d.categories||[],sum=cats.reduce((n,x)=>n+(+x.views||0),0);$("#analyticsCategories").innerHTML=cats.length?cats.map(c=>'<div class="analytics-cat"><div><span>'+esc(c.category)+'</span><b>'+fmtN(c.views)+'</b></div><i><span style="width:'+Math.max(2,Math.round((+c.views/Math.max(1,sum))*100))+'%"></span></i></div>').join(""):'<div class="analytics-empty">داده‌ای موجود نیست.</div>';$("#analyticsUpdated").textContent="آخرین بروزرسانی: "+date(new Date().toISOString());$("#analyticsPeriod").textContent=({today:"امروز","7d":"۷ روز اخیر","30d":"۳۰ روز اخیر","90d":"۹۰ روز اخیر"})[range]}catch(e){$("#analyticsTrend").textContent="خطا در دریافت آمار: "+e.message;$("#analyticsUpdated").textContent="خطا در دریافت آمار"}}
 let analyticsTimer=null;function startAnalytics(){loadAnalytics();clearInterval(analyticsTimer);analyticsTimer=setInterval(loadAnalytics,30000)}$("#analyticsRefresh")?.addEventListener("click",loadAnalytics);$("#analyticsRange")?.addEventListener("change",loadAnalytics);
 
-$("#loginForm").onsubmit=async e=>{e.preventDefault();const b=$("#loginBtn");b.disabled=true;b.textContent="در حال ورود…";$("#loginError").classList.add("hidden");try{const r=await fetch(URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({email:$("#email").value.trim(),password:$("#password").value})}),d=await r.json();if(!r.ok)throw Error(d.msg||d.message||d.error_description||"ورود ناموفق بود");if(claims(d.access_token)?.app_metadata?.role!=="admin"){await fetch(URL+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+d.access_token}});throw Error("این حساب نقش مدیر ندارد. راه‌اندازی SQL مدیر را انجام دهید.")}token=d.access_token;$("#login").classList.add("hidden");$("#dashboard").classList.remove("hidden");$("#logout").classList.remove("hidden");$("#identity").textContent=d.user?.email||"";await load();await loadDivarSyncStatus();startAnalytics();window.dispatchEvent(new Event("admin:ready"));clearInterval(syncStatusTimer);syncStatusTimer=setInterval(loadDivarSyncStatus,60000)}catch(x){$("#loginError").textContent=x.message;$("#loginError").classList.remove("hidden")}finally{b.disabled=false;b.textContent="ورود"}};
-$("#logout").onclick=async()=>{if(token)await fetch(URL+"/auth/v1/logout",{method:"POST",headers:hdr()}).catch(()=>{});token=null;ads=[];clearInterval(analyticsTimer);clearInterval(syncStatusTimer);window.dispatchEvent(new Event("admin:logout"));$("#dashboard").classList.add("hidden");$("#login").classList.remove("hidden");$("#logout").classList.add("hidden")};
+$("#loginForm").onsubmit=async e=>{e.preventDefault();const b=$("#loginBtn");b.disabled=true;b.textContent="در حال ورود…";$("#loginError").classList.add("hidden");try{const r=await fetch(URL+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({email:$("#email").value.trim(),password:$("#password").value})}),d=await r.json();if(!r.ok)throw Error(d.msg||d.message||d.error_description||"ورود ناموفق بود");if(claims(d.access_token)?.app_metadata?.role!=="admin"){await fetch(URL+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+d.access_token}});throw Error("این حساب نقش مدیر ندارد. راه‌اندازی SQL مدیر را انجام دهید.")}token=d.access_token;$("#login").classList.add("hidden");$("#dashboard").classList.remove("hidden");$("#logout").classList.remove("hidden");$("#identity").textContent=d.user?.email||"";await load();await loadDivarSyncStatus();startAnalytics();loadOverviewKpis();clearInterval(overviewKpiTimer);overviewKpiTimer=setInterval(loadOverviewKpis,60000);window.dispatchEvent(new Event("admin:ready"));clearInterval(syncStatusTimer);syncStatusTimer=setInterval(loadDivarSyncStatus,60000)}catch(x){$("#loginError").textContent=x.message;$("#loginError").classList.remove("hidden")}finally{b.disabled=false;b.textContent="ورود"}};
+$("#logout").onclick=async()=>{if(token)await fetch(URL+"/auth/v1/logout",{method:"POST",headers:hdr()}).catch(()=>{});token=null;ads=[];clearInterval(analyticsTimer);clearInterval(syncStatusTimer);clearInterval(overviewKpiTimer);window.dispatchEvent(new Event("admin:logout"));$("#dashboard").classList.add("hidden");$("#login").classList.remove("hidden");$("#logout").classList.add("hidden")};
 $("#refresh").onclick=()=>{load();loadDivarSyncStatus()};$("#q").oninput=render;$("#tabs").onclick=e=>{const b=e.target.closest("[data-status]");if(!b)return;status=b.dataset.status;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));render()};
 $("#cards").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;const a=ads.find(x=>x.id===b.closest("[data-id]").dataset.id),act=b.dataset.act;if(act==="edit"){const f=$("#editForm");editingAdSource=a.source||"native";["id","title","category","price","area","description","seller","phone"].forEach(k=>f.elements[k].value=a[k]??"");if(f.elements.details_json)f.elements.details_json.value=JSON.stringify(a.details||{},null,2);const consent=$("#divarConsentField");if(consent){consent.classList.toggle("hidden",editingAdSource!=="divar");f.elements.contact_consent.checked=a.contact_consent===true;}$("#editModal").classList.add("show");return}if(act==="delete"&&!confirm("این آگهی برای همیشه حذف شود؟"))return;if(act!=="delete"&&!confirm("از انجام این عملیات مطمئن هستید؟"))return;const patch=act==="approve"?{status:"approved"}:act==="reject"?{status:"rejected"}:act==="pending"?{status:"pending"}:null;busy=true;const call=act==="delete"?api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"DELETE"}):api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(patch)});call.then(()=>toast(act==="approve"?"آگهی منتشر شد.":act==="delete"?"آگهی حذف شد.":"وضعیت آگهی تغییر کرد.")).catch(x=>err("عملیات ناموفق بود: "+x.message)).finally(()=>{busy=false;load()})};
 
