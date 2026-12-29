@@ -10,6 +10,16 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+const nativeSource = fs.readFileSync(
+  path.join(process.cwd(), "android/app/src/main/java/ir/marvdasht/niazmandi/MainActivity.kt"),
+  "utf8"
+);
+assert(nativeSource.includes("fun isNativeApp()"), "Native APK marker is missing.");
+assert(
+  !/openDivarContact|startDivarBatchCapture|extractVisiblePhone|batchRevealAttempts/.test(nativeSource),
+  "Private Divar contact reveal/capture code must not ship in the APK."
+);
+
 (async () => {
   const browser = await chromium.launch({ headless: true });
   const errors = [];
