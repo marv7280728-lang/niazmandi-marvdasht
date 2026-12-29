@@ -204,6 +204,13 @@ let inboxFilter="all";
 let inboxTimer=null;
 let chatTimer=null;
 let chatRefreshBusy=false;
+function clearBrowseFilters(){
+ $("#q").value="";$("#minPrice").value="";$("#maxPrice").value="";$("#areaFilter").value="";
+ active="همه";sort="new";favoritesOnly=false;recentOnly=false;localAdsOnly=false;categoryFilterValues={};
+ $("#favoriteFilter")?.classList.remove("active");$("#recentFilter")?.classList.remove("active");$("#localAdsFilter")?.classList.remove("active");$("#localAdsFilter")?.setAttribute("aria-pressed","false");
+ document.querySelectorAll("[data-sort]").forEach(b=>b.classList.toggle("active",b.dataset.sort==="new"));
+ const saved=$("#savedSearchSelect");if(saved)saved.value="";categories();renderCategoryFilters();render();showAppToast("فیلترها پاک شدند","همه دسته‌بندی‌ها و محدوده‌ها دوباره نمایش داده می‌شوند.","success");
+}
 function renderCategoryFilters(){
  const host=$("#categoryFilterFields"); if(!host)return;
  const fields=FIELDS[active]||[];
@@ -547,6 +554,7 @@ async function submitReport(e){
 $("#categoryFilterFields")?.addEventListener("input",e=>{const k=e.target.dataset.catFilter;if(k){categoryFilterValues[k]=e.target.value;render()}});
 $("#categoryFilterFields")?.addEventListener("change",e=>{const k=e.target.dataset.catFilter;if(k){categoryFilterValues[k]=e.target.value;render()}});
 $("#saveSearch")?.addEventListener("click",saveCurrentSearch);
+$("#clearBrowseFilters")?.addEventListener("click",clearBrowseFilters);
 $("#savedSearchSelect")?.addEventListener("change",e=>applySavedSearch(e.target.value));
 $("#deleteSavedSearch")?.addEventListener("click",()=>{const i=$("#savedSearchSelect").value;if(i==="")return;savedSearches.splice(Number(i),1);localStorage.setItem("nm_saved_searches",JSON.stringify(savedSearches));savedSearchRefresh()});
 $("#cats")?.addEventListener("click",()=>{categoryFilterValues={};renderCategoryFilters();render()});
