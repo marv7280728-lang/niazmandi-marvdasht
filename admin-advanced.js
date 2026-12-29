@@ -127,7 +127,7 @@
     $("#ccError",root).textContent="";
     try {
       const to=new Date(),from=new Date(to);from.setDate(from.getDate()-29);const visitorDays=Number($("#ccVisitorRange",root)?.value||30);const visitorFrom=new Date(to);visitorFrom.setDate(visitorFrom.getDate()-(visitorDays-1));
-      const [total,pending,approved,rejected,newAds,analytics,visitorAnalytics,reportsPending,reportsDone,ads,sync]=await Promise.all([
+      const jobs=await Promise.allSettled([
         exactCount("/rest/v1/ads?select=id"),
         exactCount("/rest/v1/ads?select=id&status=eq.pending"),
         exactCount("/rest/v1/ads?select=id&status=eq.approved"),
@@ -138,8 +138,22 @@
         exactCount("/rest/v1/ad_reports?select=id&status=eq.pending"),
         exactCount("/rest/v1/ad_reports?select=id&status=in.(reviewed,dismissed)"),
         sampleAds(),
-        request("/functions/v1/divar-marvdasht-sync",{method:"POST",body:JSON.stringify({action:"status"})}).catch(()=>({body:{found:false}}))
+        request("/functions/v1/divar-marvdasht-sync",{method:"POST",body:JSON.stringify({action:"status"})})
       ]);
+      const failed=[];
+      const val=(i,fallback)=>{const x=jobs[i];if(x.status==="fulfilled")return x.value;failed.push("درخواست "+(i+1)+": "+String(x.reason?.message||x.reason||"خطای نامشخص").slice(0,180));return fallback;};
+      const total=val(0,0),pending=val(1,0),approved=val(2,0),rejected=val(3,0),newAds=val(4,0);
+      const analytics=val(5,{body:{totals:{},series:[],top_ads:[]}});
+      const visitorAnalytics=val(6,{body:{totals:{},sessions:[],events:[],pages:[],actions:[]}});
+      const reportsPending=val(7,0),reportsDone=val(8,0),ads=val(9,[]),sync=val(10,{body:{found:false}});
+      const requiredFailed=jobs.slice(0,5).some(x=>x.status==="rejected");
+      const analyticsFailed=jobs[5].status==="rejected";
+      const detailFailed=jobs[6].status==="rejected";
+      if(requiredFailed||analyticsFailed||detailFailed||jobs[9].status==="rejected"){
+        $("#ccError",root).textContent="برخی داده‌ها دریافت نشدند: "+failed.join(" | ");
+      } else {
+        $("#ccError",root).textContent="";
+      }
       const d=analytics.body||{},t=d.totals||{};
       put("ccTotal",fa(total));put("ccPending",fa(pending));put("ccApproved",fa(approved));put("ccRejected",fa(rejected));put("ccNewAds",fa(newAds));
       put("ccNewUsers",fa(t.registered_users));put("ccPageViews",fa(t.page_views));put("ccAdViews",fa(t.ad_views));
