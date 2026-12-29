@@ -95,6 +95,11 @@ jobs:
           grep -q 'اعلان‌ها خاموش شد' app.js
           grep -q 'app-toast-host' app.css
           grep -q 'app-toast-device' app.css
+          grep -q 'id="editCurrentPhotos"' index.html
+          grep -q 'id="editPhotos"' index.html
+          grep -q 'function renderEditPhotoManager' app.js
+          grep -q 'function updateEditCounters' app.js
+          grep -q 'edit-ad-sheet' app.css
           grep -q 'اعلان پیام‌های تازه فعال شد' app.js
           grep -q 'width:max-content' app.css
           grep -q 'aria-pressed="false"' index.html
@@ -143,7 +148,7 @@ jobs:
           ! grep -q 'translateY(-8px)' app.css
           grep -q 'class="nav-icon"' index.html
           grep -q 'aria-hidden="true"' index.html
-          grep -q 'sw.js?v=94' app.js
+          grep -q 'sw.js?v=95' app.js
           if grep -q '"./account.css"' sw.js; then echo 'Service worker shell references a missing account.css'; exit 1; fi
           grep -q 'آگهی‌های مختص نیازمندی‌های مرودشت' index.html
           grep -q 'localAdsOnly' app.js
