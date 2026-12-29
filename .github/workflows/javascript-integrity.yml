@@ -60,7 +60,7 @@ jobs:
           grep -q 'post-premium.js' index.html
           grep -q 'post-premium.css' index.html
           grep -q 'postCategoryTiles' index.html
-          grep -q 'sw.js?v=71' app.js
+          grep -q 'sw.js?v=72' app.js
           grep -q 'no-store' _headers
       - name: Smoke-test guided ad submission form
         run: |
@@ -81,6 +81,12 @@ jobs:
           grep -q 'vehicle-model' app.js
           grep -q 'VEHICLE_MODELS' app.js
           grep -q 'updateVehicleModelOptions' app.js
+          grep -q 'MOBILE_MODELS' app.js
+          grep -q 'HOME_MODELS' app.js
+          grep -q 'SERVICE_TYPES' app.js
+          grep -q 'AGRI_PRODUCTS' app.js
+          grep -q 'mobile-brand' app.js
+          grep -q 'home-brand' app.js
           echo "Three-step premium public ad form smoke test passed"
 
 # Trigger validation after admin script repair.
