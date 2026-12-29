@@ -53,6 +53,24 @@ function assert(condition, message) {
     assert(initialCards > 0, "No approved listing cards rendered. Status: " + connection);
     report.push("Homepage: HTTP 200; " + initialCards + " listing cards rendered.");
 
+    const desktopNavGeometry = await desktop.locator("#bottomNav").evaluate(nav => {
+      const r = nav.getBoundingClientRect();
+      const buttons = [...nav.querySelectorAll("button")].map(b => {
+        const x = b.getBoundingClientRect();
+        return { left: x.left, right: x.right, top: x.top, bottom: x.bottom };
+      });
+      return { left: r.left, right: r.right, center: (r.left + r.right) / 2,
+        width: r.width, viewport: innerWidth, height: r.height, viewportHeight: innerHeight,
+        buttons };
+    });
+    assert(Math.abs(desktopNavGeometry.center - desktopNavGeometry.viewport / 2) <= 1 &&
+      desktopNavGeometry.left >= 0 && desktopNavGeometry.right <= desktopNavGeometry.viewport &&
+      desktopNavGeometry.buttons.every(b => b.left >= 0 && b.right <= desktopNavGeometry.viewport &&
+        b.top >= 0 && b.bottom <= desktopNavGeometry.viewportHeight),
+      "Desktop bottom navigation is not centered or one or more buttons are outside the viewport: " +
+      JSON.stringify(desktopNavGeometry));
+    report.push("Desktop navigation geometry: centered dock; all five buttons inside viewport.");
+
     await desktop.locator("#q").fill("عبارت-ناموجود-برای-آزمون-۹۸۷۶");
     await desktop.waitForFunction(() => document.querySelectorAll("#ads .ad").length === 0);
     assert(await desktop.locator("#ads .empty").count() === 1, "No-results state did not render.");
@@ -129,6 +147,24 @@ function assert(condition, message) {
     }));
     assert(dimensions.document <= dimensions.viewport + 1,
       "Horizontal overflow on mobile: viewport=" + dimensions.viewport + ", document=" + dimensions.document);
+    const mobileNavGeometry = await mobile.locator("#bottomNav").evaluate(nav => {
+      const r = nav.getBoundingClientRect();
+      const buttons = [...nav.querySelectorAll("button")].map(b => {
+        const x = b.getBoundingClientRect();
+        return { left: x.left, right: x.right, top: x.top, bottom: x.bottom };
+      });
+      return { left: r.left, right: r.right, center: (r.left + r.right) / 2,
+        width: r.width, viewport: innerWidth, height: r.height, viewportHeight: innerHeight,
+        buttons };
+    });
+    assert(Math.abs(mobileNavGeometry.center - mobileNavGeometry.viewport / 2) <= 1 &&
+      mobileNavGeometry.left >= 0 && mobileNavGeometry.right <= mobileNavGeometry.viewport &&
+      mobileNavGeometry.buttons.length === 5 &&
+      mobileNavGeometry.buttons.every(b => b.left >= 0 && b.right <= mobileNavGeometry.viewport &&
+        b.top >= 0 && b.bottom <= mobileNavGeometry.viewportHeight),
+      "Mobile bottom navigation is not centered or one or more buttons are outside the viewport: " +
+      JSON.stringify(mobileNavGeometry));
+    report.push("Mobile navigation geometry: centered dock; all five buttons inside viewport.");
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
@@ -160,7 +196,7 @@ function assert(condition, message) {
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
         cacheV91: worker.includes("niazmandi-marvdasht-v91"),
-        bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130") && styles.includes(".nav-icon") && styles.includes("aria-current"),
+        bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV91: app.includes('sw.js?v=91'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
