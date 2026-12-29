@@ -166,6 +166,21 @@ jobs:
           grep -q 'https://marv7280728-lang.github.io/niazmandi-marvdasht/sitemap.xml' robots.txt
           grep -q '/niazmandi-marvdasht/admin.html' robots.txt
           grep -q 'https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/amlak/' sitemap.xml
+          test -s supabase/migrations/20261229_audit_image_upload_and_category_icon_fix.sql
+          test -s supabase/verify_audit_alignment.sql
+          grep -q '20261229_audit_image_upload_and_category_icon_fix' supabase/DEPLOYMENT_STATUS.md
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const sql = fs.readFileSync('supabase/migrations/20261229_audit_image_upload_and_category_icon_fix.sql', 'utf8');
+          const kotlin = fs.readFileSync('android/app/src/main/java/ir/marvdasht/niazmandi/MainActivity.kt', 'utf8');
+          if (!sql.includes('[A-Za-z0-9_-]+\\.(webp|jpg|jpeg|png)')) throw new Error('Correct single-escape image extension regex is missing.');
+          if (sql.includes('[A-Za-z0-9_-]+\\\\.(webp|jpg|jpeg|png)')) throw new Error('Broken double-escape image regex returned.');
+          if (!sql.toLowerCase().includes('icon = case p_category')) throw new Error('Category icon synchronization is missing.');
+          if (!sql.includes("set search_path = ''")) throw new Error('SECURITY DEFINER functions must keep an empty search_path.');
+          if (!kotlin.includes('fun isNativeApp()')) throw new Error('Native APK marker is missing.');
+          if (/openDivarContact|startDivarBatchCapture|extractVisiblePhone|batchRevealAttempts/.test(kotlin)) throw new Error('Private Divar contact reveal/capture code must not ship in the APK.');
+          console.log('Database migration and native privacy integrity checks passed.');
+          NODE
           if grep -R 'niazmandi-marvdasht.pages.dev' index.html seo robots.txt sitemap.xml; then
             echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'
             exit 1
