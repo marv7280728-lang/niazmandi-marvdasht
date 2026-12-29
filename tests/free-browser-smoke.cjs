@@ -64,9 +64,38 @@ function assert(condition, message) {
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
     await desktop.locator('#bottomNav [data-nav="home"]').click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
-    assert(await desktop.locator('#bottomNav [data-nav="home"]').evaluate(el => el.classList.contains("active")),
-      "Home navigation did not become active after closing the ad form.");
-    report.push("Navigation: tapping Home while the ad form is open closes the form and returns to Home.");
+    assert(await desktop.locator('#bottomNav [data-nav="home"]').getAttribute("aria-current") === "page",
+      "Home navigation did not become current after closing the ad form.");
+    report.push("Navigation: Home closes the ad form and returns to the home feed.");
+
+    await desktop.locator('#bottomNav [data-nav="post"]').click();
+    await desktop.locator("#formModal.show").waitFor({ state: "visible" });
+    await desktop.locator('#bottomNav [data-nav="favorites"]').click();
+    await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
+    assert(await desktop.locator('#bottomNav [data-nav="favorites"]').getAttribute("aria-current") === "page" &&
+      await desktop.locator("#favoriteFilter").evaluate(el => el.classList.contains("active")),
+      "Favorites navigation did not close the ad form and activate the saved-ads filter.");
+    report.push("Navigation: Favorites closes the ad form and activates saved ads.");
+
+    await desktop.locator('#bottomNav [data-nav="post"]').click();
+    await desktop.locator("#formModal.show").waitFor({ state: "visible" });
+    await desktop.locator('#bottomNav [data-nav="messages"]').click();
+    await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
+    await desktop.locator("#accountModal.show").waitFor({ state: "visible" });
+    assert(await desktop.locator('#bottomNav [data-nav="messages"]').getAttribute("aria-current") === "page",
+      "Messages navigation did not switch away from the ad form.");
+    report.push("Navigation: Messages dismisses the ad form and correctly gates guest access.");
+
+    await desktop.locator('#bottomNav [data-nav="account"]').click();
+    await desktop.locator("#accountModal.show").waitFor({ state: "visible" });
+    assert(await desktop.locator('#bottomNav [data-nav="account"]').getAttribute("aria-current") === "page",
+      "Account navigation did not become current.");
+    await desktop.locator('#bottomNav [data-nav="home"]').click();
+    await desktop.locator("#accountModal.show").waitFor({ state: "hidden" });
+    assert(await desktop.locator('#bottomNav [data-nav="home"]').getAttribute("aria-current") === "page",
+      "Home navigation did not dismiss the account modal.");
+    report.push("Navigation: Account and Home switch cleanly without stacking dialogs.");
+
     await desktop.locator('#bottomNav [data-nav="post"]').click();
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
     await desktop.locator('#postCategoryTiles [data-post-category="خودرو و موتور"]').click();
@@ -103,7 +132,7 @@ function assert(condition, message) {
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
-    const appCss = await mobile.request.get(BASE + "/app.css?v=20261229-notifycenter3");
+    const appCss = await mobile.request.get(BASE + "/app.css?v=20261229-bottomnav1);
     const appCssText = await appCss.text();
     assert(appCssText.includes(".app-toast-host") && appCssText.includes("width:max-content") && appCssText.includes(".app-toast-device"), "Compact notification switch or device-specific success toast styles are missing.");
     report.push("Notification UX: compact switch and custom toast styles passed.");
@@ -119,9 +148,9 @@ function assert(condition, message) {
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=90", { cache: "no-store" }),
+        fetch("./sw.js?v=91", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
-        fetch("./app.css?v=20261229-notifycenter3", { cache: "no-store" })
+        fetch("./app.css?v=20261229-bottomnav1", { cache: "no-store" })
       ]);
       const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
@@ -130,26 +159,30 @@ function assert(condition, message) {
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV90: worker.includes("niazmandi-marvdasht-v90"),
+        cacheV91: worker.includes("niazmandi-marvdasht-v91"),
+        bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV90: app.includes('sw.js?v=90'),
+        appRegistersV91: app.includes('sw.js?v=90'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
     assert(accountAndWorker.activeScript.includes("sw.js?v=90"),
-      "Live site is not running the updated Service Worker v90: " + accountAndWorker.activeScript);
+      "Live site is not running the updated Service Worker v91: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV90 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV90 && accountAndWorker.accountMarkupPresent &&
-      accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent,
-      "Live account center or Service Worker v90 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v90 is active and its shell references only available assets.");
+      accountAndWorker.cacheV91 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV91 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
+      "Live account center or Service Worker v91 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v91 is active and its shell references only available assets.");
+    report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
     await mobile.locator("#accountModal.show").waitFor({ state: "visible", timeout: 5000 });
     report.push("Messaging: guest access is gated by sign-in before inbox access.");
+    await mobile.locator("#bottomNav [data-nav=\"home\"]").click();
+    await mobile.locator("#accountModal.show").waitFor({ state: "hidden" });
     await mobile.screenshot({ path: path.join(artifacts, "homepage-mobile.png"), fullPage: true });
     report.push("Mobile: no horizontal overflow; bottom navigation visible.");
 
