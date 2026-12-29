@@ -624,6 +624,7 @@ const analyticsAutomated=Boolean(navigator.webdriver)||/HeadlessChrome|Playwrigh
 const analyticsDevice=/iPad|Tablet/i.test(analyticsUA)?"tablet":/Mobi|Android/i.test(analyticsUA)?"mobile":"desktop";
 const analyticsBrowser=/SamsungBrowser/i.test(analyticsUA)?"Samsung Internet":/Edg\//i.test(analyticsUA)?"Edge":/Firefox\//i.test(analyticsUA)?"Firefox":/Chrome\//i.test(analyticsUA)?"Chrome":/Safari\//i.test(analyticsUA)?"Safari":"Other";
 const analyticsOS=/Android/i.test(analyticsUA)?"Android":/iPhone|iPad|iPod/i.test(analyticsUA)?"iOS":/Windows/i.test(analyticsUA)?"Windows":/Mac OS/i.test(analyticsUA)?"macOS":/Linux/i.test(analyticsUA)?"Linux":"Other";
+const analyticsCampaign=(()=>{try{const keys=["utm_source","utm_medium","utm_campaign","utm_content"],params=new URLSearchParams(location.search),incoming={};keys.forEach(k=>{const v=String(params.get(k)||"").trim().replace(/[^a-zA-Z0-9._-]/g,"").slice(0,80);if(v)incoming[k]=v});const saved=sessionStorage.getItem("nm_analytics_campaign");if(!saved&&Object.keys(incoming).length)sessionStorage.setItem("nm_analytics_campaign",JSON.stringify(incoming));return JSON.parse(sessionStorage.getItem("nm_analytics_campaign")||"{}")}catch(_){return {}}})();
 function trackEvent(type,adId=null,extra={}) {
  if(!analyticsSession)return;
  let referrer="";
@@ -633,7 +634,7 @@ function trackEvent(type,adId=null,extra={}) {
   p_page_path:location.pathname,p_page_title:document.title,p_referrer_host:referrer,
   p_device_type:analyticsDevice,p_browser:analyticsBrowser,p_os:analyticsOS,
   p_viewport_width:window.innerWidth,p_viewport_height:window.innerHeight,
-  p_action_label:extra.action_label||null,p_metadata:{...(extra.metadata||{}),...(analyticsAutomated?{automated_test:true}:{})}
+  p_action_label:extra.action_label||null,p_metadata:{...analyticsCampaign,...(extra.metadata||{}),...(analyticsAutomated?{automated_test:true}:{})}
  };
  fetch(SB_URL+"/rest/v1/rpc/track_analytics_event_v2",{
   method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},
