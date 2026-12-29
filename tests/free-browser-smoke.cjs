@@ -14,6 +14,13 @@ const nativeSource = fs.readFileSync(
   path.join(process.cwd(), "android/app/src/main/java/ir/marvdasht/niazmandi/MainActivity.kt"),
   "utf8"
 );
+const adFormSource = fs.readFileSync(path.join(process.cwd(), "app.js"), "utf8");
+const adFormHtml = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
+assert(adFormSource.includes('rpc/submit_ad_guarded'), "Ad form does not use the guarded submission RPC.");
+assert(adFormSource.includes("p_form_started_at:d.form_started_at"), "Ad form start timestamp is not sent to the server.");
+assert(adFormHtml.includes('name="company_site"'), "Ad form honeypot field is missing.");
+assert(adFormHtml.includes('id="postStartedAt"'), "Ad form start timestamp field is missing.");
+
 assert(nativeSource.includes("fun isNativeApp()"), "Native APK marker is missing.");
 assert(
   !/openDivarContact|startDivarBatchCapture|extractVisiblePhone|batchRevealAttempts/.test(nativeSource),
@@ -296,10 +303,10 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV96: worker.includes("niazmandi-marvdasht-v97"),
+        cacheV97: worker.includes("niazmandi-marvdasht-v97"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV96: app.includes('sw.js?v=97'),
+        appRegistersV97: app.includes('sw.js?v=97'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
@@ -308,8 +315,8 @@ assert(
     assert(accountAndWorker.activeScript.includes("sw.js?v=97"),
       "Live site is not running the updated Service Worker v97: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV96 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV96 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.cacheV97 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV97 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
       "Live account center or Service Worker v97 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
     report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v97 is active and its shell references only available assets.");
