@@ -52,7 +52,7 @@ self.addEventListener("push", event => {
     try { payload = event.data ? event.data.json() : {}; }
     catch (_) { payload = { body: event.data ? event.data.text() : "" }; }
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const visible = windows.filter(client => client.visibilityState === "visible");
+    const visible = windows.filter(client => client.visibilityState === "visible" && !new URL(client.url).pathname.endsWith("/admin.html"));
     if (visible.length) {
       for (const client of visible) client.postMessage({
         type: "marvdasht-push",
@@ -80,7 +80,7 @@ self.addEventListener("notificationclick", event => {
     const target = new URL(event.notification.data?.url || "./?openMessages=1", self.registration.scope).href;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
-      if (new URL(client.url).origin === self.location.origin && "navigate" in client) {
+      if (new URL(client.url).origin === self.location.origin && !new URL(client.url).pathname.endsWith("/admin.html") && "navigate" in client) {
         await client.navigate(target);
         return client.focus();
       }
