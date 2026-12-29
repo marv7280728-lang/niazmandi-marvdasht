@@ -301,7 +301,7 @@ async function refreshPushButton(){
  const b=$("#pushToggle");if(!b)return;
  b.classList.remove("is-enabled","is-blocked");
  if(!session?.access_token){b.textContent="ورود و فعال‌سازی";b.disabled=false;return}
- if(!("serviceWorker"in navigator)||!("PushManager"in window)||!("Notification"in window)){b.textContent="در این مرورگر پشتیبانی نمی‌شود";b.disabled=true;b.classList.add("is-blocked");return}
+ if(!("serviceWorker"in navigator)||!("PushManager"in window)||!("Notification"in window)){b.textContent=window.AndroidBridge?"در APK پشتیبانی نمی‌شود؛ از PWA استفاده کنید":"در این مرورگر پشتیبانی نمی‌شود";b.disabled=true;b.classList.add("is-blocked");return}
  if(Notification.permission==="denied"){b.textContent="اجازه اعلان در مرورگر مسدود است";b.disabled=true;b.classList.add("is-blocked");return}
  try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();b.disabled=false;b.dataset.enabled=sub?"1":"0";b.textContent=sub?"غیرفعال‌سازی اعلان‌ها":"فعال‌سازی اعلان‌ها";if(sub)b.classList.add("is-enabled")}
  catch(_){b.textContent="اعلان در دسترس نیست";b.disabled=true;b.classList.add("is-blocked")}
@@ -309,7 +309,7 @@ async function refreshPushButton(){
 async function togglePushNotifications(){
  const b=$("#pushToggle");if(!b)return;
  if(!session?.access_token){$("#accountModal").classList.add("show");return}
- if(!("serviceWorker"in navigator)||!("PushManager"in window)||!("Notification"in window)){alert("این مرورگر اعلان Push را پشتیبانی نمی‌کند. از Chrome به‌روز یا نسخه نصب‌شده PWA استفاده کنید.");return}
+ if(!("serviceWorker"in navigator)||!("PushManager"in window)||!("Notification"in window)){alert(window.AndroidBridge?"نسخه APK فعلی با WebView اجرا می‌شود و Push API ندارد؛ برای اعلان‌ها از PWA نصب‌شده در Chrome استفاده کنید.":"این مرورگر اعلان Push را پشتیبانی نمی‌کند. از Chrome به‌روز یا نسخه نصب‌شده PWA استفاده کنید.");return}
  b.disabled=true;
  try{
   if(Notification.permission==="denied")throw Error("اجازه اعلان برای این سایت در تنظیمات مرورگر مسدود شده است؛ ابتدا دسترسی اعلان را برای سایت فعال کنید.");
