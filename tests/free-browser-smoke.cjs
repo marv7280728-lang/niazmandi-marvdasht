@@ -94,6 +94,10 @@ function assert(condition, message) {
     assert(dimensions.document <= dimensions.viewport + 1,
       "Horizontal overflow on mobile: viewport=" + dimensions.viewport + ", document=" + dimensions.document);
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
+    assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
+    await mobile.locator('#bottomNav [data-nav="messages"]').click();
+    await mobile.locator("#accountModal.show").waitFor({ state: "visible", timeout: 5000 });
+    report.push("Messaging: guest access is gated by sign-in before inbox access.");
     await mobile.screenshot({ path: path.join(artifacts, "homepage-mobile.png"), fullPage: true });
     report.push("Mobile: no horizontal overflow; bottom navigation visible.");
 
