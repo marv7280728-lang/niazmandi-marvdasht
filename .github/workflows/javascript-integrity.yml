@@ -102,12 +102,14 @@ jobs:
           grep -q 'webpush_subscriptions' supabase/migrations/20261229_web_push_notifications.sql
           grep -q 'Shift + Enter' index.html
           grep -q 'postCategoryTiles' index.html
-          grep -q 'sw.js?v=80' app.js
+          grep -q 'sw.js?v=81' app.js
           grep -q 'آگهی‌های مختص نیازمندی‌های مرودشت' index.html
           grep -q 'localAdsOnly' app.js
           grep -q 'id="localAdsFilter"' index.html
           grep -q 'localAdsOnly' app.js
-          grep -q 'source!=="divar"' app.js
+          grep -q 'isLocalMarketplaceAd' app.js
+          grep -q 'Boolean(ad?.owner_id)' app.js
+          grep -q 'document.addEventListener("click"' app.js
           grep -q 'limit=1000' app.js
           grep -q 'contact_consent===true' app.js
           grep -q 'PersianMarketplaceText?.formatAdText' discovery.js
