@@ -35,17 +35,18 @@ jobs:
           node --check vendor/qrcode.min.js
       - name: Smoke-test Persian title spacing and zero-price display
         run: |
-          if grep -R -F -q 'niazmandi-marvdasht.pages.dev' index.html seo robots.txt sitemap.xml; then
-            echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'
-            exit 1
-          else
-            grep_status=$?
-            if [ "$grep_status" -ne 1 ]; then
-              echo "SEO host scan failed with grep status $grep_status"
-              exit "$grep_status"
-            fi
-          fi
-          echo 'Primary SEO metadata contains no legacy Cloudflare host.'
+          node - <<'NODE'
+          global.window = {};
+          require('./persian-text.js');
+          const p = window.PersianMarketplaceText;
+          const cases = new Map([['فروشفرش', 'فروش فرش'], ['فرشهایقیمتمناسبمرودشت', 'فرش های قیمت مناسب مرودشت'], ['فروشفرشقیمتقبلمرودشت', 'فروش فرش قیمت قبل مرودشت'], ['فرش۱۲متریاز۱۶بهبالامرودشت', 'فرش ۱۲ متری از ۱۶ به بالا مرودشت'], ['متریاز', 'متری از'], ['ویلچر', 'ویلچر'], ['s21fe', 's21fe'], ['قیمت500مقطوع', 'قیمت 500 مقطوع'], ['آیفون۱۷پرومکس', 'آیفون ۱۷ پرو مکس'], ['پلستیشن', 'پلی استیشن'], ['پاید111مدل98', 'پراید 111 مدل 98'], ['206تیپ2', '206 تیپ 2'], ['فرشزیرقیمتیمرودشت', 'فرش زیر قیمتی مرودشت'], ['فرشهایزیرقیمتمرودشت', 'فرش های زیر قیمت مرودشت'], ['اقتصادیترینفرشهایمرودشت', 'اقتصادی ترین فرش های مرودشت'], ['فرشهایاقتصادیمرودشت', 'فرش های اقتصادی مرودشت'], ['فرشهایتخفیفیمرودشت', 'فرش های تخفیفی مرودشت'], ['سایناسفید', 'ساینا سفید'], ['میزتحریر', 'میز تحریر'], ['تابلوشنی', 'تابلو شنی'], ['نژادخدمات', 'نژاد خدمات']]);
+          for (const [input, expected] of cases) {
+            const actual = p.formatAdText(input);
+            if (actual !== expected) throw new Error('Persian spacing failed: ' + input + ' => ' + actual);
+          }
+          if (p.displayPrice('0 تومان') !== 'توافقی' || p.displayPrice('۱۶,۰۰۰,۰۰۰ تومان') !== '۱۶,۰۰۰,۰۰۰ تومان') throw new Error('Price display normalization failed');
+          console.log('Persian title spacing and price display tests passed');
+          NODE
       - name: Smoke-test fuzzy Persian search
         run: |
           node - <<'NODE'
@@ -181,24 +182,17 @@ jobs:
           test -s supabase/config.toml
           grep -q 'AD_RATE_LIMITED' supabase/migrations/20261229_free_ad_submission_antispam.sql
           grep -q 'AD_SUBMISSION_REJECTED' supabase/migrations/20261229_free_ad_submission_antispam.sql
-          node - <<'NODE'
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const roots = ['index.html', 'robots.txt', 'sitemap.xml', 'seo'];
-          const needle = 'niazmandi-marvdasht.pages.dev';
-          const hits = [];
-          function scan(target) {
-            const stat = fs.statSync(target);
-            if (stat.isDirectory()) {
-              for (const entry of fs.readdirSync(target)) scan(path.join(target, entry));
-            } else if (stat.isFile() && fs.readFileSync(target, 'utf8').includes(needle)) {
-              hits.push(target);
-            }
-          }
-          for (const root of roots) scan(root);
-          if (hits.length) throw new Error('Legacy Cloudflare host found in SEO files: ' + hits.join(', '));
-          console.log('Primary SEO metadata contains no legacy Cloudflare host.');
-          NODE
+          if grep -R -F -q 'niazmandi-marvdasht.pages.dev' index.html seo robots.txt sitemap.xml; then
+            echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'
+            exit 1
+          else
+            grep_status=$?
+            if [ "$grep_status" -ne 1 ]; then
+              echo "SEO host scan failed with grep status $grep_status"
+              exit "$grep_status"
+            fi
+          fi
+          echo 'Primary SEO metadata contains no legacy Cloudflare host.'
       - name: Live Supabase anti-spam RPC integration
         run: node tests/anti-spam-api-smoke.cjs
       - name: Set up Deno for Edge Function validation
