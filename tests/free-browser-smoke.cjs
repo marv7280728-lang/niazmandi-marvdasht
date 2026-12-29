@@ -168,7 +168,7 @@ function assert(condition, message) {
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
-    const appCss = await mobile.request.get(BASE + "/app.css?v=20261229-bottomnav1");
+    const appCss = await mobile.request.get(BASE + "/app.css?v=20261229-bottomnav2");
     const appCssText = await appCss.text();
     assert(appCssText.includes(".app-toast-host") && appCssText.includes("width:max-content") && appCssText.includes(".app-toast-device"), "Compact notification switch or device-specific success toast styles are missing.");
     report.push("Notification UX: compact switch and custom toast styles passed.");
@@ -184,9 +184,9 @@ function assert(condition, message) {
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=91", { cache: "no-store" }),
+        fetch("./sw.js?v=92", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
-        fetch("./app.css?v=20261229-bottomnav1", { cache: "no-store" })
+        fetch("./app.css?v=20261229-bottomnav2", { cache: "no-store" })
       ]);
       const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
@@ -195,20 +195,20 @@ function assert(condition, message) {
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV91: worker.includes("niazmandi-marvdasht-v91"),
+        cacheV92: worker.includes("niazmandi-marvdasht-v92"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV91: app.includes('sw.js?v=91'),
+        appRegistersV92: app.includes('sw.js?v=92'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=91"),
+    assert(accountAndWorker.activeScript.includes("sw.js?v=92"),
       "Live site is not running the updated Service Worker v91: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV91 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV91 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.cacheV92 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV92 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
       "Live account center or Service Worker v91 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
     report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v91 is active and its shell references only available assets.");
