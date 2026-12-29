@@ -38,8 +38,9 @@ async function loadDivarSyncStatus(){
   if(!r.ok)throw Error(d.error||"HTTP "+r.status);
   if(!d.found){box.textContent="زمان‌بندی ساعتی آماده است؛ هنوز سابقه‌ای برای نمایش وجود ندارد.";return;}
   const when=new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(d.started_at));
-  const label=d.status==="completed"?"آخرین اجرا موفق":d.status==="failed"?"آخرین اجرا ناموفق": "آخرین اجرا ناتمام";
-  box.textContent="برنامه: هر ساعت · "+label+" · شروع: "+when+" · دسته‌های کامل: "+d.completed_categories+"/۹ · آگهی‌های بررسی‌شده: "+Number(d.scanned||0).toLocaleString("fa-IR");
+  const cleanupNote=d.cleanup_skipped_reason?" · پاک‌سازی متوقف شد: "+d.cleanup_skipped_reason:"";
+  const label=d.status==="completed"?(d.cleanup_skipped_reason?"همگام‌سازی کامل؛ پاک‌سازی ایمن متوقف شد":"آخرین اجرا موفق"):d.status==="failed"?"آخرین اجرا ناموفق":"آخرین اجرا ناتمام";
+  box.textContent="برنامه: هر ساعت · "+label+" · شروع: "+when+" · دسته‌های کامل: "+d.completed_categories+"/۹ · آگهی‌های بررسی‌شده: "+Number(d.scanned||0).toLocaleString("fa-IR")+cleanupNote;
  }catch(e){box.textContent="وضعیت همگام‌سازی در دسترس نیست: "+e.message}
 }
 window.loadDivarSyncStatus=loadDivarSyncStatus;
