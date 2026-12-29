@@ -337,14 +337,14 @@ footer{padding:22px 10px 12px;line-height:2}
 .post-summary .post-summary-inline{grid-template-columns:1fr 1fr;gap:12px}
 .post-summary-inline>span{display:grid;gap:3px}
 .post-final-note{margin:0;color:#748279;font-size:9px;line-height:1.9}
-.post-wizard-actions{position:sticky;bottom:-14px;z-index:3;display:flex;gap:9px;margin:16px -17px -14px;padding:12px 17px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #e8eee9;background:#ffffffed;backdrop-filter:blur(14px)}
+.post-wizard-actions{position:sticky;bottom:0;z-index:20;display:flex;gap:9px;margin:16px -17px 0;padding:12px 17px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #e0eae2;background:rgba(255,255,255,.98);backdrop-filter:blur(16px);box-shadow:0 -8px 24px rgba(18,55,35,.07)}
 .post-wizard-actions button{min-height:47px;border-radius:13px;font-size:11px;font-weight:800}
 .post-wizard-actions button[hidden]{display:none!important}
 .post-back{flex:0 0 38%;background:#eef4f0;color:#315b45}
-.post-next,.post-submit{flex:1;box-shadow:0 6px 16px #08765325}
-.post-next span,.post-submit span{margin-right:5px;font-size:15px}
-@media(min-width:700px){#formModal{align-items:center;padding:18px}#formModal .post-sheet{border-radius:25px;max-height:min(92vh,920px);padding:19px 22px 18px}.post-wizard-actions{bottom:-18px;margin-left:-22px;margin-right:-22px;padding-left:22px;padding-right:22px;border-radius:0 0 25px 25px}.post-back{flex-basis:30%}}
-@media(max-width:420px){#formModal .post-sheet{padding:14px 13px calc(12px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}.post-wizard-actions{margin-left:-13px;margin-right:-13px;padding-left:13px;padding-right:13px;bottom:-12px}.post-form .fieldrow{grid-template-columns:1fr}.post-form .dynamic{grid-template-columns:1fr}.post-welcome{padding:11px}.post-welcome-mark{flex-basis:38px;height:38px}}
+.post-submit{flex:1;min-height:52px!important;background:linear-gradient(115deg,#087653,#119466)!important;color:#fff!important;box-shadow:0 7px 20px #08765335;font-size:13px!important;letter-spacing:0}
+.post-submit span{margin-right:7px;font-size:16px}
+@media(min-width:700px){#formModal{align-items:center;padding:18px}#formModal .post-sheet{border-radius:25px;max-height:min(92vh,920px);padding:19px 22px 18px}.post-wizard-actions{bottom:0;margin-left:-22px;margin-right:-22px;padding-left:22px;padding-right:22px;border-radius:0 0 25px 25px}.post-back{flex-basis:30%}}
+@media(max-width:420px){#formModal .post-sheet{padding:14px 13px calc(12px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}.post-wizard-actions{margin-left:-13px;margin-right:-13px;padding-left:13px;padding-right:13px;bottom:0}.post-form .fieldrow{grid-template-columns:1fr}.post-form .dynamic{grid-template-columns:1fr}.post-welcome{padding:11px}.post-welcome-mark{flex-basis:38px;height:38px}}
 @media(prefers-reduced-motion:reduce){.post-progress-track span{transition:none}}
 
 /* Dedicated filter for ads posted directly in the Marvdasht app */
