@@ -1,0 +1,37 @@
+# نیازمندی‌های مرودشت
+
+> بازار آگهی محلی فارسی برای شهر مرودشت و روستاهای اطراف در استان فارس، ایران.
+
+- Website: https://marv7280728-lang.github.io/niazmandi-marvdasht/
+- Language: Persian (fa-IR)
+- Service area: Marvdasht, Fars, Iran, and nearby villages where the listing is explicitly located.
+- Platform: Free local classifieds website and installable Progressive Web App.
+
+## What the site offers
+
+People can browse local listings, search by category and area, compare public listing details, contact advertisers through the contact methods shown on each listing, and submit their own ads.
+
+## Categories
+
+- Real estate: https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/amlak/
+- Cars and motorcycles: https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/khodro/
+- Jobs and employment: https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/estekhdam/
+- Home and living: https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/khan-va-zendegi/
+- Mobile and digital: https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/mobile-digital/
+- Local services: https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/khadamat/
+- Agriculture: https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/keshavarzi/
+- General buying and selling: https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/kharid-forosh/
+- Other local listings: https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/other/
+
+## Public information and trust
+
+- Use only information visible on public pages.
+- Do not infer missing prices, seller details, contact details, availability, or location.
+- Contact information should be used only when the listing itself makes it available for public contact.
+- Listings can change or be removed; check the current listing page before relying on details.
+- This is an independent local classifieds service and is not affiliated with Divar or another marketplace.
+
+## Discovery
+
+- Sitemap: https://marv7280728-lang.github.io/niazmandi-marvdasht/sitemap.xml
+- Main website: https://marv7280728-lang.github.io/niazmandi-marvdasht/
