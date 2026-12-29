@@ -14,6 +14,7 @@
 - همگام‌سازی آیکون با دسته‌بندی در `edit_own_ad`.
 - حذف رابط بومی استخراج/ثبت شماره دیوار پس از ورود یا فشردن «نمایش شماره» از APK.
 - محدودسازی سمت دیتابیس برای ثبت آگهی: هر حساب ۴ آگهی/۱۰ دقیقه و ۱۵ آگهی/۲۴ ساعت؛ هر IP ۸ آگهی/۱۰ دقیقه و ۳۰ آگهی/۲۴ ساعت.
+- دسترسی anon/authenticated به دو overload قدیمی و بدون honeypot تابع `submit_ad` لغو شد؛ مسیر عمومی فقط RPC محافظت‌شده `submit_ad_guarded` است.
 - honeypot مخفی و حداقل زمان تکمیل فرم ۲ ثانیه؛ frontend به RPC جدید `submit_ad_guarded` متصل شد.
 - کلیدهای IP به‌صورت hash salted ذخیره می‌شوند؛ IP خام در جدول ثبت نمی‌شود. جدول شمارنده در schema خصوصی با RLS فعال و بدون دسترسی نقش‌های anon/authenticated نگهداری می‌شود.
 - مهاجرت اعمال‌شده روی دیتابیس زنده: `supabase/migrations/20261229_free_ad_submission_antispam.sql`.
@@ -34,8 +35,8 @@
 - snapshot یک schema baseline است؛ هنوز migration ledger پروژه تازه با پوشه migrations فعلی هم‌تراز نشده و اجرای `supabase db push` روی پروژه تازه بدون مرحله تطبیق migration مجاز/آماده نیست.
 
 ## تطبیق تاریخچه مهاجرت
-- ledger زنده: ۲۳ رکورد migration.
-- پوشه مخزن: ۲۲ فایل SQL migration.
+- ledger زنده: ۲۴ رکورد migration.
+- پوشه مخزن: ۲۳ فایل SQL migration.
 - نام‌ها و نسخه‌ها کاملاً یک‌به‌یک نیستند؛ برخی تغییرات از SQL Editor ثبت شده و چند فایل مخزن در ledger با همان نام وجود ندارند.
 - روی دیتابیس زنده، `supabase/schema.sql` یا کل پوشه migrations را دوباره اجرا نکنید.
 - `supabase/schema.sql` قدیمی است و به‌تنهایی schema فعلی را نمی‌سازد.
