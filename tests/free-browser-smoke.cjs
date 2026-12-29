@@ -162,13 +162,13 @@ function assert(condition, message) {
         cacheV91: worker.includes("niazmandi-marvdasht-v91"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV91: app.includes('sw.js?v=90'),
+        appRegistersV91: app.includes('sw.js?v=91'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=90"),
+    assert(accountAndWorker.activeScript.includes("sw.js?v=91"),
       "Live site is not running the updated Service Worker v91: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
       accountAndWorker.cacheV91 && accountAndWorker.noMissingAccountCss &&
