@@ -61,3 +61,5 @@
 .account-submit span{margin-right:8px}
 @media(max-width:480px){.account-modal{align-items:flex-end;padding:0}.account-sheet{width:100%;max-width:none;max-height:94dvh;border-radius:24px 24px 0 0;padding:16px 15px calc(18px + env(safe-area-inset-bottom))}.account-actions-grid{gap:8px}.account-action{padding:11px 9px;grid-template-columns:35px 1fr;column-gap:8px}.account-action-icon{width:35px;height:35px;border-radius:11px}.account-action b{font-size:11px}.account-action small{font-size:9px}.account-push-state{font-size:9px;max-width:105px}.account-welcome h3{font-size:18px}}
 @media(min-width:700px){.account-actions-grid{gap:12px}.account-action{padding:15px}.account-sheet{padding:26px}}
+
+/* Build marker: account center responsive dashboard v1 */
