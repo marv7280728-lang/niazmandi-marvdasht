@@ -44,6 +44,28 @@ end;
 $test$;
 rollback;
 
+begin;
+do $test$
+declare
+  blocked boolean := false;
+  i integer;
+  test_key text := 'verify-daily:' || gen_random_uuid()::text;
+begin
+  for i in 1..2 loop
+    perform private.bump_ad_submission_rate_limit(test_key, 86400, 2);
+  end loop;
+  begin
+    perform private.bump_ad_submission_rate_limit(test_key, 86400, 2);
+  exception when sqlstate 'P0001' then
+    if sqlerrm = 'AD_RATE_LIMITED' then blocked := true; else raise; end if;
+  end;
+  if not blocked then
+    raise exception 'Daily-window counter test failed.';
+  end if;
+end;
+$test$;
+rollback;
+
 do $test$
 declare
   honeypot_blocked boolean := false;
@@ -98,6 +120,15 @@ begin
   if not has_function_privilege('anon','public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamptz)','EXECUTE')
     or not has_function_privilege('authenticated','public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamptz)','EXECUTE') then
     raise exception 'Guarded submit RPC grants are missing.';
+  end if;
+  if has_table_privilege('anon','private.ad_submission_rate_limits','SELECT')
+    or has_table_privilege('authenticated','private.ad_submission_rate_limits','SELECT')
+    or has_table_privilege('anon','private.ad_submission_rate_limits','INSERT')
+    or has_table_privilege('authenticated','private.ad_submission_rate_limits','INSERT') then
+    raise exception 'Client roles must not access private rate-limit storage.';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='private.ad_submission_rate_limits'::regclass) then
+    raise exception 'RLS must remain enabled on private rate-limit storage.';
   end if;
 end;
 $test$;
