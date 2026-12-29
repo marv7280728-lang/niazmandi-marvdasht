@@ -79,8 +79,25 @@ select
   to_regprocedure('public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamp with time zone)') is not null as guarded_rpc_exists,
   has_function_privilege('anon','public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamp with time zone)','EXECUTE') as anon_can_submit,
   has_function_privilege('authenticated','public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamp with time zone)','EXECUTE') as auth_can_submit,
-  has_function_privilege('anon','public.submit_ad(text,text,text,text,text,text,text,text,jsonb)','EXECUTE') as anon_can_call_legacy_submit,
-  has_function_privilege('authenticated','public.submit_ad(text,text,text,text,text,text,text,text,jsonb)','EXECUTE') as auth_can_call_legacy_submit,
+  has_function_privilege('anon','public.submit_ad(text,text,text,text,text,text,text,text,jsonb)','EXECUTE') as anon_can_call_legacy_submit_jsonb,
+  has_function_privilege('authenticated','public.submit_ad(text,text,text,text,text,text,text,text,jsonb)','EXECUTE') as auth_can_call_legacy_submit_jsonb,
+  has_function_privilege('anon','public.submit_ad(text,text,text,text,text,text,text,text)','EXECUTE') as anon_can_call_legacy_submit_legacy,
+  has_function_privilege('authenticated','public.submit_ad(text,text,text,text,text,text,text,text)','EXECUTE') as auth_can_call_legacy_submit_legacy,
   (select relrowsecurity from pg_class where oid='private.ad_submission_rate_limits'::regclass) as rate_table_rls,
   has_table_privilege('anon','private.ad_submission_rate_limits','SELECT') as anon_can_read_rate_table,
   has_table_privilege('authenticated','private.ad_submission_rate_limits','SELECT') as auth_can_read_rate_table;
+
+do $test$
+begin
+  if has_function_privilege('anon','public.submit_ad(text,text,text,text,text,text,text,text,jsonb)','EXECUTE')
+    or has_function_privilege('authenticated','public.submit_ad(text,text,text,text,text,text,text,text,jsonb)','EXECUTE')
+    or has_function_privilege('anon','public.submit_ad(text,text,text,text,text,text,text,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.submit_ad(text,text,text,text,text,text,text,text)','EXECUTE') then
+    raise exception 'Legacy unguarded submit_ad RPC is still executable by client roles.';
+  end if;
+  if not has_function_privilege('anon','public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamptz)','EXECUTE')
+    or not has_function_privilege('authenticated','public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamptz)','EXECUTE') then
+    raise exception 'Guarded submit RPC grants are missing.';
+  end if;
+end;
+$test$;
