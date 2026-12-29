@@ -107,12 +107,12 @@ function assert(condition, message) {
     assert(serviceWorkerReady, "Messaging PWA service worker did not become active.");
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
-      const [workerResponse, appResponse] = await Promise.all([
+      const [workerResponse, appResponse, stylesResponse] = await Promise.all([
         fetch("./sw.js?v=87", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261229-notifycenter1", { cache: "no-store" })
       ]);
-      const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), (await fetch("./app.css?v=20261229-notifycenter1", { cache: "no-store" })).text()]);
+      const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
         "accountStatSold", "accountProfileForm", "accountEditProfileBtn", "accountResetPasswordBtn"];
       return {
