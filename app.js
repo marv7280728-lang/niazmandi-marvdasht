@@ -248,26 +248,45 @@ function relativeAdTime(value){
  const [size,unit]=units.find(([n])=>abs>=n)||units[units.length-1];
  return new Intl.RelativeTimeFormat("fa-IR",{numeric:"auto"}).format(Math.round(seconds/size),unit);
 }
+function normalizeSearchText(value){
+ return String(value??"").normalize("NFKC").toLocaleLowerCase("fa")
+  .replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[ۀة]/g,"ه")
+  .replace(/[۰-۹٠-٩]/g,ch=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(ch)>=0?"۰۱۲۳۴۵۶۷۸۹".indexOf(ch):"٠١٢٣٤٥٦٧٨٩".indexOf(ch)))
+  .replace(/[\u064b-\u065f\u0670\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,"")
+  .replace(/([0-9])(?=[آ-ی])/g,"$1 ").replace(/([آ-ی])(?=[0-9])/g,"$1 ")
+  .replace(/[^a-z0-9آ-ی]+/g," ").replace(/\s+/g," ").trim();
+}
+function searchScore(ad,query,tokens){
+ if(!query)return 0;
+ const details=ad.details&&typeof ad.details==="object"?ad.details:{};
+ const title=normalizeSearchText(ad.title),blob=normalizeSearchText([ad.title,ad.area,ad.description,ad.seller,ad.category,...Object.entries(details).flat()].join(" "));
+ if(!tokens.every(token=>blob.includes(token)))return -1;
+ if(title===query)return 1400;
+ if(title.startsWith(query))return 1100;
+ if(title.includes(query))return 850;
+ if(tokens.every(token=>title.includes(token)))return 650;
+ return 300+tokens.reduce((sum,token)=>sum+(title.includes(token)?35:0),0);
+}
 function render(){
- const q=$("#q").value.trim().toLocaleLowerCase("fa"),min=Number(digits($("#minPrice").value).replace(/\D/g,""))||0,max=Number(digits($("#maxPrice").value).replace(/\D/g,""))||Infinity,area=$("#areaFilter").value;
+ const q=normalizeSearchText($("#q").value),tokens=q.split(" ").filter(token=>token.length>0),min=Number(digits($("#minPrice").value).replace(/\D/g,""))||0,max=Number(digits($("#maxPrice").value).replace(/\D/g,""))||Infinity,area=normalizeSearchText($("#areaFilter").value);
  let list=ads.filter(a=>{
   const price=Number(digits(a.price).replace(/\D/g,""))||0,details=a.details&&typeof a.details==="object"?a.details:{};
-  const text=[a.title,a.area,a.description,a.seller,a.category,JSON.stringify(details)].join(" ").toLocaleLowerCase("fa");
-  const catOk=Object.entries(categoryFilterValues).every(([key,val])=>{if(!val)return true;const field=(FIELDS[a.category]||[]).find(f=>f[0]===key);if(!field)return true;const legacyLabel=field[0]==="brand"?"برند":field[0]==="model"?"مدل":field[1];return String(details[field[1]]??details[legacyLabel]??"").toLocaleLowerCase("fa").includes(String(val).toLocaleLowerCase("fa"))});
-  return(!localAdsOnly||isLocalMarketplaceAd(a))&&(active==="همه"||a.category===active)&&(!q||text.includes(q))&&(!area||String(a.area||"").includes(area))&&(min===0||price>=min)&&(max===Infinity||price<=max)&&catOk&&(!favoritesOnly||favorites.has(a.id));
+  const catOk=Object.entries(categoryFilterValues).every(([key,val])=>{if(!val)return true;const field=(FIELDS[a.category]||[]).find(f=>f[0]===key);if(!field)return true;const legacyLabel=field[0]==="brand"?"برند":field[0]==="model"?"مدل":field[1];return normalizeSearchText(details[field[1]]??details[legacyLabel]??"").includes(normalizeSearchText(val))});
+  return(!localAdsOnly||isLocalMarketplaceAd(a))&&(active==="همه"||a.category===active)&&(!q||searchScore(a,q,tokens)>=0)&&(!area||normalizeSearchText(a.area).includes(area))&&(min===0||price>=min)&&(max===Infinity||price<=max)&&catOk&&(!favoritesOnly||favorites.has(a.id));
  });
- if(sort==="cheap")list.sort((a,b)=>(Number(digits(a.price).replace(/\D/g,""))||Infinity)-(Number(digits(b.price).replace(/\D/g,""))||Infinity));
+ if(q&&sort==="new")list.sort((a,b)=>searchScore(b,q,tokens)-searchScore(a,q,tokens)||b.date-a.date);
+ else if(sort==="cheap")list.sort((a,b)=>(Number(digits(a.price).replace(/\D/g,""))||Infinity)-(Number(digits(b.price).replace(/\D/g,""))||Infinity));
  else if(sort==="expensive")list.sort((a,b)=>(Number(digits(b.price).replace(/\D/g,""))||0)-(Number(digits(a.price).replace(/\D/g,""))||0));
  else list.sort((a,b)=>b.date-a.date);
- $("#count").textContent=list.length.toLocaleString("fa-IR")+(localAdsOnly?" آگهی مختص نیازمندی‌های مرودشت":" آگهی");
+ $("#count").textContent=list.length.toLocaleString("fa-IR")+(localAdsOnly?" آگهی مختص نیازمندی‌های مرودشت":" آگهی")+(q&&list.length?" · مرتب‌شده بر اساس ارتباط":"");
  const visibleList=list.slice(0,renderLimit);
  $("#ads").innerHTML=list.length?visibleList.map(a=>{
   const imgs=safeImages(a),cover=imgs[0]?'<img loading="lazy" src="'+esc(photoUrl(imgs[0]))+'" alt="'+esc(a.title)+'">':'<div class="photo-empty"><span>'+esc(a.icon||"📦")+'</span><small>تصویری ثبت نشده</small></div>';
   const publishedAt=a.published_at||a.created_at||a.date;
-   const phone=digits(a.phone).replace(/\D/g,""),isDivar=a.source==="divar"&&/^https:\/\/(www\.)?divar\.ir\/v\//i.test(a.source_url||""),validPhone=/^09\d{9}$/.test(phone)&&(a.source!=="divar"||a.contact_consent===true);
-   const contact=validPhone?'<a class="ad-contact available" href="tel:'+esc(phone)+'" aria-label="تماس با آگهی‌دهنده">☎ '+esc(phone.replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]))+'</a>':isDivar?'<a class="ad-contact external" href="'+esc(a.source_url)+'" target="_blank" rel="noopener noreferrer">☎ مشاهده شماره در دیوار ↗</a>':'<span class="ad-contact">اطلاعات تماس در جزئیات</span>';
+  const phone=digits(a.phone).replace(/\D/g,""),isDivar=a.source==="divar"&&/^https:\/\/(www\.)?divar\.ir\/v\//i.test(a.source_url||""),validPhone=/^09\d{9}$/.test(phone)&&(a.source!=="divar"||a.contact_consent===true);
+  const contact=validPhone?'<a class="ad-contact available" href="tel:'+esc(phone)+'" aria-label="تماس با آگهی‌دهنده">☎ '+esc(phone.replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]))+'</a>':isDivar?'<a class="ad-contact external" href="'+esc(a.source_url)+'" target="_blank" rel="noopener noreferrer">☎ مشاهده شماره در دیوار ↗</a>':'<span class="ad-contact">اطلاعات تماس در جزئیات</span>';
   return '<article class="ad" data-id="'+esc(a.id)+'"><div class="photo">'+cover+'<div class="photo-shade"></div><span class="ad-badge">'+esc(a.category)+'</span><button class="fav '+(favorites.has(a.id)?"on":"")+'" data-fav="'+esc(a.id)+'" aria-label="نشان کردن">♥</button>'+(imgs.length>1?'<span class="photo-count">▧ '+imgs.length.toLocaleString("fa-IR")+' عکس</span>':"")+'</div><div class="body"><div class="ad-title-row"><h3>'+formattedAdHTML(a.title)+'</h3></div><div class="price-row"><div class="price">'+esc(displayPrice(a.price))+'</div>'+(a.source==="divar"?'<span class="source-label">آگهی دیوار</span>':'<span class="source-label native-label">مختص نیازمندی‌های مرودشت</span>')+'</div><div class="meta"><span>⌖ '+esc(a.area||"مرودشت")+'</span><time class="published-time" datetime="'+esc(publishedAt)+'" title="تاریخ و ساعت انتشار: '+esc(formatAdDateTime(publishedAt))+'">◷ '+esc(relativeAdTime(publishedAt))+'</time></div><div class="ad-card-foot">'+contact+'<span class="ad-open">جزئیات و تماس ←</span></div></div></article>';
- }).join(""):'<div class="empty"><span>🔎</span><b>'+(localAdsOnly?"هنوز آگهی مختص نیازمندی‌های مرودشت ثبت نشده است":"آگهی‌ای پیدا نشد")+'</b><small>'+(localAdsOnly?"اولین آگهی خودت را مستقیماً در نیازمندی‌های مرودشت ثبت کن.":"فیلترها را تغییر بده یا عبارت دیگری جست‌وجو کن.")+'</small></div>';
+ }).join(""):'<div class="empty"><span>🔎</span><b>'+(localAdsOnly?"هنوز آگهی مختص نیازمندی‌های مرودشت ثبت نشده است":"آگهی‌ای پیدا نشد")+'</b><small>'+(localAdsOnly?"اولین آگهی خودت را مستقیماً در نیازمندی‌های مرودشت ثبت کن.":"املای عبارت را تغییر بده، بخشی از عنوان را جست‌وجو کن یا فیلترها را پاک کن.")+'</small></div>';
  const moreButton=$("#loadMoreAds");
  if(moreButton){moreButton.hidden=list.length<=renderLimit;moreButton.textContent="نمایش "+Math.min(24,list.length-renderLimit).toLocaleString("fa-IR")+" آگهی دیگر";}
 }
