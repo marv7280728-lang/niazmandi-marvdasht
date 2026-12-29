@@ -22,6 +22,7 @@ const bootstrap = fs.readFileSync(
 assert(bootstrap.includes("create table if not exists public.ads"), "Live bootstrap is missing the ads table.");
 assert(bootstrap.includes("private.ad_submission_rate_limits"), "Live bootstrap is missing private anti-spam tables.");
 assert(bootstrap.includes("public.submit_ad_guarded"), "Live bootstrap is missing the guarded submission RPC.");
+assert(!/grant execute on function submit_ad\\([^;]+\\) to "anon", "authenticated"/i.test(bootstrap), "Legacy unguarded submit_ad RPC must not be granted to client roles.");
 assert(bootstrap.includes("public.dispatch_ad_message_webpush"), "Live bootstrap is missing the Web Push trigger function.");
 assert(bootstrap.includes("create extension if not exists pg_net"), "Live bootstrap is missing pg_net.");
 assert(bootstrap.includes("create extension if not exists supabase_vault"), "Live bootstrap is missing Vault.");
