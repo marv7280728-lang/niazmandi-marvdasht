@@ -10,6 +10,8 @@ on:
       - "67f4bb3fd24cf2afaf4c3966b21d8e41.txt"
       - ".github/workflows/indexnow-notify.yml"
   workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * *"
 
 permissions:
   contents: read
@@ -25,7 +27,8 @@ jobs:
       - name: Wait for published pages and notify IndexNow
         env:
           INDEXNOW_KEY: "67f4bb3fd24cf2afaf4c3966b21d8e41"
-          SITE_HOST: "niazmandi-marvdasht.pages.dev"
+          SITE_HOST: "marv7280728-lang.github.io"
+          SITE_BASE_PATH: "/niazmandi-marvdasht"
         run: |
           python - <<'PY'
           import json
@@ -34,16 +37,36 @@ jobs:
           import urllib.error
           import urllib.request
           import xml.etree.ElementTree as ET
+          from urllib.parse import urlparse
 
           host = os.environ["SITE_HOST"]
           key = os.environ["INDEXNOW_KEY"]
-          key_location = f"https://{host}/{key}.txt"
+          base_path = os.environ["SITE_BASE_PATH"].rstrip("/")
+          key_location = f"https://{host}{base_path}/{key}.txt"
           sitemap_path = "sitemap.xml"
           root = ET.parse(sitemap_path).getroot()
           ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
           urls = [node.text.strip() for node in root.findall("sm:url/sm:loc", ns) if node.text]
           if not urls:
               raise SystemExit("Sitemap contains no URLs.")
+          url_hosts = {urlparse(url).netloc for url in urls}
+          if url_hosts != {host}:
+              raise SystemExit(f"Sitemap host mismatch: expected {host}, found {sorted(url_hosts)}")
+
+          key_verified = False
+          for attempt in range(12):
+              try:
+                  key_req = urllib.request.Request(key_location, headers={"User-Agent": "Mozilla/5.0 IndexNowPublisher"})
+                  with urllib.request.urlopen(key_req, timeout=15) as response:
+                      key_verified = response.status == 200 and response.read().decode("utf-8").strip() == key
+              except Exception:
+                  key_verified = False
+              if key_verified:
+                  break
+              print(f"Waiting for IndexNow key file; attempt {attempt + 1}/12.")
+              time.sleep(10)
+          if not key_verified:
+              raise SystemExit("IndexNow key file is not publicly available at " + key_location)
 
           pending = urls[:]
           for attempt in range(12):
