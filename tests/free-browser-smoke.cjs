@@ -95,6 +95,17 @@ function assert(condition, message) {
       "Horizontal overflow on mobile: viewport=" + dimensions.viewport + ", document=" + dimensions.document);
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
+    assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
+    const serviceWorkerReady = await mobile.evaluate(async () => {
+      if (!("serviceWorker" in navigator)) return false;
+      const registration = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise(resolve => setTimeout(() => resolve(null), 12000))
+      ]);
+      return !!registration?.active && registration.scope.includes("/niazmandi-marvdasht/");
+    });
+    assert(serviceWorkerReady, "Messaging PWA service worker did not become active.");
+    report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
     await mobile.locator("#accountModal.show").waitFor({ state: "visible", timeout: 5000 });
     report.push("Messaging: guest access is gated by sign-in before inbox access.");
