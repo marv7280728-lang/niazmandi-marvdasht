@@ -519,8 +519,8 @@ footer{padding:22px 10px 12px;line-height:2}
 .bottom-nav button[aria-current="page"]:not(.nav-post) .nav-icon{background:#d9f0e2}
 .bottom-nav button:focus-visible{outline:2px solid #087b59;outline-offset:2px}
 .bottom-nav button:active{transform:scale(.96)}
-.bottom-nav .nav-post{z-index:1;transform:translateY(-8px);gap:1px;color:#087b59}
-.bottom-nav .nav-post .nav-icon{width:48px;height:44px;border-radius:16px;background:linear-gradient(145deg,#087b59,#12a274);color:#fff;box-shadow:0 7px 18px rgba(8,123,89,.3),inset 0 1px 0 rgba(255,255,255,.25)}
+.bottom-nav .nav-post{z-index:1;transform:none;grid-template-rows:38px auto;align-content:center;gap:2px;min-height:54px;padding:0 2px;color:#087b59}
+.bottom-nav .nav-post .nav-icon{width:48px;height:38px;transform:translateY(-2px);border-radius:16px;background:linear-gradient(145deg,#087b59,#12a274);color:#fff;box-shadow:0 7px 18px rgba(8,123,89,.3),inset 0 1px 0 rgba(255,255,255,.25)}
 .bottom-nav .nav-post .nav-icon svg{width:25px;height:25px}
 .bottom-nav .nav-post small{font-weight:900;color:#087b59}
 .bottom-nav .nav-post.active .nav-icon{background:linear-gradient(145deg,#066648,#0b8d67);box-shadow:0 8px 20px rgba(8,123,89,.38)}
@@ -529,5 +529,5 @@ footer{padding:22px 10px 12px;line-height:2}
 main{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 .compare-dock{bottom:calc(96px + env(safe-area-inset-bottom))}
 @media(min-width:700px){.bottom-nav{left:50%;right:auto;bottom:18px;width:min(620px,calc(100% - 40px));transform:translateX(-50%);border-radius:25px}.bottom-nav button small{font-size:10px}}
-@media(max-width:380px){.bottom-nav{left:50%;right:auto;width:calc(100% - 14px);transform:translateX(-50%);height:68px;padding-inline:5px;gap:2px}.bottom-nav button{min-height:52px}.bottom-nav button small{font-size:8px}.bottom-nav button .nav-icon{width:32px;height:27px}.bottom-nav .nav-post .nav-icon{width:43px;height:40px}}
+@media(max-width:380px){.bottom-nav{left:50%;right:auto;width:calc(100% - 14px);transform:translateX(-50%);height:68px;padding-inline:5px;gap:2px}.bottom-nav button{min-height:52px}.bottom-nav button small{font-size:8px}.bottom-nav button .nav-icon{width:32px;height:27px}.bottom-nav .nav-post{grid-template-rows:35px auto;min-height:50px}.bottom-nav .nav-post .nav-icon{width:43px;height:35px}}
 @media(prefers-reduced-motion:reduce){.bottom-nav button,.bottom-nav button .nav-icon{transition:none}.bottom-nav button:active{transform:none}}
