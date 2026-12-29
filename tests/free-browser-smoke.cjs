@@ -1,0 +1,102 @@
+const { chromium } = require("playwright");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const BASE = process.env.BASE_URL || "https://niazmandi-marvdasht.pages.dev";
+const artifacts = path.join(process.cwd(), "artifacts");
+fs.mkdirSync(artifacts, { recursive: true });
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const errors = [];
+  const report = [];
+  try {
+    const desktop = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+    desktop.on("pageerror", error => errors.push("desktop: " + error.message));
+
+    const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
+    await desktop.locator("#connection").waitFor({ state: "visible", timeout: 30000 });
+    await desktop.waitForFunction(() => {
+      const text = document.querySelector("#connection")?.textContent || "";
+      return !text.includes("در حال اتصال") && !text.includes("در حال دریافت");
+    }, { timeout: 45000 });
+
+    assert(await desktop.locator("h1").filter({ hasText: "هرچی می‌خوای" }).count() === 1, "Main Persian heading is missing.");
+    assert(await desktop.locator("#cats .cat").count() >= 10, "Category buttons did not render.");
+    const connection = (await desktop.locator("#connection").innerText()).trim();
+    assert(!connection.includes("خطای دریافت آگهی"), "Ads API failed: " + connection);
+    const initialCards = await desktop.locator("#ads .ad").count();
+    assert(initialCards > 0, "No approved listing cards rendered. Status: " + connection);
+    report.push("Homepage: HTTP 200; " + initialCards + " listing cards rendered.");
+
+    await desktop.locator("#q").fill("عبارت-ناموجود-برای-آزمون-۹۸۷۶");
+    await desktop.waitForFunction(() => document.querySelectorAll("#ads .ad").length === 0);
+    assert(await desktop.locator("#ads .empty").count() === 1, "No-results state did not render.");
+    await desktop.locator("#q").fill("");
+    await desktop.waitForFunction(() => document.querySelectorAll("#ads .ad").length > 0);
+    report.push("Search: no-results and reset states passed.");
+
+    await desktop.locator('#bottomNav [data-nav="post"]').click();
+    await desktop.locator("#formModal.show").waitFor({ state: "visible" });
+    await desktop.locator('#postCategoryTiles [data-post-category="خودرو و موتور"]').click();
+    const category = desktop.locator("#category");
+    assert(await category.inputValue() === "خودرو و موتور", "Vehicle category tile did not update the form.");
+    const brand = desktop.locator('#dynamicFields select[name="brand"]');
+    const model = desktop.locator('#dynamicFields select[name="model"]');
+    assert(await brand.count() === 1 && await model.count() === 1, "Vehicle brand/model selectors are missing.");
+    await brand.selectOption({ label: "ایران‌خودرو" });
+    assert(await model.isEnabled(), "Vehicle model selector did not enable after brand selection.");
+    assert(await model.locator("option").count() > 2, "Vehicle models did not populate.");
+    report.push("Ad form: category picker and dependent vehicle brand/model selectors passed.");
+
+    await desktop.locator("#formModal .close").click();
+    await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
+    await desktop.screenshot({ path: path.join(artifacts, "homepage-desktop.png"), fullPage: true });
+    report.push("Desktop screenshot captured.");
+
+    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    mobile.on("pageerror", error => errors.push("mobile: " + error.message));
+    const mobileResponse = await mobile.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert(mobileResponse && mobileResponse.status() === 200, "Mobile homepage did not return HTTP 200.");
+    await mobile.locator("#connection").waitFor({ state: "visible", timeout: 30000 });
+    await mobile.waitForFunction(() => {
+      const text = document.querySelector("#connection")?.textContent || "";
+      return !text.includes("در حال اتصال") && !text.includes("در حال دریافت");
+    }, { timeout: 45000 });
+    const dimensions = await mobile.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth
+    }));
+    assert(dimensions.document <= dimensions.viewport + 1,
+      "Horizontal overflow on mobile: viewport=" + dimensions.viewport + ", document=" + dimensions.document);
+    assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
+    await mobile.screenshot({ path: path.join(artifacts, "homepage-mobile.png"), fullPage: true });
+    report.push("Mobile: no horizontal overflow; bottom navigation visible.");
+
+    const admin = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+    admin.on("pageerror", error => errors.push("admin: " + error.message));
+    const adminResponse = await admin.goto(BASE + "/admin.html", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert(adminResponse && adminResponse.status() === 200, "Admin page did not return HTTP 200.");
+    await admin.locator("#loginForm").waitFor({ state: "visible", timeout: 15000 });
+    assert(await admin.locator("#email").count() === 1 && await admin.locator("#password").count() === 1,
+      "Admin login fields are missing.");
+    assert(await admin.locator("#dashboard").isHidden(), "Admin dashboard should remain protected before login.");
+    await admin.screenshot({ path: path.join(artifacts, "admin-login.png"), fullPage: true });
+    report.push("Admin: login page loads; dashboard remains hidden before authentication.");
+
+    assert(errors.length === 0, "Uncaught browser errors: " + errors.join(" | "));
+    report.push("Uncaught JavaScript page errors: none.");
+    fs.writeFileSync(path.join(artifacts, "report.txt"), report.join("\n") + "\n", "utf8");
+    console.log(report.join("\n"));
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error.stack || error);
+  process.exitCode = 1;
+});
