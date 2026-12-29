@@ -165,6 +165,16 @@ function assert(condition, message) {
       "Mobile bottom navigation is not centered or one or more buttons are outside the viewport: " +
       JSON.stringify(mobileNavGeometry));
     report.push("Mobile navigation geometry: centered dock; all five buttons inside viewport.");
+    const postLabelGeometry = await mobile.locator('#bottomNav [data-nav="post"]').evaluate(button => {
+      const icon = button.querySelector(".nav-icon").getBoundingClientRect();
+      const label = button.querySelector("small").getBoundingClientRect();
+      return { iconBottom: icon.bottom, labelTop: label.top, iconHeight: icon.height,
+        labelHeight: label.height, buttonHeight: button.getBoundingClientRect().height };
+    });
+    assert(postLabelGeometry.labelTop >= postLabelGeometry.iconBottom - 1 &&
+      postLabelGeometry.labelHeight > 0,
+      "Post label overlaps the icon: " + JSON.stringify(postLabelGeometry));
+    report.push("Post action: label is fully below the raised icon with no overlap.");
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
