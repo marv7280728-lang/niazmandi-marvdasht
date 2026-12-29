@@ -4,8 +4,8 @@
 پروژه Supabase: `mtelrdfxpwokijvbijot`
 
 ## خلاصه
-- Migration ledger زنده: ۲۳ رکورد
-- فایل‌های `supabase/migrations/*.sql` در مخزن: ۲۲ فایل
+- Migration ledger زنده: ۲۴ رکورد
+- فایل‌های `supabase/migrations/*.sql` در مخزن: ۲۳ فایل
 - نام/نسخه‌ها کاملاً یک‌به‌یک نیستند؛ این اختلاف به‌تنهایی اثبات نمی‌کند کدام SQL اجرا نشده است. بعضی تغییرات از SQL Editor اجرا شده یا با نام متفاوت ثبت شده‌اند.
 
 ## فایل‌های مخزن که نام دقیق متناظر در ledger ندارند
@@ -43,3 +43,7 @@
 - برای نصب تازه، snapshot را روی پروژه تازه اجرا کنید؛ سپس migration baseline و ledger آن پروژه را جداگانه و با Supabase CLI هم‌تراز کنید.
 - تا پیش از آن، اجرای کورکورانه `supabase db push` روی پروژه تازه توصیه نمی‌شود.
 - هیچ‌یک از این اختلاف‌ها با حذف یا تغییر تاریخچه migration زنده «اصلاح» نشده‌اند.
+
+## مهاجرت‌های افزوده‌شده پس از این تطبیق
+- `20261229_free_ad_submission_antispam.sql` — ثبت در ledger با نام `free_ad_submission_antispam`.
+- `20261229_lock_legacy_submit_ad_rpc.sql` — ثبت در ledger با نام `lock_legacy_submit_ad_rpc`.
