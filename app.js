@@ -185,7 +185,7 @@ $("#accountForm").addEventListener("submit",accountSubmit);
 $("#accountDashboard").addEventListener("click",e=>{const b=e.target.closest("[data-account-action]");if(!b)return;const action=b.dataset.accountAction;$("#accountModal").classList.remove("show");$("#accountModal").setAttribute("aria-hidden","true");if(action==="myads")showMyAds();else if(action==="messages")loadConversations();else if(action==="favorites"){favoritesOnly=true;recentOnly=false;localAdsOnly=false;$("#favoriteFilter")?.classList.add("active");$("#recentFilter")?.classList.remove("active");render();$("#ads")?.scrollIntoView({behavior:"smooth",block:"start"})}else if(action==="saved"){const d=$(".advanced");if(d)d.open=true;$("#savedSearchSelect")?.focus();d?.scrollIntoView({behavior:"smooth",block:"center"})}});
 $("#accountPushToggle").addEventListener("click",togglePushNotifications);
 $("#accountEditProfileBtn").addEventListener("click",()=>{const f=$("#accountProfileForm");f.hidden=!f.hidden;if(!f.hidden)f.elements.full_name.focus()});
-$("#accountProfileCancel").addEventListener("click",()=>{$("#accountProfileForm").hidden=true});
+$("#accountProfileCancel").addEventListener("click",()=>{const f=$("#accountProfileForm");f.hidden=true;f.dataset.initialized="";updateAccountUI()});
 $("#accountProfileForm").addEventListener("submit",saveAccountProfile);
 $("#accountResetPasswordBtn").addEventListener("click",requestPasswordRecovery);
 $("#accountForgotPassword").addEventListener("click",requestPasswordRecovery);
@@ -589,7 +589,7 @@ $("#clearBrowseFilters")?.addEventListener("click",clearBrowseFilters);
 $("#savedSearchSelect")?.addEventListener("change",e=>applySavedSearch(e.target.value));
 $("#deleteSavedSearch")?.addEventListener("click",()=>{const i=$("#savedSearchSelect").value;if(i==="")return;savedSearches.splice(Number(i),1);localStorage.setItem("nm_saved_searches",JSON.stringify(savedSearches));savedSearchRefresh()});
 $("#cats")?.addEventListener("click",()=>{categoryFilterValues={};renderCategoryFilters();render()});
-$("#myAdsList")?.addEventListener("click",e=>{const edit=e.target.closest("[data-edit-mine]"),sold=e.target.closest("[data-sold-mine]");if(edit)openEditAd(edit.dataset.editMine);if(sold)markMineSold(sold.dataset.soldMine)});
+
 $("#editCategory")?.addEventListener("change",()=>{$("#editDynamicFields").innerHTML=(FIELDS[$("#editCategory").value]||[]).map(fieldMarkup).join("");updateVehicleModelOptions($("#editDynamicFields"))});
 $("#editAdForm")?.addEventListener("submit",saveEditAd);
 $("#reportForm")?.addEventListener("submit",submitReport);
