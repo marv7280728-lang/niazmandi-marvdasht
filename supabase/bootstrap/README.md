@@ -55,7 +55,13 @@ Snapshot شامل ساختار محدودکننده rate-limit در schema غی�
 - `supabase/functions/divar-marvdasht-sync/index.ts`
 - `supabase/functions/webpush/index.ts`
 
-پس از نصب Supabase CLI و اتصال آن به پروژه مقصد، هر تابع را جداگانه deploy کن. محیط اجرای Supabase مقادیر استاندارد `SUPABASE_URL` و `SUPABASE_SERVICE_ROLE_KEY` را در اختیار Edge Function قرار می‌دهد؛ هیچ‌کدام نباید در فایل‌های عمومی قرار بگیرند.
+پس از نصب Supabase CLI و اتصال آن به پروژه مقصد، تنظیمات `supabase/config.toml` را استفاده کن:
+```bash
+supabase link --project-ref <NEW_PROJECT_REF>
+supabase functions deploy divar-marvdasht-sync
+supabase functions deploy webpush
+```
+تابع همگام‌سازی دیوار با `verify_jwt=true` و تابع Web Push با `verify_jwt=false` deploy می‌شوند؛ Web Push خودش JWT کاربران را در مسیر subscribe/unsubscribe بررسی می‌کند و درخواست webhook را با secret محرمانه کنترل می‌کند. محیط اجرای Supabase مقادیر استاندارد `SUPABASE_URL` و `SUPABASE_SERVICE_ROLE_KEY` را در اختیار Edge Function قرار می‌دهد؛ هیچ‌کدام نباید در فایل‌های عمومی قرار بگیرند.
 
 ### Vault و Web Push
 در Vault پروژه مقصد باید secret با نام `marvdasht_webpush_config` ایجاد و با مقادیر مخصوص همان پروژه تنظیم شود. ساختار JSON مورد انتظار شامل این کلیدهاست:
