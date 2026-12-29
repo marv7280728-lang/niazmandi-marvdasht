@@ -24,16 +24,14 @@ class MainActivity : Activity() {
     private val trustedHost = "marv7280728-lang.github.io"
 
     /*
-     * Intentionally empty marker bridge: the web app uses its presence only to
-     * identify the native APK and expose the native-only admin shortcut.
-     * Private Divar contact reveal/capture and batch extraction are not exposed.
+     * Read-only marker bridge. The web app uses its presence only to identify
+     * the native APK and expose the native-only admin shortcut.
+     * Divar contact reveal/capture and batch extraction are intentionally absent.
      */
     private inner class NativeBridge {
         @JavascriptInterface
         fun isNativeApp(): Boolean = true
     }
-
-    /* private inner class NativeBridge
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,7 +63,7 @@ class MainActivity : Activity() {
         webView.settings.setSupportMultipleWindows(false)
         webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
-        // This bridge has no @JavascriptInterface methods; it is only a native-app marker.
+        // This bridge exposes only the harmless isNativeApp() marker.
         webView.addJavascriptInterface(NativeBridge(), "AndroidBridge")
 
         webView.webViewClient = object : WebViewClient() {
