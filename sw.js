@@ -1,4 +1,4 @@
-const CACHE = "niazmandi-marvdasht-v77";
+const CACHE = "niazmandi-marvdasht-v78";
 const SHELL = ["./", "./index.html", "./app.js", "./persian-text.js", "./app.css", "./messages.css", "./post-premium.css", "./post-premium.js", "./discovery.js", "./vendor/fuse.min.js", "./vendor/qrcode.min.js", "./admin.html", "./admin.css", "./admin.js", "./admin-login.js", "./admin-advanced.js", "./admin-advanced.css", "./admin-login.css", "./divar-sync.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/logo.svg"];
 
 self.addEventListener("install", event => {
@@ -43,4 +43,48 @@ self.addEventListener("fetch", event => {
       return response;
     }).catch(() => caches.match(request))
   );
+});
+
+
+self.addEventListener("push", event => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; }
+    catch (_) { payload = { body: event.data ? event.data.text() : "" }; }
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const visible = windows.filter(client => client.visibilityState === "visible");
+    if (visible.length) {
+      for (const client of visible) client.postMessage({
+        type: "marvdasht-push",
+        conversationId: payload.conversationId || null
+      });
+      return;
+    }
+    await self.registration.showNotification(payload.title || "نیازمندی‌های مرودشت", {
+      body: payload.body || "پیام جدیدی دریافت کردید.",
+      icon: payload.icon || new URL("./icons/icon.svg", self.registration.scope).href,
+      badge: payload.badge || new URL("./icons/icon.svg", self.registration.scope).href,
+      tag: payload.tag || "marvdasht-message",
+      renotify: false,
+      data: {
+        url: payload.url || "./?openMessages=1",
+        conversationId: payload.conversationId || null
+      }
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const target = new URL(event.notification.data?.url || "./?openMessages=1", self.registration.scope).href;
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (new URL(client.url).origin === self.location.origin && "navigate" in client) {
+        await client.navigate(target);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(target);
+  })());
 });
