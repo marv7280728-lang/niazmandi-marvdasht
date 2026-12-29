@@ -23,10 +23,19 @@
   function bridge() { return window.__adminConsole || null; }
   async function request(path, options={}) {
     const b=bridge(); if(!b || !b.getToken()) throw new Error("نشست مدیر فعال نیست.");
-    const response=await fetch(b.baseUrl+path,{...options,headers:{...b.headers(),...(options.headers||{})}});
-    const body=await response.text();
-    if(!response.ok) throw new Error("HTTP "+response.status+" · "+body.slice(0,220));
-    return {body:body?JSON.parse(body):null,headers:response.headers};
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    try {
+      const response=await fetch(b.baseUrl+path,{...options,signal:controller.signal,headers:{...b.headers(),...(options.headers||{})}});
+      const body=await response.text();
+      if(!response.ok) throw new Error("HTTP "+response.status+" · "+body.slice(0,220));
+      return {body:body?JSON.parse(body):null,headers:response.headers};
+    } catch(error) {
+      if(error?.name==="AbortError") throw new Error("مهلت پاسخ سرور برای "+path.split("?")[0]+" به پایان رسید (۱۵ ثانیه).");
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
   async function exactCount(path) {
     const r=await request(path,{method:"HEAD",headers:{"Prefer":"count=exact","Range":"0-0"}});
@@ -224,8 +233,26 @@
       const url=window.URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="niazmandi-marvdasht-ads-sample.csv";a.click();window.URL.revokeObjectURL(url);
     }catch(e){$("#ccError",root).textContent="خروجی آماده نشد: "+e.message;}
   });
-  let interval=null;
-  window.addEventListener("admin:ready",()=>{refresh();clearInterval(interval);interval=setInterval(refresh,60000);});
-  window.addEventListener("admin:logout",()=>{clearInterval(interval);});
-  if(bridge()?.getToken()) {refresh();interval=setInterval(refresh,60000);}
+  let interval=null,startupTimer=null;
+  function startWhenReady(){
+    if(!bridge()?.getToken()) return false;
+    refresh();
+    clearInterval(interval);
+    interval=setInterval(refresh,60000);
+    return true;
+  }
+  window.addEventListener("admin:ready",()=>{
+    if(startWhenReady()){clearInterval(startupTimer);startupTimer=null;}
+  });
+  window.addEventListener("admin:logout",()=>{
+    clearInterval(interval);
+    clearInterval(startupTimer);
+    interval=null;
+    startupTimer=null;
+  });
+  if(!startWhenReady()){
+    startupTimer=setInterval(()=>{
+      if(startWhenReady()){clearInterval(startupTimer);startupTimer=null;}
+    },1000);
+  }
 })();
