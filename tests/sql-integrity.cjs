@@ -9,6 +9,10 @@ const antiSpamMigration = fs.readFileSync(
 assert(antiSpamMigration.includes("submit_ad_guarded"), "Guarded submit RPC is missing.");
 assert(antiSpamMigration.includes("AD_RATE_LIMITED"), "Database rate limiting is missing.");
 assert(antiSpamMigration.includes("AD_SUBMISSION_REJECTED"), "Honeypot/timing guard is missing.");
+assert(antiSpamMigration.includes("600, 4"), "Per-account 10-minute limit is missing.");
+assert(antiSpamMigration.includes("86400, 15"), "Per-account daily limit is missing.");
+assert(antiSpamMigration.includes("600, 8"), "Per-IP 10-minute limit is missing.");
+assert(antiSpamMigration.includes("86400, 30"), "Per-IP daily limit is missing.");
 assert(antiSpamMigration.includes("private.ad_submission_rate_limits"), "Private rate-limit storage is missing.");
 assert(
   !/grant\s+(select|insert|update|delete|all)\s+on\s+private\.ad_submission_rate_limits\s+to\s+(anon|authenticated)/i.test(antiSpamMigration),
