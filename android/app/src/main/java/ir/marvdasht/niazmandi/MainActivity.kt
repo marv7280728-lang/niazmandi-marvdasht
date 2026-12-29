@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -27,7 +28,12 @@ class MainActivity : Activity() {
      * identify the native APK and expose the native-only admin shortcut.
      * Private Divar contact reveal/capture and batch extraction are not exposed.
      */
-    private inner class NativeBridge
+    private inner class NativeBridge {
+        @JavascriptInterface
+        fun isNativeApp(): Boolean = true
+    }
+
+    /* private inner class NativeBridge
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
