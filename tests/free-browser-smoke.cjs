@@ -2,7 +2,7 @@ const { chromium } = require("playwright");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const BASE = process.env.BASE_URL || "https://niazmandi-marvdasht.pages.dev";
+const BASE = process.env.BASE_URL || "https://marv7280728-lang.github.io/niazmandi-marvdasht";
 const artifacts = path.join(process.cwd(), "artifacts");
 fs.mkdirSync(artifacts, { recursive: true });
 
