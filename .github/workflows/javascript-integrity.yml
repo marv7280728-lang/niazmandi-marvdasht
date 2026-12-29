@@ -208,3 +208,11 @@ jobs:
           echo "Three-step premium public ad form smoke test passed"
 
 # Trigger validation after admin script repair.
+
+          grep -q 'submit_ad_guarded' app.js
+          grep -q 'name="company_site"' index.html
+          grep -q 'id="postStartedAt"' index.html
+          test -s supabase/migrations/20261229_free_ad_submission_antispam.sql
+          test -s supabase/verify_antispam.sql
+          grep -q 'AD_RATE_LIMITED' supabase/migrations/20261229_free_ad_submission_antispam.sql
+          grep -q 'AD_SUBMISSION_REJECTED' supabase/migrations/20261229_free_ad_submission_antispam.sql
