@@ -53,5 +53,19 @@ jobs:
           grep -q 'vendor/fuse.min.js' index.html
           grep -q 'vendor/qrcode.min.js' index.html
           grep -q 'discovery.js' index.html
+      - name: Smoke-test guided ad submission form
+        run: |
+          grep -q 'data-post-step="0"' index.html
+          grep -q 'data-post-step="1"' index.html
+          grep -q 'data-post-step="2"' index.html
+          grep -q 'id="postNext"' index.html
+          grep -q 'id="postBack"' index.html
+          grep -q 'id="submitAd"' index.html
+          grep -q 'function changePostStep' app.js
+          if sed -n '/<div class="modal" id="formModal">/,/<div class="modal" id="accountModal">/p' index.html | grep -Eq 'divar_url|divar_consent|آگهی شما در دیوار'; then
+            echo "Divar-specific fields must not appear in the public ad form"
+            exit 1
+          fi
+          echo "Three-step public ad form smoke test passed"
 
 # Trigger validation after admin script repair.
