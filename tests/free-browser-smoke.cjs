@@ -20,6 +20,25 @@ function assert(condition, message) {
 
     const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
+    const canonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
+    assert(canonical === BASE + "/", "Homepage canonical does not match GitHub Pages primary URL: " + canonical);
+    const manifestResponse = await desktop.request.get(BASE + "/manifest.webmanifest");
+    assert(manifestResponse.ok(), "PWA manifest did not load from GitHub Pages project path.");
+    const manifest = await manifestResponse.json();
+    assert(manifest.start_url === "./" && manifest.scope === "./", "PWA manifest must retain project-relative start_url and scope.");
+    const swResponse = await desktop.request.get(BASE + "/sw.js");
+    assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
+    const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
+    assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
+    const sitemap = await sitemapResponse.text();
+    assert(sitemap.includes(BASE + "/seo/amlak/"), "Sitemap category URLs do not include the GitHub Pages project prefix.");
+    assert(!sitemap.includes("pages.dev"), "Sitemap still contains the retired primary host.");
+    const categoryResponse = await desktop.goto(BASE + "/seo/amlak/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert(categoryResponse && categoryResponse.status() === 200, "SEO category page did not return HTTP 200.");
+    const categoryCanonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
+    assert(categoryCanonical === BASE + "/seo/amlak/", "SEO category canonical is incorrect: " + categoryCanonical);
+    await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert((await desktop.locator('link[rel="canonical"]').getAttribute("href")) === BASE + "/", "Homepage canonical changed after category-page test.");
     await desktop.locator("#connection").waitFor({ state: "visible", timeout: 30000 });
     await desktop.waitForFunction(() => {
       const text = document.querySelector("#connection")?.textContent || "";
