@@ -2,6 +2,7 @@
 const SB_URL="https://mtelrdfxpwokijvbijot.supabase.co";
 const SB_KEY="sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4";
 const VAPID_PUBLIC_KEY="BBvzoA5cPKYWaie2QwHp9YKiLa4-cBAqOUO42hW1tAsirxl52LcCwFCH43lQijVf7sgpyggUfUJh7faD_FH9Fp0";
+let renderLimit=24;
 const C=[["املاک","🏠"],["خودرو و موتور","🚗"],["استخدام","💼"],["خانه و زندگی","🛋️"],["موبایل و دیجیتال","📱"],["خدمات","🧰"],["کشاورزی","🌱"],["خرید و فروش","🛍️"],["سایر","📦"]];
 const FIELDS={
 "املاک":[["deal","نوع معامله","select","فروش,رهن و اجاره,رهن کامل,اجاره"],["property","نوع ملک","select","آپارتمان,خانه ویلایی,زمین,مغازه,باغ,باغچه,سوله,دفتر کار"],["area_m2","متراژ (متر مربع)","number"],["rooms","تعداد اتاق","select","بدون اتاق,۱,۲,۳,۴,۵ یا بیشتر"],["age","سن بنا","select","نوساز,۱ تا ۵ سال,۶ تا ۱۰ سال,۱۱ تا ۲۰ سال,بیش از ۲۰ سال"],["floor","طبقه","text"]],
@@ -240,7 +241,6 @@ function relativeAdTime(value){
  const [size,unit]=units.find(([n])=>abs>=n)||units[units.length-1];
  return new Intl.RelativeTimeFormat("fa-IR",{numeric:"auto"}).format(Math.round(seconds/size),unit);
 }
-let renderLimit=24;
 function render(){
  const q=$("#q").value.trim().toLocaleLowerCase("fa"),min=Number(digits($("#minPrice").value).replace(/\D/g,""))||0,max=Number(digits($("#maxPrice").value).replace(/\D/g,""))||Infinity,area=$("#areaFilter").value;
  let list=ads.filter(a=>{
