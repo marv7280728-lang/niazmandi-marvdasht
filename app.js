@@ -177,7 +177,7 @@ $("#editAdForm")?.elements.title?.addEventListener("input",updateEditCounters);
 $("#editAdForm")?.elements.description?.addEventListener("input",updateEditCounters);
 $("#editPhotos")?.addEventListener("change",async e=>{if(!session?.access_token){showAppToast("ورود لازم است","برای افزودن تصویر ابتدا وارد حساب شوید.","error");e.target.value="";return}const files=[...e.target.files],remaining=5-editImagePaths.length-editNewPhotos.length;if(files.length>remaining){showAppToast("تعداد تصاویر بیش از حد مجاز است","فقط "+remaining+" تصویر دیگر می‌توانید اضافه کنید.","error");e.target.value="";return}for(const file of files){if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>8*1024*1024){showAppToast("فایل تصویر پذیرفته نشد","فقط JPG، PNG یا WEBP تا حجم ۸ مگابایت مجاز است.","error");continue}try{const blob=await compress(file);editNewPhotos.push({blob,url:URL.createObjectURL(blob),path:null})}catch(err){showAppToast("پردازش تصویر ناموفق بود",err.message,"error")}}renderEditPhotoManager();e.target.value=""});
 $("#editNewPreviews")?.addEventListener("click",e=>{const b=e.target.closest("[data-remove-edit-photo]");if(!b)return;const photo=editNewPhotos.splice(Number(b.dataset.removeEditPhoto),1)[0];if(photo?.url)URL.revokeObjectURL(photo.url);renderEditPhotoManager()});
-$("#form").addEventListener("submit",submitAd);$("#photos").addEventListener("change",async e=>{if(!session?.access_token){alert("برای بارگذاری تصویر ابتدا وارد حساب کاربری شوید.");e.target.value="";$("#accountModal").classList.add("show");return}const files=[...e.target.files];if(photos.length+files.length>5){alert("حداکثر ۵ تصویر انتخاب کنید.");e.target.value="";return}for(const f of files){if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>8*1024*1024){alert("فقط JPG، PNG یا WEBP تا حجم ۸ مگابایت پذیرفته می‌شود.");continue}try{const blob=await compress(f);photos.push({blob,url:URL.createObjectURL(blob)})}catch(err){alert(err.message)}}renderPreviews();e.target.value=""});$("#previews").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){const p=photos.splice(Number(b.dataset.remove),1)[0];URL.revokeObjectURL(p.url);renderPreviews()}});$("#ads").addEventListener("click",e=>{if(e.target.closest("a"))return;const cmp=e.target.closest("[data-compare]");if(cmp){e.stopPropagation();toggleCompare(cmp.dataset.compare);return}const fav=e.target.closest("[data-fav]");if(fav){const id=fav.dataset.fav;favorites.has(id)?favorites.delete(id):favorites.add(id);if(favorites.has(id))trackEvent("favorite",id);localStorage.setItem("nm_favorites",JSON.stringify([...favorites]));render();return}const card=e.target.closest("[data-id]");if(card){const a=ads.find(x=>x.id===card.dataset.id);if(a)showDetails(a)}});$("#search").onclick=render;$("#q").oninput=render;$("#refresh").onclick=loadAds;$("#recentFilter")&&( $("#recentFilter").textContent="◷ بازدیدهای اخیر ("+recentIds.length.toLocaleString("fa-IR")+")");$("#compareOpen")?.addEventListener("click",openCompare);$("#compareClear")?.addEventListener("click",()=>{compareIds=[];localStorage.removeItem("nm_compare");render()});$("#compareContent")?.addEventListener("click",e=>{const b=e.target.closest("[data-compare-remove]");if(b){toggleCompare(b.dataset.compareRemove);openCompare()}});$("#new").onclick=openPostForm;$("#postNext").addEventListener("click",()=>changePostStep(1));$("#postBack").addEventListener("click",()=>changePostStep(-1));$("#postDescription").addEventListener("input",e=>$("#descriptionCount").textContent=e.target.value.length.toLocaleString("fa-IR"));$("#favoriteFilter").onclick=()=>{favoritesOnly=!favoritesOnly;recentOnly=false;$("#recentFilter")?.classList.remove("active");$("#favoriteFilter").classList.toggle("active",favoritesOnly);render()};$("#recentFilter")?.addEventListener("click",()=>{recentOnly=!recentOnly;favoritesOnly=false;$("#favoriteFilter").classList.remove("active");$("#recentFilter").classList.toggle("active",recentOnly);render()});["minPrice","maxPrice","areaFilter"].forEach(id=>$("#"+id).addEventListener("input",render));document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{if(b.dataset.close==="formModal"){closePostForm();return}const modal=$("#"+b.dataset.close);modal?.classList.remove("show");modal?.setAttribute("aria-hidden","true")});document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{sort=b.dataset.sort;document.querySelectorAll("[data-sort]").forEach(x=>x.classList.toggle("active",x===b));render()});$("#formModal").addEventListener("click",e=>{if(e.target.id==="formModal")closePostForm()});addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#install").hidden=false});$("#install").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null}};if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=99").catch(()=>{}));const initialCategory=new URLSearchParams(location.search).get("category");if(C.some(([name])=>name===initialCategory))active=initialCategory;categories();renderFields();loadAds().then(()=>{const deep=new URLSearchParams(location.search).get("ad");if(!deep)return;const a=ads.find(x=>String(x.id)===deep);if(a)showDetails(a)});
+$("#form").addEventListener("submit",submitAd);$("#photos").addEventListener("change",async e=>{if(!session?.access_token){alert("برای بارگذاری تصویر ابتدا وارد حساب کاربری شوید.");e.target.value="";$("#accountModal").classList.add("show");return}const files=[...e.target.files];if(photos.length+files.length>5){alert("حداکثر ۵ تصویر انتخاب کنید.");e.target.value="";return}for(const f of files){if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>8*1024*1024){alert("فقط JPG، PNG یا WEBP تا حجم ۸ مگابایت پذیرفته می‌شود.");continue}try{const blob=await compress(f);photos.push({blob,url:URL.createObjectURL(blob)})}catch(err){alert(err.message)}}renderPreviews();e.target.value=""});$("#previews").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){const p=photos.splice(Number(b.dataset.remove),1)[0];URL.revokeObjectURL(p.url);renderPreviews()}});$("#ads").addEventListener("click",e=>{if(e.target.closest("a"))return;const cmp=e.target.closest("[data-compare]");if(cmp){e.stopPropagation();toggleCompare(cmp.dataset.compare);return}const fav=e.target.closest("[data-fav]");if(fav){const id=fav.dataset.fav;favorites.has(id)?favorites.delete(id):favorites.add(id);if(favorites.has(id))window.__trackAnalyticsEvent?.("favorite",id,{action_label:"افزودن به علاقه‌مندی"});localStorage.setItem("nm_favorites",JSON.stringify([...favorites]));render();return}const card=e.target.closest("[data-id]");if(card){const a=ads.find(x=>x.id===card.dataset.id);if(a)showDetails(a)}});$("#search").onclick=render;$("#q").oninput=render;$("#refresh").onclick=loadAds;$("#recentFilter")&&( $("#recentFilter").textContent="◷ بازدیدهای اخیر ("+recentIds.length.toLocaleString("fa-IR")+")");$("#compareOpen")?.addEventListener("click",openCompare);$("#compareClear")?.addEventListener("click",()=>{compareIds=[];localStorage.removeItem("nm_compare");render()});$("#compareContent")?.addEventListener("click",e=>{const b=e.target.closest("[data-compare-remove]");if(b){toggleCompare(b.dataset.compareRemove);openCompare()}});$("#new").onclick=openPostForm;$("#postNext").addEventListener("click",()=>changePostStep(1));$("#postBack").addEventListener("click",()=>changePostStep(-1));$("#postDescription").addEventListener("input",e=>$("#descriptionCount").textContent=e.target.value.length.toLocaleString("fa-IR"));$("#favoriteFilter").onclick=()=>{favoritesOnly=!favoritesOnly;recentOnly=false;$("#recentFilter")?.classList.remove("active");$("#favoriteFilter").classList.toggle("active",favoritesOnly);render()};$("#recentFilter")?.addEventListener("click",()=>{recentOnly=!recentOnly;favoritesOnly=false;$("#favoriteFilter").classList.remove("active");$("#recentFilter").classList.toggle("active",recentOnly);render()});["minPrice","maxPrice","areaFilter"].forEach(id=>$("#"+id).addEventListener("input",render));document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{if(b.dataset.close==="formModal"){closePostForm();return}const modal=$("#"+b.dataset.close);modal?.classList.remove("show");modal?.setAttribute("aria-hidden","true")});document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{sort=b.dataset.sort;document.querySelectorAll("[data-sort]").forEach(x=>x.classList.toggle("active",x===b));render()});$("#formModal").addEventListener("click",e=>{if(e.target.id==="formModal")closePostForm()});addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#install").hidden=false});$("#install").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null}};if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=99").catch(()=>{}));const initialCategory=new URLSearchParams(location.search).get("category");if(C.some(([name])=>name===initialCategory))active=initialCategory;categories();renderFields();loadAds().then(()=>{const deep=new URLSearchParams(location.search).get("ad");if(!deep)return;const a=ads.find(x=>String(x.id)===deep);if(a)showDetails(a)});
 
 $("#accountButton").onclick=()=>{$("#accountModal").classList.add("show");$("#accountModal").setAttribute("aria-hidden","false");updateAccountUI()};
 $("#myAdsButton").onclick=showMyAds;
@@ -400,6 +400,8 @@ async function markMineSold(id){
  try{await sb("rpc/mark_own_ad_sold",{method:"POST",body:JSON.stringify({p_ad_id:id})});await showMyAds();await loadAds()}catch(e){alert("ثبت وضعیت فروخته‌شده انجام نشد: "+e.message)}
 }
 function showDetails(a){
+ window.__analyticsCurrentAdId=a.id;
+ window.__trackAnalyticsEvent?.("ad_view",a.id,{action_label:"مشاهده جزئیات آگهی"});
  const imgs=safeImages(a),gallery=imgs.length?'<div class="gallery">'+imgs.map(p=>'<img loading="lazy" src="'+esc(photoUrl(p))+'" alt="'+esc(a.title)+'">').join("")+'</div>':'<div class="photo detail-placeholder"><div class="photo-empty"><span>'+esc(a.icon||"📦")+'</span><small>تصویری ثبت نشده</small></div></div>';
  const details=a.details&&typeof a.details==="object"?Object.entries(a.details).filter(x=>x[1]).map(([k,v])=>'<div class="detailitem"><b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>').join(""):"";
  const phone=digits(a.phone).replace(/\D/g,""),validPhone=/^09\d{9}$/.test(phone)&&(a.source!=="divar"||a.contact_consent===true),isOwner=session?.user?.id&&a.owner_id===session.user.id;
@@ -614,14 +616,65 @@ if(pushParams.get("openMessages")==="1"){
   document.querySelector("#ads")?.scrollIntoView({behavior:"smooth",block:"start"});
  });
 
-/* Anonymous first-party analytics; no IP, phone, account ID or search text is stored. */
-const analyticsSession=(()=>{try{let v=localStorage.getItem("nm_analytics_session");if(!v){v=crypto.randomUUID();localStorage.setItem("nm_analytics_session",v)}return v}catch(_){return null}})();
-function trackEvent(type,adId=null){if(!analyticsSession)return;fetch(SB_URL+"/rest/v1/rpc/track_analytics_event",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_event_type:type,p_ad_id:adId,p_session_id:analyticsSession}),keepalive:true}).catch(()=>{})}
-trackEvent("page_view");setInterval(()=>trackEvent("heartbeat"),60000);
-document.addEventListener("click",e=>{const tel=e.target.closest('a[href^="tel:"]'),wa=e.target.closest('a[href*="wa.me/"]');if(tel||wa){const id=e.target.closest(".ad")?.dataset?.id||window.__analyticsCurrentAdId;if(id)trackEvent(tel?"contact_click":"whatsapp_click",id)}});
-const analyticsSearch=document.querySelector("#q");if(analyticsSearch)analyticsSearch.addEventListener("keydown",e=>{if(e.key==="Enter"&&analyticsSearch.value.trim())trackEvent("search")});
-
-})();
+/* Anonymous first-party analytics: pseudonymous visitor/session IDs, no IP, names, phone numbers or search text. */
+const analyticsVisitor=(()=>{try{let v=localStorage.getItem("nm_analytics_visitor")||localStorage.getItem("nm_analytics_session");if(!v)v=crypto.randomUUID();localStorage.setItem("nm_analytics_visitor",v);return v}catch(_){return null}})();
+const analyticsSession=(()=>{try{let v=sessionStorage.getItem("nm_analytics_session");if(!v){v=crypto.randomUUID();sessionStorage.setItem("nm_analytics_session",v)}return v}catch(_){return analyticsVisitor}})();
+const analyticsUA=navigator.userAgent||"";
+const analyticsDevice=/iPad|Tablet/i.test(analyticsUA)?"tablet":/Mobi|Android/i.test(analyticsUA)?"mobile":"desktop";
+const analyticsBrowser=/SamsungBrowser/i.test(analyticsUA)?"Samsung Internet":/Edg\//i.test(analyticsUA)?"Edge":/Firefox\//i.test(analyticsUA)?"Firefox":/Chrome\//i.test(analyticsUA)?"Chrome":/Safari\//i.test(analyticsUA)?"Safari":"Other";
+const analyticsOS=/Android/i.test(analyticsUA)?"Android":/iPhone|iPad|iPod/i.test(analyticsUA)?"iOS":/Windows/i.test(analyticsUA)?"Windows":/Mac OS/i.test(analyticsUA)?"macOS":/Linux/i.test(analyticsUA)?"Linux":"Other";
+function trackEvent(type,adId=null,extra={}) {
+ if(!analyticsSession)return;
+ let referrer="";
+ try{referrer=document.referrer?new URL(document.referrer).hostname:""}catch(_){}
+ const body={
+  p_event_type:type,p_ad_id:adId,p_session_id:analyticsSession,p_visitor_id:analyticsVisitor||analyticsSession,
+  p_page_path:location.pathname,p_page_title:document.title,p_referrer_host:referrer,
+  p_device_type:analyticsDevice,p_browser:analyticsBrowser,p_os:analyticsOS,
+  p_viewport_width:window.innerWidth,p_viewport_height:window.innerHeight,
+  p_action_label:extra.action_label||null,p_metadata:extra.metadata||{}
+ };
+ fetch(SB_URL+"/rest/v1/rpc/track_analytics_event_v2",{
+  method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},
+  body:JSON.stringify(body),keepalive:true
+ }).catch(()=>{});
+}
+window.__trackAnalyticsEvent=trackEvent;
+trackEvent("page_view",null,{action_label:"بارگذاری صفحه"});
+setInterval(()=>trackEvent("heartbeat",null,{action_label:"حضور در سایت"}),60000);
+document.addEventListener("click",e=>{
+ const target=e.target instanceof Element?e.target:e.target?.parentElement;
+ if(!target)return;
+ const tel=target.closest('a[href^="tel:"]'),wa=target.closest('a[href*="wa.me/"]');
+ if(tel||wa){
+  const id=target.closest(".ad")?.dataset?.id||window.__analyticsCurrentAdId||null;
+  if(id)trackEvent(tel?"contact_click":"whatsapp_click",id,{action_label:tel?"کلیک روی تماس":"کلیک روی واتساپ"});
+  return;
+ }
+ const cat=target.closest("[data-cat]");
+ if(cat){trackEvent("category_click",null,{action_label:"انتخاب دسته",metadata:{category:String(cat.dataset.cat||"").slice(0,60)}});return;}
+ if(target.closest("#new")){trackEvent("post_form_open",null,{action_label:"باز کردن ثبت آگهی"});return;}
+ if(target.closest("#accountButton,#myAdsButton")){trackEvent("account_open",null,{action_label:"باز کردن حساب کاربری"});return;}
+ if(target.closest("#search")){trackEvent("search",null,{action_label:"اجرای جست‌وجو"});return;}
+ if(target.closest("#shareAd")){trackEvent("share_click",window.__analyticsCurrentAdId||null,{action_label:"اشتراک‌گذاری آگهی"});return;}
+ if(target.closest("#reportAd")){trackEvent("report_open",window.__analyticsCurrentAdId||null,{action_label:"باز کردن گزارش آگهی"});return;}
+ if(target.closest("#startChat")){trackEvent("chat_open",window.__analyticsCurrentAdId||null,{action_label:"شروع گفت‌وگو"});return;}
+ const sort=target.closest("[data-sort]");
+ if(sort){trackEvent("sort_change",null,{action_label:"تغییر مرتب‌سازی"});return;}
+ const compare=target.closest("[data-compare]");
+ if(compare){trackEvent("compare_add",null,{action_label:"مقایسه آگهی"});return;}
+ const accountAction=target.closest("[data-account-action]");
+ if(accountAction){trackEvent("account_action",null,{action_label:"اقدام در حساب کاربری",metadata:{action:String(accountAction.dataset.accountAction||"").slice(0,40)}});return;}
+ if(target.closest("nav a,nav button,.bottom-nav a,.bottom-nav button,[data-nav]"))trackEvent("nav_click",null,{action_label:"کلیک ناوبری"});
+});
+["#minPrice","#maxPrice","#areaFilter"].forEach(sel=>{
+ const el=document.querySelector(sel);
+ el?.addEventListener("change",()=>trackEvent("filter_change",null,{action_label:"تغییر فیلتر",metadata:{filter:sel.slice(1)}}));
+});
+const analyticsSearch=document.querySelector("#q");
+if(analyticsSearch)analyticsSearch.addEventListener("keydown",e=>{
+ if(e.key==="Enter"&&analyticsSearch.value.trim())trackEvent("search",null,{action_label:"جست‌وجو با کلید Enter"});
+});
 
 
 /* Private native-app admin shortcut: seven quick taps on the brand. */
