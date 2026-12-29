@@ -643,6 +643,34 @@ function trackEvent(type,adId=null,extra={}) {
 window.__trackAnalyticsEvent=trackEvent;
 trackEvent("page_view",null,{action_label:"بارگذاری صفحه"});
 setInterval(()=>trackEvent("heartbeat",null,{action_label:"حضور در سایت"}),60000);
+const seenAdImpressions=new Set(),impressionTimers=new WeakMap();
+const adsRoot=document.querySelector("#ads");
+if(adsRoot&&"IntersectionObserver" in window){
+ const impressionObserver=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{
+   const card=entry.target,id=card.dataset.id;
+   if(!id||seenAdImpressions.has(id)){impressionObserver.unobserve(card);return;}
+   if(entry.isIntersecting&&entry.intersectionRatio>=0.5){
+    if(!impressionTimers.has(card))impressionTimers.set(card,setTimeout(()=>{
+     impressionTimers.delete(card);
+     if(!card.isConnected||seenAdImpressions.has(id))return;
+     seenAdImpressions.add(id);
+     trackEvent("ad_impression",id,{action_label:"نمایش کارت آگهی"});
+     impressionObserver.unobserve(card);
+    },1000));
+   }else{
+    const timer=impressionTimers.get(card);
+    if(timer){clearTimeout(timer);impressionTimers.delete(card);}
+   }
+  });
+ },{threshold:[0,0.5]});
+ const observeAdCards=()=>adsRoot.querySelectorAll(".ad[data-id]").forEach(card=>{
+  if(card.dataset.analyticsObserved==="1")return;
+  card.dataset.analyticsObserved="1";impressionObserver.observe(card);
+ });
+ observeAdCards();
+ new MutationObserver(observeAdCards).observe(adsRoot,{childList:true,subtree:true});
+}
 document.addEventListener("click",e=>{
  const target=e.target instanceof Element?e.target:e.target?.parentElement;
  if(!target)return;
