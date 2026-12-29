@@ -22,7 +22,10 @@ const bootstrap = fs.readFileSync(
 assert(bootstrap.includes("create table if not exists public.ads"), "Live bootstrap is missing the ads table.");
 assert(bootstrap.includes("private.ad_submission_rate_limits"), "Live bootstrap is missing private anti-spam tables.");
 assert(bootstrap.includes("public.submit_ad_guarded"), "Live bootstrap is missing the guarded submission RPC.");
-assert(!/grant execute on function submit_ad\\([^;]+\\) to "anon", "authenticated"/i.test(bootstrap), "Legacy unguarded submit_ad RPC must not be granted to client roles.");
+assert(!bootstrap.includes('grant execute on function submit_ad(text,text,text,text,text,text,text,text,jsonb) to "anon", "authenticated";'), "Legacy JSONB submit_ad RPC must not be granted to client roles.");
+assert(!bootstrap.includes('grant execute on function submit_ad(text,text,text,text,text,text,text,text) to "anon", "authenticated";'), "Legacy submit_ad RPC must not be granted to client roles.");
+const legacyLockdown = fs.readFileSync(path.join(process.cwd(), "supabase/migrations/20261229_lock_legacy_submit_ad_rpc.sql"), "utf8");
+assert(legacyLockdown.includes("revoke execute on function public.submit_ad"), "Legacy submit RPC lockdown migration is missing.");
 assert(bootstrap.includes("public.dispatch_ad_message_webpush"), "Live bootstrap is missing the Web Push trigger function.");
 assert(bootstrap.includes("create extension if not exists pg_net"), "Live bootstrap is missing pg_net.");
 assert(bootstrap.includes("create extension if not exists supabase_vault"), "Live bootstrap is missing Vault.");
