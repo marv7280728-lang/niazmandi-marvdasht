@@ -153,6 +153,16 @@ Deno.serve(async (req: Request) => {
       return Response.json({ success: true, subscribed: false }, { headers: cors });
     }
 
+    if (body?.action === "health") {
+      const supplied = req.headers.get("x-webhook-secret") || "";
+      if (!equalSecret(supplied, config.webhook_secret)) {
+        return Response.json({ error: "Unauthorized" }, { status: 401, headers: cors });
+      }
+      const keys = await webpush.importVapidKeys(vapidJwk(config.vapid_public, config.vapid_private), { extractable: false });
+      await webpush.ApplicationServer.new({ contactInformation: config.subject, vapidKeys: keys });
+      return Response.json({ success: true, vapid_ready: true }, { headers: cors });
+    }
+
     if (body?.action === "deliver") {
       const supplied = req.headers.get("x-webhook-secret") || "";
       if (!equalSecret(supplied, config.webhook_secret)) {
