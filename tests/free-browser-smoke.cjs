@@ -64,13 +64,26 @@ assert(
       return !text.includes("در حال اتصال") && !text.includes("در حال دریافت");
     }, { timeout: 45000 });
 
-    assert(await desktop.locator("h1").filter({ hasText: "هرچی می‌خوای" }).count() === 1, "Main Persian heading is missing.");
+    assert(await desktop.locator("h1").filter({ hasText: "نیازمندی‌های مرودشت؛ بازار آگهی‌های محلی" }).count() === 1, "Main Persian heading is missing.");
+    assert(await desktop.locator(".seo-category-nav a").count() === 9, "Static SEO category links are missing.");
+    assert(await desktop.locator("#shareSiteNative").count() === 1, "Native site sharing button is missing.");
+    assert(await desktop.locator("#loadMoreAds").count() === 1, "Progressive ad loading button is missing.");
     assert(await desktop.locator("#cats .cat").count() >= 10, "Category buttons did not render.");
     const connection = (await desktop.locator("#connection").innerText()).trim();
     assert(!connection.includes("خطای دریافت آگهی"), "Ads API failed: " + connection);
     const initialCards = await desktop.locator("#ads .ad").count();
-    assert(initialCards > 0, "No approved listing cards rendered. Status: " + connection);
-    report.push("Homepage: HTTP 200; " + initialCards + " listing cards rendered.");
+    assert(initialCards > 0 && initialCards <= 24, "Initial listing render should show between 1 and 24 cards. Status: " + connection + "; cards: " + initialCards);
+    const loadMore = desktop.locator("#loadMoreAds");
+    if (await loadMore.isVisible()) {
+      await loadMore.click();
+      await desktop.waitForFunction(before => document.querySelectorAll("#ads .ad").length > before, initialCards);
+      const expandedCards = await desktop.locator("#ads .ad").count();
+      assert(expandedCards <= initialCards + 24, "Load more rendered too many cards: " + expandedCards);
+      report.push("Progressive listing render: " + initialCards + " initial cards, " + expandedCards + " after load more.");
+    } else {
+      report.push("Progressive listing render: " + initialCards + " cards; no additional page available.");
+    }
+    report.push("Homepage: HTTP 200; static SEO links and native sharing available.");
 
     const desktopNavGeometry = await desktop.locator("#bottomNav").evaluate(nav => {
       const r = nav.getBoundingClientRect();
