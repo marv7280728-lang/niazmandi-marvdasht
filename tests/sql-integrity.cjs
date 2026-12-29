@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const path = require("node:path");
 const assert = require("node:assert/strict");
 
 const antiSpamMigration = fs.readFileSync(
