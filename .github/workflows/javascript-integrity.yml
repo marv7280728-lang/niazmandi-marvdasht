@@ -29,6 +29,16 @@ jobs:
           node --check discovery.js
           node --check vendor/fuse.min.js
           node --check vendor/qrcode.min.js
+      - name: Smoke-test fuzzy Persian search
+        run: |
+          node - <<'NODE'
+          const Fuse = require('./vendor/fuse.min.js');
+          const normalize = value => String(value).normalize('NFKC').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u064B-\u065F\u0670]/g, '').replace(/[\u200c\u200d\u200e\u200f]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+          const index = new Fuse([{ title: normalize('آپارتمان دوخوابه در مرودشت') }], { keys: ['title'], threshold: 0.42, ignoreLocation: true, minMatchCharLength: 2 });
+          const hits = index.search(normalize('اپارتمان دوخوابه'));
+          if (!hits.length) throw new Error('Persian typo-tolerant search smoke test failed');
+          console.log('Persian fuzzy search smoke test passed');
+          NODE
       - name: Check required public assets
         run: |
           test -s index.html
