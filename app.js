@@ -176,6 +176,11 @@ let categoryFilterValues={};
 let savedSearches=JSON.parse(localStorage.getItem("nm_saved_searches")||"[]");
 let activeConversation=null;
 let activeChatAdTitle="";
+let inboxRows=[];
+let inboxFilter="all";
+let inboxTimer=null;
+let chatTimer=null;
+let chatRefreshBusy=false;
 function renderCategoryFilters(){
  const host=$("#categoryFilterFields"); if(!host)return;
  const fields=FIELDS[active]||[];
@@ -287,30 +292,54 @@ function showDetails(a){
  $("#shareAd").onclick=async()=>{const url=location.origin+location.pathname+"?ad="+encodeURIComponent(a.id);if(navigator.share){try{await navigator.share({title:a.title,text:a.description||"آگهی در نیازمندی مرودشت",url})}catch(_){}}else{try{await navigator.clipboard.writeText(url);alert("لینک آگهی کپی شد.")}catch(_){alert(url)}}};
 }
 
+function faMessageTime(value){if(!value)return "";const d=new Date(value);if(Number.isNaN(d.getTime()))return "";return new Intl.DateTimeFormat("fa-IR",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}).format(d)}
+function setUnreadBadge(count){const n=Math.max(0,Number(count)||0),label=n>99?"۹۹+":n.toLocaleString("fa-IR");for(const el of [$("#messagesUnreadBadge"),$("#navMessagesBadge")]){if(!el)continue;el.textContent=label;el.hidden=n===0}const total=$("#unreadCount");if(total)total.textContent=n.toLocaleString("fa-IR")}
+function conversationPreview(c){const m=c.latestMessage;return m?((m.sender_id===session?.user?.id?"شما: ":"")+m.body):"شروع گفت‌وگو؛ اولین پیام را بفرست."}
+function renderConversations(){
+ const host=$("#conversationList");if(!host)return;
+ const q=($("#conversationSearch")?.value||"").trim().toLocaleLowerCase("fa");
+ const rows=inboxRows.filter(c=>{if(inboxFilter==="unread"&&!(c.unreadCount>0))return false;const ad=c.ads||{};return !q||[ad.title||"",conversationPreview(c),ad.seller||""].join(" ").toLocaleLowerCase("fa").includes(q)});
+ setUnreadBadge(inboxRows.reduce((n,c)=>n+(c.unreadCount||0),0));
+ host.innerHTML=rows.length?rows.map(c=>{
+  const ad=c.ads||{},peer=c.buyer_id===session.user.id?(ad.seller||"فروشنده آگهی"):"خریدار آگهی",image=safeImages(ad)[0],avatar=image?'<img src="'+esc(photoUrl(image))+'" alt="">':'<span>'+esc((peer.trim()[0]||"گ"))+'</span>',unread=Number(c.unreadCount||0),latest=c.latestMessage;
+  return '<button type="button" class="conversation-card '+(unread?"has-unread":"")+'" data-open-chat="'+esc(c.id)+'" data-chat-title="'+esc(ad.title||"گفت‌وگو")+'" data-peer="'+esc(peer)+'"><span class="conversation-avatar">'+avatar+'</span><span class="conversation-main"><span class="conversation-topline"><b>'+esc(peer)+'</b><time>'+esc(faMessageTime(latest?.created_at||c.last_message_at))+'</time></span><strong>'+esc(ad.title||"گفت‌وگوی آگهی")+'</strong><span class="conversation-preview">'+esc(conversationPreview(c))+'</span></span><span class="conversation-side">'+(unread?'<i class="conversation-unread">'+(unread>99?"۹۹+":unread.toLocaleString("fa-IR"))+'</i>':'<i class="conversation-readmark">✓</i>')+'<span class="conversation-arrow">‹</span></span></button>';
+ }).join(""):'<div class="messages-empty"><span class="messages-empty-icon">✉</span><b>'+(q?"گفتگویی پیدا نشد":inboxFilter==="unread"?"پیام خوانده‌نشده‌ای نداری":"هنوز گفت‌وگویی نداری")+'</b><p>'+(q?"عبارت دیگری جست‌وجو کن.":"از صفحه جزئیات یک آگهی، گزینه «ارسال پیام» را بزن تا گفتگو شروع شود.")+'</p></div>';
+}
 async function loadConversations(){
  if(!session?.access_token){$("#accountModal").classList.add("show");return}
- $("#conversationList").textContent="در حال دریافت پیام‌ها…";$("#messagesModal").classList.add("show");
+ $("#messagesModal").classList.add("show");$("#messagesModal").setAttribute("aria-hidden","false");
+ $("#conversationList").innerHTML='<div class="messages-loading">در حال دریافت گفتگوها…</div>';
  try{
-  const uid=session.user.id,rows=await sb("ad_conversations?select=id,ad_id,buyer_id,seller_id,last_message_at,ads(title)&or=(buyer_id.eq."+uid+",seller_id.eq."+uid+")&order=last_message_at.desc&limit=50");
-  $("#conversationList").innerHTML=rows.length?rows.map(c=>'<article class="mine"><b>'+esc(c.ads?.title||"گفت‌وگوی آگهی")+'</b><small>'+new Date(c.last_message_at).toLocaleString("fa-IR")+'</small><button class="secondary" data-open-chat="'+esc(c.id)+'" data-chat-title="'+esc(c.ads?.title||"گفت‌وگو")+'">بازکردن گفت‌وگو</button></article>').join(""):"هنوز گفت‌وگویی ندارید.";
- }catch(e){$("#conversationList").textContent=e.message.includes("دوباره وارد حساب شوید")?e.message:"دریافت پیام‌ها ناموفق بود: "+e.message}
+  const uid=session.user.id,rows=await sb("ad_conversations?select=id,ad_id,buyer_id,seller_id,last_message_at,ads(title,price,area,image_paths,seller)&or=(buyer_id.eq."+uid+",seller_id.eq."+uid+")&order=last_message_at.desc&limit=50");
+  let messages=[];if(rows.length){const ids=rows.map(c=>c.id);messages=await sb("ad_messages?select=id,conversation_id,sender_id,body,created_at,read_at&conversation_id=in.("+ids.join(",")+")&order=created_at.desc&limit=1000")}
+  const map=new Map();for(const m of messages){let x=map.get(m.conversation_id);if(!x){x={latestMessage:m,unreadCount:0};map.set(m.conversation_id,x)}if(m.sender_id!==uid&&!m.read_at)x.unreadCount++}
+  inboxRows=rows.map(c=>({...c,...(map.get(c.id)||{latestMessage:null,unreadCount:0})}));renderConversations();
+  clearInterval(inboxTimer);inboxTimer=setInterval(()=>{if(document.visibilityState==="visible"&&$("#messagesModal")?.classList.contains("show"))loadConversationsQuietly()},20000);
+ }catch(e){$("#conversationList").innerHTML='<div class="messages-error">دریافت گفتگوها ناموفق بود.<small>'+esc(e.message)+'</small><button type="button" class="secondary" id="retryConversations">تلاش دوباره</button></div>'}
 }
-async function openChat(id,title){
- activeConversation=id;activeChatAdTitle=title||"گفت‌وگو";$("#chatTitle").textContent=activeChatAdTitle;$("#chatModal").classList.add("show");await refreshChat();
+async function loadConversationsQuietly(){
+ if(!session?.access_token||!$("#messagesModal")?.classList.contains("show"))return;
+ try{const uid=session.user.id,rows=await sb("ad_conversations?select=id,ad_id,buyer_id,seller_id,last_message_at,ads(title,price,area,image_paths,seller)&or=(buyer_id.eq."+uid+",seller_id.eq."+uid+")&order=last_message_at.desc&limit=50");let messages=[];if(rows.length){const ids=rows.map(c=>c.id);messages=await sb("ad_messages?select=id,conversation_id,sender_id,body,created_at,read_at&conversation_id=in.("+ids.join(",")+")&order=created_at.desc&limit=1000")}const map=new Map();for(const m of messages){let x=map.get(m.conversation_id);if(!x){x={latestMessage:m,unreadCount:0};map.set(m.conversation_id,x)}if(m.sender_id!==uid&&!m.read_at)x.unreadCount++}inboxRows=rows.map(c=>({...c,...(map.get(c.id)||{latestMessage:null,unreadCount:0})}));renderConversations()}catch(_){}
+}
+async function openChat(id,title,adId=null,peer=""){
+ activeConversation=id;activeChatAdTitle=title||"گفت‌وگو";
+ $("#chatTitle").textContent=peer||"گفت‌وگو";$("#chatSubtitle").textContent=peer?"گفت‌وگوی امن با "+peer:"گفت‌وگوی مربوط به آگهی";$("#chatAvatar").textContent=(peer||"گ")[0]||"گ";$("#chatAdTitle").textContent=activeChatAdTitle;
+ $("#chatModal").classList.add("show");$("#chatModal").setAttribute("aria-hidden","false");$("#messagesModal").classList.remove("show");$("#messagesModal").setAttribute("aria-hidden","true");
+ await refreshChat();clearInterval(chatTimer);chatTimer=setInterval(()=>{if(document.visibilityState==="visible"&&$("#chatModal")?.classList.contains("show"))refreshChat()},7000);
 }
 async function refreshChat(){
- if(!activeConversation)return;
- try{
-  const rows=await sb("ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+encodeURIComponent(activeConversation)+"&order=created_at.asc&limit=100");
-  $("#chatMessages").innerHTML=rows.map(m=>'<div class="chat-bubble '+(m.sender_id===session.user.id?"mine-bubble":"their-bubble")+'"><p>'+esc(m.body)+'</p><small>'+new Date(m.created_at).toLocaleString("fa-IR")+'</small></div>').join("")||'<div class="empty">اولین پیام این گفت‌وگو را ارسال کنید.</div>';
-  $("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
-  await sb("rpc/mark_ad_messages_read",{method:"POST",body:JSON.stringify({p_conversation_id:activeConversation})}).catch(()=>{});
- }catch(e){$("#chatMessages").textContent="دریافت پیام‌ها ناموفق بود: "+e.message}
+ if(!activeConversation||chatRefreshBusy)return;chatRefreshBusy=true;
+ try{const host=$("#chatMessages"),nearBottom=host.scrollHeight-host.scrollTop-host.clientHeight<100,rows=await sb("ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+encodeURIComponent(activeConversation)+"&order=created_at.asc&limit=200");
+ host.innerHTML=rows.map(m=>'<article class="chat-message '+(m.sender_id===session.user.id?"outgoing":"incoming")+'"><p>'+esc(m.body)+'</p><footer><time>'+esc(faMessageTime(m.created_at))+'</time>'+(m.sender_id===session.user.id?'<span class="message-status '+(m.read_at?"seen":"sent")+'">'+(m.read_at?"✓✓ دیده شد":"✓ ارسال شد")+'</span>':'')+'</footer></article>').join("")||'<div class="messages-empty chat-first-message"><span class="messages-empty-icon">✦</span><b>گفتگو را شروع کنید</b><p>با یک پیام کوتاه و محترمانه شروع کن.</p></div>';
+ if(nearBottom)host.scrollTop=host.scrollHeight;await sb("rpc/mark_ad_messages_read",{method:"POST",body:JSON.stringify({p_conversation_id:activeConversation})}).catch(()=>{});
+ }catch(e){$("#chatMessages").innerHTML='<div class="messages-error">دریافت پیام‌ها ناموفق بود.<small>'+esc(e.message)+'</small><button type="button" class="secondary" id="retryChat">تلاش دوباره</button></div>'}
+ finally{chatRefreshBusy=false}
 }
 async function sendChat(e){
- e.preventDefault();const body=e.currentTarget.elements.body.value.trim();if(!body)return;
- const b=e.currentTarget.querySelector("button");b.disabled=true;
- try{await sb("rpc/send_ad_message",{method:"POST",body:JSON.stringify({p_conversation_id:activeConversation,p_body:body})});e.currentTarget.reset();await refreshChat()}catch(err){alert("ارسال پیام ناموفق بود: "+err.message)}finally{b.disabled=false}
+ e.preventDefault();const form=e.currentTarget,field=form.elements.body,body=field.value.trim();if(!body||!activeConversation)return;
+ const b=form.querySelector("button[type=submit]");b.disabled=true;
+ try{await sb("rpc/send_ad_message",{method:"POST",body:JSON.stringify({p_conversation_id:activeConversation,p_body:body})});form.reset();field.style.height="auto";await refreshChat()}
+ catch(err){alert("ارسال پیام ناموفق بود: "+err.message)}finally{b.disabled=false;field.focus()}
 }
 async function submitReport(e){
  e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));
@@ -326,14 +355,22 @@ $("#myAdsList")?.addEventListener("click",e=>{const edit=e.target.closest("[data
 $("#editCategory")?.addEventListener("change",()=>{$("#editDynamicFields").innerHTML=(FIELDS[$("#editCategory").value]||[]).map(fieldMarkup).join("");updateVehicleModelOptions($("#editDynamicFields"))});
 $("#editAdForm")?.addEventListener("submit",saveEditAd);
 $("#reportForm")?.addEventListener("submit",submitReport);
-$("#accountButton")?.insertAdjacentHTML("afterend",'<button id="messagesButton" class="chip" hidden>پیام‌ها</button>');
+$("#accountButton")?.insertAdjacentHTML("afterend",'<button id="messagesButton" class="chip message-top-button" hidden><span>پیام‌ها</span><i id="messagesUnreadBadge" class="top-unread" hidden>0</i></button>');
 $("#messagesButton")?.addEventListener("click",loadConversations);
-$("#conversationList")?.addEventListener("click",e=>{const b=e.target.closest("[data-open-chat]");if(b)openChat(b.dataset.openChat,b.dataset.chatTitle)});
+$("#conversationList")?.addEventListener("click",e=>{const b=e.target.closest("[data-open-chat]");if(b)openChat(b.dataset.openChat,b.dataset.chatTitle,null,b.dataset.peer)});
+$("#conversationSearch")?.addEventListener("input",renderConversations);
+$("#messagesModal")?.addEventListener("click",e=>{const f=e.target.closest("[data-inbox-filter]");if(f){inboxFilter=f.dataset.inboxFilter;document.querySelectorAll("[data-inbox-filter]").forEach(x=>x.classList.toggle("active",x===f));renderConversations()}if(e.target.id==="retryConversations")loadConversations()});
+$("#chatBack")?.addEventListener("click",()=>{clearInterval(chatTimer);activeConversation=null;$("#chatModal").classList.remove("show");$("#chatModal").setAttribute("aria-hidden","true");loadConversations()});
+$("#chatModal")?.addEventListener("click",e=>{if(e.target.id==="retryChat")refreshChat()});
 $("#chatForm")?.addEventListener("submit",sendChat);
-$("#chatMessages")?.addEventListener("click",()=>{});
+$("#chatForm textarea")?.addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,120)+"px"});
+$("#chatForm textarea")?.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#chatForm").requestSubmit()}});
+$("#quickReplies")?.addEventListener("click",e=>{const b=e.target.closest("[data-quick-reply]");if(!b)return;const field=$("#chatForm textarea");field.value=(field.value?field.value+" ":"")+b.dataset.quickReply;field.focus();field.dispatchEvent(new Event("input",{bubbles:true}))});
+$("#chatModal [data-close]")?.addEventListener("click",()=>{clearInterval(chatTimer);activeConversation=null;$("#chatModal").setAttribute("aria-hidden","true")});
+$("#messagesModal [data-close]")?.addEventListener("click",()=>{clearInterval(inboxTimer);$("#messagesModal").setAttribute("aria-hidden","true")});
 $("#photos")?.form?.addEventListener("submit",e=>{if(photos.length&&!session?.access_token){e.preventDefault();e.stopImmediatePropagation();alert("برای بارگذاری تصویر، ابتدا با حساب رایگان وارد شوید. ثبت آگهی بدون تصویر همچنان آزاد است.");$("#accountModal").classList.add("show")}},true);
 const oldUpdateAccountUI=updateAccountUI;
-updateAccountUI=function(){oldUpdateAccountUI();const b=$("#messagesButton");if(b)b.hidden=!session?.access_token};
+updateAccountUI=function(){oldUpdateAccountUI();const b=$("#messagesButton");if(b)b.hidden=!session?.access_token;if(!session?.access_token){setUnreadBadge(0);inboxRows=[];clearInterval(inboxTimer);clearInterval(chatTimer)}};
 renderCategoryFilters();savedSearchRefresh();updateAccountUI();
 
 
