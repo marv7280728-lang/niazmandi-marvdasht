@@ -18,6 +18,7 @@
 - honeypot مخفی و حداقل زمان تکمیل فرم ۲ ثانیه؛ frontend به RPC جدید `submit_ad_guarded` متصل شد.
 - کلیدهای IP به‌صورت hash salted ذخیره می‌شوند؛ IP خام در جدول ثبت نمی‌شود. جدول شمارنده در schema خصوصی با RLS فعال و بدون دسترسی نقش‌های anon/authenticated نگهداری می‌شود.
 - مهاجرت اعمال‌شده روی دیتابیس زنده: `supabase/migrations/20261229_free_ad_submission_antispam.sql`.
+- مهاجرت قفل‌کردن RPCهای قدیمی: `supabase/migrations/20261229_lock_legacy_submit_ad_rpc.sql`؛ دسترسی anon/authenticated به دو overload قدیمی `submit_ad` لغو شده است.
 - فایل‌های راستی‌آزمایی: `verify_audit_alignment.sql` و `verify_antispam.sql`.
 
 ## سیاست اطلاعات تماس دیوار
