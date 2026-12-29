@@ -9,13 +9,14 @@ const kotlin = fs.readFileSync(
   "android/app/src/main/java/ir/marvdasht/niazmandi/MainActivity.kt",
   "utf8"
 );
+const slash = String.fromCharCode(92);
 
 assert.ok(
-  migration.includes("[A-Za-z0-9_-]+\\\\.(webp|jpg|jpeg|png)"),
+  migration.includes(`[A-Za-z0-9_-]+\u0024{slash}.(webp|jpg|jpeg|png)`),
   "The corrected image path regex must contain exactly one backslash before the dot."
 );
 assert.ok(
-  !migration.includes("[A-Za-z0-9_-]+\\\\\\\\.(webp|jpg|jpeg|png)"),
+  !migration.includes(`[A-Za-z0-9_-]+\u0024{slash}\u0024{slash}.(webp|jpg|jpeg|png)`),
   "The broken doubled-backslash regex must not return."
 );
 assert.ok(
