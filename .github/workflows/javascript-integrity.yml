@@ -178,6 +178,7 @@ jobs:
           test -s supabase/verify_antispam.sql
           test -s supabase/bootstrap/000_live_app_schema.sql
           test -s supabase/bootstrap/README.md
+          test -s tests/anti-spam-api-smoke.cjs
           test -s supabase/config.toml
           grep -q 'AD_RATE_LIMITED' supabase/migrations/20261229_free_ad_submission_antispam.sql
           grep -q 'AD_SUBMISSION_REJECTED' supabase/migrations/20261229_free_ad_submission_antispam.sql
@@ -199,6 +200,8 @@ jobs:
           if (hits.length) throw new Error('Legacy Cloudflare host found in SEO files: ' + hits.join(', '));
           console.log('Primary SEO metadata contains no legacy Cloudflare host.');
           NODE
+      - name: Live Supabase anti-spam RPC integration
+        run: node tests/anti-spam-api-smoke.cjs
       - name: Set up Deno for Edge Function validation
         uses: denoland/setup-deno@v2
         with:
