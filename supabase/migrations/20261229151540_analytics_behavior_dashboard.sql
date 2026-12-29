@@ -165,8 +165,6 @@ begin
           max(e.os) as os,
           (array_agg(e.referrer_host order by e.created_at asc) filter (where e.referrer_host is not null))[1] as referrer_host,
           (array_agg(e.page_path order by e.created_at asc) filter (where e.page_path is not null))[1] as landing_path,
-          max(e.viewport_width) as viewport_width,
-          max(e.viewport_height) as viewport_height
         from public.analytics_events e
         where e.created_at >= v_from and e.created_at < v_to
         group by e.session_id
