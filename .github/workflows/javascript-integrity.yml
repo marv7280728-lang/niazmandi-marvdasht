@@ -49,6 +49,7 @@ jobs:
           test -s discovery.js
           test -s post-premium.js
           test -s post-premium.css
+          test -s _headers
           test -s vendor/fuse.min.js
           test -s vendor/qrcode.min.js
           grep -q 'app.js' index.html
@@ -59,6 +60,8 @@ jobs:
           grep -q 'post-premium.js' index.html
           grep -q 'post-premium.css' index.html
           grep -q 'postCategoryTiles' index.html
+          grep -q 'sw.js?v=70' app.js
+          grep -q 'no-store' _headers
       - name: Smoke-test guided ad submission form
         run: |
           grep -q 'data-post-step="0"' index.html
