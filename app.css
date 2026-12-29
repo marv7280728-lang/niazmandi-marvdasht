@@ -347,3 +347,8 @@ footer{padding:22px 10px 12px;line-height:2}
 @media(min-width:700px){#formModal{align-items:center;padding:18px}#formModal .post-sheet{border-radius:25px;max-height:min(92vh,920px);padding:19px 22px 18px}.post-wizard-actions{bottom:-18px;margin-left:-22px;margin-right:-22px;padding-left:22px;padding-right:22px;border-radius:0 0 25px 25px}.post-back{flex-basis:30%}}
 @media(max-width:420px){#formModal .post-sheet{padding:14px 13px calc(12px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}.post-wizard-actions{margin-left:-13px;margin-right:-13px;padding-left:13px;padding-right:13px;bottom:-12px}.post-form .fieldrow{grid-template-columns:1fr}.post-form .dynamic{grid-template-columns:1fr}.post-welcome{padding:11px}.post-welcome-mark{flex-basis:38px;height:38px}}
 @media(prefers-reduced-motion:reduce){.post-progress-track span{transition:none}}
+
+/* Dedicated filter for ads posted directly in the Marvdasht app */
+.local-ads-filter{border-color:#b9dfc8!important;background:linear-gradient(110deg,#effaf2,#e4f5ea)!important;color:#087653!important;font-weight:800!important}
+.local-ads-filter.active{background:#087653!important;border-color:#087653!important;color:#fff!important;box-shadow:0 4px 13px #08765326}
+.local-source-label{background:#e8f6ed!important;color:#087653!important}
