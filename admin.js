@@ -1,41 +1,12 @@
 const URL="https://mtelrdfxpwokijvbijot.supabase.co",KEY="sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4",$=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let token=null,ads=[],status="pending",busy=false,timer,syncStatusTimer,hasExtendedSchema=false,editingAdSource="native";const selectedAds=new Set();
 
-/* Persian ad copy formatter: conservative word segmentation + readable paragraph layout. */
-const FA_AD_WORDS=new Set(("به نام خدا با سلام و عرض ادب خدمت همشهریان عزیز مرودشتی و حومه تعدادی فرش موجود است توجه داشته باشید قیمت قبل از خرید تمام فرش ها متری طرح شانه تراکم سبک سنگین وزن کیلو نخ تاب شفاف خواب بلند گوشتی ضخیم بدون پرز دهی ریز بافت صد درصد آکریلیک بایر آلمان برجسته ضمانت ساله فقط نقدی می باشد آدرس مغازه روبروی استخر کوثر همشهریان عزیزان متری های ها هایی روبروی مغازه دیگر سربزنید تشریف بیارید پرزدهی میباشد قبل از خرید همجا سربزنید تشریف بیایید فرش کاشان فروش خرید اجاره رهن ملک خانه زمین آپارتمان خودرو ماشین موتور موبایل گوشی نو کارکرده سالم تمیز فوری توافقی تومان میلیون هزار قیمت مناسب ارسال رایگان تماس شماره فروشنده خریدار تولید کننده کشاورزی خدمات استخدام کارگر کارمند شرکت روز ماه هفته امروز فردا بازدید لطفا امکان دارد دارد ندارد موجود موجودی ارسال شود ثبت آگهی توضیحات مشخصات بیشتر اطلاعات عکس تصویر رنگ مدل ساخت کارکرد کیلومتر متر مربع اتاق طبقه سند پارکینگ آسانسور انباری خیابان بلوار میدان مرکز شهر روستا محله نزدیک دارای مجهز مجهز به بهترین کیفیت عالی شیک زیبا ایرانی خارجی اصل درجه یک با کیفیت و مناسب برای مشتریان محترم عزیزان").split(/\s+/));
-function segmentPersianRun(run){
- const chars=Array.from(run),n=chars.length,dp=Array(n+1).fill(null);dp[n]={score:0,parts:[]};
- for(let i=n-1;i>=0;i--){
-  let best=null;
-  for(let j=i+1;j<=Math.min(n,i+16);j++){
-   const w=chars.slice(i,j).join("");
-   if(!FA_AD_WORDS.has(w)||!dp[j])continue;
-   const len=j-i,score=dp[j].score+len*len+2;
-   if(!best||score>best.score)best={score,parts:[w,...dp[j].parts]};
-  }
-  dp[i]=best;
- }
- if(!dp[0]||dp[0].parts.length<2)return run;
- const coverage=dp[0].parts.join("").length/n;
- return coverage>=.92?dp[0].parts.join(" "):run;
-}
-function formatAdText(value){
- let s=String(value??"").normalize("NFC").replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/\u200c/g,"‌");
- s=s.replace(/[\u200e\u200f\u202a-\u202e]/g,"").replace(/([۰-۹٠-٩0-9])(?=[آ-ی])/g,"$1 ").replace(/([آ-ی])(?=[۰-۹٠-٩0-9])/g,"$1 ");
- s=s.replace(/([،؛:!?؟.])(?=[^\s\n])/g,"$1 ");
- s=s.split(/(\s+)/).map(part=>/^\s+$/.test(part)||!/[آ-ی]{8,}/.test(part)?part:part.replace(/[آ-ی]{8,}/g,segmentPersianRun)).join("");
- s=s.replace(/[ \t]+/g," ").replace(/ *\n */g,"\n").replace(/\n{3,}/g,"\n\n").trim();
- // Separate common list markers and paragraph-like sentence boundaries.
- s=s.replace(/\s*(✔️|✅|🔹|🔸|▪️|•)\s*/g,"\n$1 ");
- s=s.replace(/([.!؟])\s+(?=[آ-ی])/g,"$1\n");
- return s;
-}
-function formattedAdHTML(value){
- const s=formatAdText(value);
- return esc(s).replace(/\n/g,"<br>");
-}
+/* Shared Persian text helpers used by moderation cards and edit views. */
+function formatAdText(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.formatAdText(value):String(value??"").trim()}
+function formattedAdHTML(value){return esc(formatAdText(value)).replace(/\n/g,"<br>")}
+function displayPrice(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.displayPrice(value):(String(value??"").trim()||"توافقی")}
 
-const hdr=()=>({apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"});
+const hdr=const hdr=()=>({apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"});
 async function api(path,opt={}){const r=await fetch(URL+path,{...opt,headers:{...hdr(),...(opt.headers||{})}}),t=await r.text();if(!r.ok)throw Error("HTTP "+r.status+" · "+t.slice(0,450));return t?JSON.parse(t):null}
 function claims(t){try{return JSON.parse(decodeURIComponent(escape(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")))))}catch{return null}}
 function toast(s){const e=$("#toast");e.textContent=s;e.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>e.classList.remove("show"),2500)}
@@ -55,7 +26,7 @@ function render(){
  $("#approveSelected").disabled=selectedAds.size===0;
  if(!rows.length){$("#cards").innerHTML='<div class="empty">در این بخش آگهی‌ای برای نمایش وجود ندارد.</div>';return}
  const labels={pending:"در انتظار بررسی",approved:"منتشرشده",rejected:"ردشده",sold:"فروخته‌شده"};
- $("#cards").innerHTML=rows.map(a=>'<article class="card" data-id="'+esc(a.id)+'"><div class="ctop"><div class="card-title-wrap">'+(a.status==="pending"?'<label class="ad-select"><input type="checkbox" data-select-ad="'+esc(a.id)+'" '+(selectedAds.has(a.id)?"checked":"")+'><span>انتخاب</span></label>':"")+'<h3>'+formattedAdHTML(a.title)+'</h3></div><span class="pill '+esc(a.status)+'">'+labels[a.status]+'</span></div><div class="category">'+esc(a.icon||"📦")+' · '+esc(a.category)+(a.source==="divar"?' · <b>منبع: دیوار</b>':"")+'</div><div class="price">'+esc(a.price||"توافقی")+'</div><p class="desc">'+formattedAdHTML(a.description||"بدون توضیحات")+'</p>'+(a.details&&Object.keys(a.details).length?'<div class="desc"><b>مشخصات:</b> '+Object.entries(a.details).map(([k,v])=>esc(k)+': '+esc(v)).join(' · ')+'</div>':'')+(Array.isArray(a.image_paths)&&a.image_paths.length?'<div class="adminphotos">'+a.image_paths.slice(0,5).map(p=>'<img loading="lazy" src="'+esc(imageURL(p))+'" alt="تصویر آگهی">').join('')+'</div>':'')+'<div class="meta"><div>آگهی‌دهنده<b>'+esc(a.seller)+'</b></div><div>موبایل<b dir="ltr">'+(a.phone?esc(a.phone):"ثبت نشده")+'</b></div><div>محدوده<b>'+esc(a.area||"مرودشت")+'</b></div><div>ثبت<b>'+esc(date(a.created_at))+'</b></div></div><div class="actions">'+'<button class="btn ghost" data-act="edit">ویرایش</button>'+(a.status!=="approved"?'<button class="btn green" data-act="approve">تأیید و انتشار</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+(a.status!=="rejected"?'<button class="btn red" data-act="reject">رد</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+'<button class="btn ghost" data-act="delete">حذف</button></div></article>').join("");
+ $("#cards").innerHTML=rows.map(a=>'<article class="card" data-id="'+esc(a.id)+'"><div class="ctop"><div class="card-title-wrap">'+(a.status==="pending"?'<label class="ad-select"><input type="checkbox" data-select-ad="'+esc(a.id)+'" '+(selectedAds.has(a.id)?"checked":"")+'><span>انتخاب</span></label>':"")+'<h3>'+formattedAdHTML(a.title)+'</h3></div><span class="pill '+esc(a.status)+'">'+labels[a.status]+'</span></div><div class="category">'+esc(a.icon||"📦")+' · '+esc(a.category)+(a.source==="divar"?' · <b>منبع: دیوار</b>':"")+'</div><div class="price">'+esc(displayPrice(a.price))+'</div><p class="desc">'+formattedAdHTML(a.description||"بدون توضیحات")+'</p>'+(a.details&&Object.keys(a.details).length?'<div class="desc"><b>مشخصات:</b> '+Object.entries(a.details).map(([k,v])=>esc(k)+': '+esc(v)).join(' · ')+'</div>':'')+(Array.isArray(a.image_paths)&&a.image_paths.length?'<div class="adminphotos">'+a.image_paths.slice(0,5).map(p=>'<img loading="lazy" src="'+esc(imageURL(p))+'" alt="تصویر آگهی">').join('')+'</div>':'')+'<div class="meta"><div>آگهی‌دهنده<b>'+esc(a.seller)+'</b></div><div>موبایل<b dir="ltr">'+(a.phone?esc(a.phone):"ثبت نشده")+'</b></div><div>محدوده<b>'+esc(a.area||"مرودشت")+'</b></div><div>ثبت<b>'+esc(date(a.created_at))+'</b></div></div><div class="actions">'+'<button class="btn ghost" data-act="edit">ویرایش</button>'+(a.status!=="approved"?'<button class="btn green" data-act="approve">تأیید و انتشار</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+(a.status!=="rejected"?'<button class="btn red" data-act="reject">رد</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+'<button class="btn ghost" data-act="delete">حذف</button></div></article>').join("");
 }
 async function load(){if(busy)return;busy=true;$("#cards").style.opacity=".55";$("#error").classList.add("hidden");try{try{ads=await api("/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,icon,status,created_at,details,image_paths,source,external_id,source_url,contact_consent,contact_consent_at,contact_consent_source&order=created_at.desc&limit=500")||[];hasExtendedSchema=true}catch(x){if(!/details|image_paths|42703|PGRST/i.test(x.message))throw x;ads=await api("/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,icon,status,created_at,source,external_id,source_url,contact_consent,contact_consent_at,contact_consent_source&order=created_at.desc&limit=500")||[];hasExtendedSchema=false}const pendingIds=new Set(ads.filter(a=>a.status==="pending").map(a=>a.id));selectedAds.forEach(id=>{if(!pendingIds.has(id))selectedAds.delete(id)});stats();render()}catch(e){err("دریافت آگهی‌ها ناموفق بود: "+e.message);$("#cards").innerHTML='<div class="empty">مجوزهای مدیریتی یا اتصال را بررسی کنید.</div>'}finally{busy=false;$("#cards").style.opacity="1"}}
 async function loadDivarSyncStatus(){
