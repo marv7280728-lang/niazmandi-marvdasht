@@ -10,13 +10,15 @@ const kotlin = fs.readFileSync(
   "utf8"
 );
 const slash = String.fromCharCode(92);
+const correctRegex = "[A-Za-z0-9_-]+" + slash + ".(webp|jpg|jpeg|png)";
+const brokenRegex = "[A-Za-z0-9_-]+" + slash + slash + ".(webp|jpg|jpeg|png)";
 
 assert.ok(
-  migration.includes(`[A-Za-z0-9_-]+\u0024{slash}.(webp|jpg|jpeg|png)`),
+  migration.includes(correctRegex),
   "The corrected image path regex must contain exactly one backslash before the dot."
 );
 assert.ok(
-  !migration.includes(`[A-Za-z0-9_-]+\u0024{slash}\u0024{slash}.(webp|jpg|jpeg|png)`),
+  !migration.includes(brokenRegex),
   "The broken doubled-backslash regex must not return."
 );
 assert.ok(
