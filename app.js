@@ -22,7 +22,7 @@ function formatAdText(value){return window.PersianMarketplaceText?window.Persian
 function formattedAdHTML(value){return esc(formatAdText(value)).replace(/\n/g,"<br>")}
 function displayPrice(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.displayPrice(value):(String(value??"").trim()||"توافقی")}
 
-let session=let session=JSON.parse(localStorage.getItem("nm_session")||"null");
+let session=JSON.parse(localStorage.getItem("nm_session")||"null");
 const headers={"apikey":SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY)};
 let refreshPromise=null;
 async function refreshSession(){
