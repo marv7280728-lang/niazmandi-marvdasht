@@ -164,7 +164,21 @@ function showDetails(a){window.__analyticsCurrentAdId=a.id;trackEvent("ad_view",
 function compress(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const scale=Math.min(1,1440/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);canvas.toBlob(blob=>blob?resolve(blob):reject(Error("فشرده‌سازی تصویر انجام نشد")),"image/webp",.82)};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("تصویر قابل خواندن نیست"))};img.src=url})}
 function renderPreviews(){$("#previews").innerHTML=photos.map((p,i)=>'<div class="preview"><img src="'+p.url+'" alt="تصویر '+(i+1)+'"><button type="button" data-remove="'+i+'">×</button></div>').join("")}
 let postStep=0;
-function renderPostSummary(){const f=$("#form"),d=new FormData(f);$("#postSummaryTitle").textContent=String(d.get("title")||"—").trim()||"—";$("#postSummaryCategory").textContent=String(d.get("category")||"—");$("#postSummaryPrice").textContent=String(d.get("price")||"").trim()||"توافقی";$("#postSummaryArea").textContent=String(d.get("area")||"").trim()||"مرودشت"}
+function renderPostSummary(){
+ const form=$("#form"),data=new FormData(form),category=String(data.get("category")||"—"),title=String(data.get("title")||"—").trim()||"—",rawPrice=digits(data.get("price")||"").replace(/\\D/g,""),area=String(data.get("area")||"").trim()||"مرودشت";
+ $("#postSummaryTitle").textContent=title;
+ $("#postSummaryCategory").textContent=category;
+ $("#postSummaryPrice").textContent=rawPrice?money(Number(rawPrice)): "توافقی";
+ $("#postSummaryArea").textContent=area;
+ $("#postSummarySeller").textContent=String(data.get("seller")||"—").trim()||"—";
+ const detailHost=$("#postSummaryDetails");detailHost.replaceChildren();
+ for(const field of FIELDS[category]||[]){const value=String(form.elements[field[0]]?.value||"").trim();if(!value)continue;const item=document.createElement("div"),label=document.createElement("small"),content=document.createElement("strong");label.textContent=field[1];content.textContent=value;item.append(label,content);detailHost.append(item)}
+ detailHost.hidden=!detailHost.childElementCount;
+ const description=String(data.get("description")||"").trim(),descriptionBox=$("#postSummaryDescription"),descriptionText=$("#postSummaryDescriptionText");descriptionText.textContent=description;descriptionBox.hidden=!description;
+ const photoHost=$("#postSummaryPhotos");photoHost.replaceChildren();
+ for(const photo of photos){const image=document.createElement("img");image.src=photo.url;image.alt="پیش‌نمایش تصویر آگهی";image.loading="lazy";photoHost.append(image)}
+ photoHost.hidden=!photos.length;
+}
 function updatePostWizard(){const titles=["اطلاعات اصلی آگهی","قیمت، توضیحات و تصاویر","اطلاعات تماس و مرور نهایی"];document.querySelectorAll("[data-post-step]").forEach((p,i)=>p.hidden=i!==postStep);$("#postStepTitle").textContent=titles[postStep];$("#postStepCount").textContent="مرحله "+(postStep+1).toLocaleString("fa-IR")+" از ۳";$("#postProgressFill").style.width=((postStep+1)/3*100)+"%";$("#postBack").hidden=postStep===0;const action=$("#submitAd");action.hidden=false;action.innerHTML=postStep===2?"ثبت نهایی آگهی برای بررسی <span>✓</span>":"ادامه به مرحله بعد <span>←</span>";action.setAttribute("aria-label",postStep===2?"ثبت نهایی آگهی برای بررسی":"رفتن به مرحله بعد");document.querySelectorAll("[data-step-label]").forEach((el,i)=>{el.classList.toggle("active",i===postStep);el.classList.toggle("done",i<postStep);if(i===postStep)el.setAttribute("aria-current","step");else el.removeAttribute("aria-current")});if(postStep===2)renderPostSummary();$("#formModal .sheet").scrollTo({top:0,behavior:"smooth"})}
 function validatePostStep(){const panel=document.querySelector('[data-post-step="'+postStep+'"]');for(const control of panel.querySelectorAll("input,select,textarea")){if(control.willValidate&&!control.checkValidity()){control.reportValidity();control.focus();return false}}return true}
 function changePostStep(direction){if(direction>0&&!validatePostStep())return;postStep=Math.max(0,Math.min(2,postStep+direction));updatePostWizard()}
