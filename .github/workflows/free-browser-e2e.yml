@@ -1,0 +1,54 @@
+name: Free browser smoke tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/free-browser-smoke.cjs"
+      - ".github/workflows/free-browser-e2e.yml"
+      - "index.html"
+      - "admin.html"
+      - "app.js"
+      - "app.css"
+      - "admin.js"
+      - "admin.css"
+      - "post-premium.js"
+      - "post-premium.css"
+      - "persian-text.js"
+      - "discovery.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-browser-e2e-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install free Playwright browser tooling
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test live public site, search, listing form, mobile layout and admin login
+        env:
+          BASE_URL: https://niazmandi-marvdasht.pages.dev
+        run: node tests/free-browser-smoke.cjs
+      - name: Upload screenshots and browser report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marvdasht-free-browser-smoke-\${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
