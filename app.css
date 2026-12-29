@@ -531,3 +531,63 @@ main{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 @media(min-width:700px){.bottom-nav{left:50%;right:auto;bottom:18px;width:min(620px,calc(100% - 40px));transform:translateX(-50%);border-radius:25px}.bottom-nav button small{font-size:10px}}
 @media(max-width:380px){.bottom-nav{left:50%;right:auto;width:calc(100% - 14px);transform:translateX(-50%);height:68px;padding-inline:5px;gap:2px}.bottom-nav button{min-height:52px}.bottom-nav button small{font-size:8px}.bottom-nav button .nav-icon{width:32px;height:27px}.bottom-nav .nav-post{grid-template-rows:35px auto;min-height:50px}.bottom-nav .nav-post .nav-icon{width:43px;height:35px}}
 @media(prefers-reduced-motion:reduce){.bottom-nav button,.bottom-nav button .nav-icon{transition:none}.bottom-nav button:active{transform:none}}
+
+
+/* My ads — complete responsive owner dashboard */
+#myAdsModal{z-index:140;align-items:center;padding:12px}
+#myAdsModal .myads-sheet{width:min(100%,760px);max-height:min(92dvh,920px);padding:clamp(14px,3vw,24px);border:1px solid #e1ece5;border-radius:24px;background:#f8fbf9;box-shadow:0 24px 80px #061b1240;overflow:auto;overscroll-behavior:contain}
+#myAdsModal .sheethead{position:sticky;top:calc(-1 * clamp(14px,3vw,24px));z-index:4;margin:calc(-1 * clamp(14px,3vw,24px)) calc(-1 * clamp(14px,3vw,24px)) 15px;padding:17px clamp(14px,3vw,24px);background:#fff;border-bottom:1px solid #e8eee9;border-radius:24px 24px 0 0}
+#myAdsModal .sheethead h2{font-size:17px;font-weight:900;color:#183d2d}
+.mine-overview{padding:15px;border:1px solid #dcebe2;border-radius:19px;background:linear-gradient(130deg,#f0faf4,#fff 75%);box-shadow:0 6px 22px #164c3010}
+.mine-overview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mine-overview-heading>div{display:grid;gap:3px;min-width:0}
+.mine-overview-heading span{font-size:9px;font-weight:900;color:#a27a3c}
+.mine-overview-heading h3{margin:0;color:#174b36;font-size:15px}
+.mine-overview-heading small{font-size:10px;color:#718078}
+.mine-refresh{flex:0 0 38px;width:38px;height:38px;border:1px solid #dcebe2;border-radius:12px;background:#fff;color:#087653;font-size:22px}
+.mine-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:14px}
+.mine-stats>div{display:grid;gap:3px;min-width:0;padding:10px 4px;text-align:center;border:1px solid #e7efe9;border-radius:12px;background:#fff}
+.mine-stats b{font-size:17px;line-height:1.2;color:#176447;font-variant-numeric:tabular-nums}
+.mine-stats small{font-size:9px;color:#728078;white-space:nowrap}
+.mine-list-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 2px 10px}
+.mine-list-heading b{font-size:12px;color:#254b37}
+.mine-list-heading small{font-size:9px;color:#829087}
+.mine-cards{display:grid;gap:11px}
+.mine-card{display:grid;grid-template-columns:126px minmax(0,1fr);gap:13px;padding:11px;border:1px solid #e2ebe5;border-radius:17px;background:#fff;box-shadow:0 4px 16px #163c2a08;min-width:0}
+.mine-card-media{position:relative;min-height:132px;overflow:hidden;border-radius:12px;background:#edf4ef}
+.mine-card-media>img{display:block;width:100%;height:100%;min-height:132px;object-fit:cover}
+.mine-card-placeholder{display:flex;height:100%;min-height:132px;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#7a9183}
+.mine-card-placeholder span{font-size:32px}
+.mine-card-placeholder small{font-size:9px}
+.mine-photo-count{position:absolute;bottom:7px;left:7px;padding:3px 7px;border-radius:8px;background:#102d20c9;color:#fff;font-size:9px}
+.mine-card-content{display:grid;align-content:start;gap:7px;min-width:0}
+.mine-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mine-card-top time{font-size:9px;color:#8a978f;white-space:nowrap}
+.mine-status{display:inline-flex;align-items:center;padding:4px 8px;border-radius:20px;font-size:9px;font-weight:800;background:#f1f4f2;color:#53645a}
+.mine-status-approved{background:#e8f6ee;color:#087653}
+.mine-status-pending{background:#fff5e4;color:#98641d}
+.mine-status-rejected{background:#fff0ee;color:#a33f35}
+.mine-status-sold{background:#edf0fa;color:#4e5e9a}
+.mine-card h3{margin:0;color:#203d2e;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+.mine-card-price{font-size:13px;font-weight:900;color:#087653}
+.mine-card-meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:#77867d;font-size:9px}
+.mine-card-details{display:flex;flex-wrap:wrap;gap:5px}
+.mine-card-details span{max-width:100%;padding:4px 7px;border-radius:7px;background:#f2f7f3;color:#4d6656;font-size:9px;overflow-wrap:anywhere}
+.mine-card-details b{font-weight:800;color:#365b43}
+.mine-card-description{margin:0;color:#77847c;font-size:10px;line-height:1.9;overflow-wrap:anywhere}
+.mine-card-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.mine-card-actions button{min-height:34px;padding:7px 11px;border:1px solid #dce9e0;border-radius:9px;background:#f7fbf8;color:#315b43;font-size:10px;font-weight:800}
+.mine-card-actions .mine-action-edit{background:#eaf6ef;color:#087653;border-color:#cfe7d8}
+.mine-card-actions .mine-action-sold{background:#fff8e9;color:#94651e;border-color:#f0dfb8}
+.mine-card-actions .mine-action-delete{background:#fff7f6;color:#a34c43;border-color:#f1ddda}
+.mine-empty,.mine-error,.mine-loading{display:grid;justify-items:center;gap:9px;padding:35px 18px;margin-top:13px;text-align:center;border:1px dashed #d4e2d9;border-radius:18px;background:#fff}
+.mine-empty>span,.mine-error>span{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:#edf7f0;color:#087653;font-size:25px}
+.mine-empty b,.mine-error b,.mine-loading b{font-size:13px;color:#254b37}
+.mine-empty small,.mine-error small,.mine-loading small{font-size:10px;color:#7b8981;line-height:1.8}
+.mine-empty button,.mine-error button{margin-top:5px;padding:10px 17px;border-radius:10px;background:#087653;color:#fff;font-size:11px;font-weight:800}
+.mine-error>span{background:#fff1ef;color:#ad4b40}
+.mine-error p{margin:0;max-width:100%;color:#9a4a40;font-size:10px;overflow-wrap:anywhere;line-height:1.8}
+.mine-spinner{width:26px;height:26px;border:3px solid #dcebe2;border-top-color:#087653;border-radius:50%;animation:mine-spin .8s linear infinite}
+@keyframes mine-spin{to{transform:rotate(360deg)}}
+@media(max-width:520px){#myAdsModal{padding:0;align-items:flex-end}#myAdsModal .myads-sheet{width:100%;max-height:94dvh;padding:14px 12px calc(14px + env(safe-area-inset-bottom));border-radius:23px 23px 0 0}#myAdsModal .sheethead{top:-14px;margin:-14px -12px 13px;padding:14px 12px;border-radius:23px 23px 0 0}.mine-card{grid-template-columns:94px minmax(0,1fr);gap:9px;padding:9px}.mine-card-media,.mine-card-media>img,.mine-card-placeholder{min-height:112px}.mine-card-top{align-items:flex-start;flex-direction:column;gap:3px}.mine-card h3{font-size:12px}.mine-card-actions button{flex:1;padding:7px 5px;font-size:9px}.mine-stats{gap:4px}.mine-stats>div{padding:9px 2px}.mine-stats b{font-size:15px}.mine-stats small{font-size:8px}}
+@media(max-width:360px){.mine-card{grid-template-columns:78px minmax(0,1fr);gap:8px}.mine-card-media,.mine-card-media>img,.mine-card-placeholder{min-height:100px}.mine-card-details span{font-size:8px}.mine-card-actions{gap:4px}.mine-card-actions button{font-size:8px}}
