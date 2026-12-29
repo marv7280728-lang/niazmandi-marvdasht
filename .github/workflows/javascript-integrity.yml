@@ -91,6 +91,7 @@ jobs:
           grep -q 'unreadCount' app.js
           grep -q 'mark_ad_messages_read' app.js
           grep -q 'pushManager.subscribe' app.js
+          grep -q 'detachPushSubscription' app.js
           grep -q 'VAPID_PUBLIC_KEY' app.js
           grep -q 'id="pushToggle"' index.html
           grep -q 'notificationclick' sw.js
