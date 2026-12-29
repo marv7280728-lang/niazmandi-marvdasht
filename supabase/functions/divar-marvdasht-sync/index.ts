@@ -69,7 +69,7 @@ function decodeEntities(value:string):string {
  });
 }
 function clean(value:string):string {
- return decodeEntities(String(value||"")).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]*>/g," ").replace(/[\u200b-\u200f\uFEFF]/g,"").replace(/\s+/g," ").trim();
+ return decodeEntities(String(value||"")).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]*>/g," ").replace(/[\u200b\u200d\u200e\u200f\uFEFF]/g,"").replace(/\s+/g," ").trim();
 }
 function safeDetails(input:Record<string,string>):Record<string,string> {
  const out:Record<string,string>={};
