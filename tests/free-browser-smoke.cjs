@@ -108,29 +108,33 @@ function assert(condition, message) {
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse] = await Promise.all([
-        fetch("./sw.js?v=86", { cache: "no-store" }),
-        fetch("./app.js", { cache: "no-store" })
+        fetch("./sw.js?v=87", { cache: "no-store" }),
+        fetch("./app.js", { cache: "no-store" }),
+        fetch("./app.css?v=20261229-notifycenter1", { cache: "no-store" })
       ]);
-      const [worker, app] = await Promise.all([workerResponse.text(), appResponse.text()]);
+      const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), (await fetch("./app.css?v=20261229-notifycenter1", { cache: "no-store" })).text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
         "accountStatSold", "accountProfileForm", "accountEditProfileBtn", "accountResetPasswordBtn"];
       return {
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV86: worker.includes("niazmandi-marvdasht-v86"),
+        cacheV87: worker.includes("niazmandi-marvdasht-v87"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV86: app.includes('sw.js?v=86'),
-        accountMarkupPresent: ids.every(id => document.getElementById(id))
+        appRegistersV87: app.includes('sw.js?v=87'),
+        accountMarkupPresent: ids.every(id => document.getElementById(id)),
+        notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
+        notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=86"),
-      "Live site is not running the repaired Service Worker v86: " + accountAndWorker.activeScript);
+    assert(accountAndWorker.activeScript.includes("sw.js?v=87"),
+      "Live site is not running the updated Service Worker v87: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV86 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV86 && accountAndWorker.accountMarkupPresent,
-      "Live account center or Service Worker v86 assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v86 is active and its shell references only available assets.");
+      accountAndWorker.cacheV87 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV87 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent,
+      "Live account center or Service Worker v87 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v87 is active and its shell references only available assets.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
     await mobile.locator("#accountModal.show").waitFor({ state: "visible", timeout: 5000 });
