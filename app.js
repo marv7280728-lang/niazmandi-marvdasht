@@ -268,8 +268,10 @@ async function openEditAd(id){
   const a=rows[0];if(!a)throw Error("آگهی متعلق به حساب شما نیست.");
   const f=$("#editAdForm");["id","title","category","price","area","description","seller","phone"].forEach(k=>f.elements[k].value=a[k]??"");
   $("#editCategory").innerHTML=C.map(x=>'<option '+(x[0]===a.category?"selected":"")+'>'+esc(x[0])+"</option>").join("");
-  const vals=a.details||{};categoryFilterValues={};$("#editDynamicFields").innerHTML=(FIELDS[a.category]||[]).map(fieldMarkup).join("");
-  for(const field of FIELDS[a.category]||[]){const el=f.elements[field[0]];if(el)el.value=vals[field[1]]??""}
+  const vals=a.details||{},fields=FIELDS[a.category]||[];categoryFilterValues={};$("#editDynamicFields").innerHTML=fields.map(fieldMarkup).join("");
+  if(f.elements.brand)f.elements.brand.value=vals["برند خودرو"]??vals["برند"]??"";
+  updateVehicleModelOptions($("#editDynamicFields"));
+  for(const field of fields){if(field[0]==="brand")continue;const el=f.elements[field[0]];if(el)el.value=vals[field[1]]??(field[0]==="model"?vals["مدل"]:"")??""}
   $("#editAdModal").classList.add("show");
  }catch(e){alert("بارگذاری آگهی برای ویرایش ناموفق بود: "+e.message)}
 }
@@ -341,7 +343,7 @@ $("#savedSearchSelect")?.addEventListener("change",e=>applySavedSearch(e.target.
 $("#deleteSavedSearch")?.addEventListener("click",()=>{const i=$("#savedSearchSelect").value;if(i==="")return;savedSearches.splice(Number(i),1);localStorage.setItem("nm_saved_searches",JSON.stringify(savedSearches));savedSearchRefresh()});
 $("#cats")?.addEventListener("click",()=>{categoryFilterValues={};renderCategoryFilters();render()});
 $("#myAdsList")?.addEventListener("click",e=>{const edit=e.target.closest("[data-edit-mine]"),sold=e.target.closest("[data-sold-mine]");if(edit)openEditAd(edit.dataset.editMine);if(sold)markMineSold(sold.dataset.soldMine)});
-$("#editCategory")?.addEventListener("change",()=>{$("#editDynamicFields").innerHTML=(FIELDS[$("#editCategory").value]||[]).map(fieldMarkup).join("")});
+$("#editCategory")?.addEventListener("change",()=>{$("#editDynamicFields").innerHTML=(FIELDS[$("#editCategory").value]||[]).map(fieldMarkup).join("");updateVehicleModelOptions($("#editDynamicFields"))});
 $("#editAdForm")?.addEventListener("submit",saveEditAd);
 $("#reportForm")?.addEventListener("submit",submitReport);
 $("#accountButton")?.insertAdjacentHTML("afterend",'<button id="messagesButton" class="chip" hidden>پیام‌ها</button>');
