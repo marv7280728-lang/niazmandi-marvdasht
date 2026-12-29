@@ -198,11 +198,15 @@ jobs:
           grep -q 'data-post-step="0"' index.html
           grep -q 'data-post-step="1"' index.html
           grep -q 'data-post-step="2"' index.html
-          grep -q 'id="postNext"' index.html
+          grep -q 'id="submitAd" aria-label="ادامه به مرحله بعد"' index.html
+          grep -q 'aria-modal="true" aria-labelledby="postFormTitle"' index.html
+          grep -q 'post-wizard-actions{position:sticky;bottom:0' app.css
+          grep -q 'if(postStep<2){changePostStep(1);return;}' app.js
+          grep -q 'if(!validatePostStep())return;' app.js
           grep -q 'id="postBack"' index.html
           grep -q 'id="submitAd"' index.html
           grep -q 'function changePostStep' app.js
-          if sed -n '/<div class="modal" id="formModal">/,/<div class="modal" id="accountModal">/p' index.html | grep -Eq 'divar_url|divar_consent|آگهی شما در دیوار'; then
+          if sed -n '/id="formModal"/,/id="accountModal"/p' index.html | grep -Eq 'divar_url|divar_consent|آگهی شما در دیوار'; then
             echo "Divar-specific fields must not appear in the public ad form"
             exit 1
           fi
