@@ -52,6 +52,7 @@ async function sb(path,options={}){
  if(!r.ok)throw Error("HTTP "+r.status+" · "+t.slice(0,350));
  return t?JSON.parse(t):null;
 }
+let pendingAdSubmission=null;
 let ads=[],active="همه",sort="new",favorites=new Set(JSON.parse(localStorage.getItem("nm_favorites")||"[]")),photos=[],deferredPrompt=null;
 let compareIds=JSON.parse(localStorage.getItem("nm_compare")||"[]").filter(x=>typeof x==="string").slice(0,3);
 let recentIds=JSON.parse(localStorage.getItem("nm_recent")||"[]").filter(x=>typeof x==="string").slice(0,12),recentOnly=false;
@@ -170,7 +171,59 @@ function changePostStep(direction){if(direction>0&&!validatePostStep())return;po
 function closePostForm(){const modal=$("#formModal");if(!modal)return;modal.classList.remove("show");modal.setAttribute("aria-hidden","true")}
 function closeNavigationOverlays(){const chatWasOpen=$("#chatModal")?.classList.contains("show"),inboxWasOpen=$("#messagesModal")?.classList.contains("show");if(chatWasOpen){clearInterval(chatTimer);activeConversation=null}if(inboxWasOpen)clearInterval(inboxTimer);document.querySelectorAll(".modal").forEach(modal=>{modal.classList.remove("show");modal.setAttribute("aria-hidden","true")})}
 function openPostForm(){postStep=0;updatePostWizard();const started=$("#postStartedAt"),trap=$("#form")?.elements.company_site;if(started)started.value=new Date().toISOString();if(trap)trap.value="";const modal=$("#formModal");modal.classList.add("show");modal.setAttribute("aria-hidden","false")}
-async function submitAd(e){e.preventDefault();const form=e.currentTarget,button=$("#submitAd");if(button.disabled)return;const d=Object.fromEntries(new FormData(form));d.title=d.title.trim();d.seller=d.seller.trim();d.phone=digits(d.phone).replace(/[\s-]/g,"");if(d.title.length<3||d.seller.length<2||!/^09\d{9}$/.test(d.phone)){alert("عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.");return}const price=digits(d.price).replace(/\D/g,"");if(d.price.trim()&&(!price||Number(price)>999999999999)){alert("قیمت واردشده معتبر نیست.");return}const details={};for(const f of FIELDS[d.category]||[]){const v=form.elements[f[0]]?.value?.trim();if(v)details[f[1]]=v}const payload={p_title:d.title,p_category:d.category,p_price:price?String(Number(price)):"توافقی",p_area:(d.area||"مرودشت").trim().slice(0,80),p_description:formatAdText(d.description||"").slice(0,700),p_seller:d.seller,p_phone:d.phone,p_icon:(C.find(x=>x[0]===d.category)||["","📦"])[1],p_details:details,p_website:d.company_site||"",p_form_started_at:d.form_started_at||null};button.disabled=true;button.textContent="در حال ثبت آگهی…";try{const id=await sb("rpc/submit_ad_guarded",{method:"POST",body:JSON.stringify(payload)});let paths=[];for(let i=0;i<photos.length;i++){const blob=photos[i].blob,ext="webp",path=id+"/"+crypto.randomUUID()+"."+ext;const r=await fetch(SB_URL+"/storage/v1/object/ad-images/"+path,{method:"POST",headers:{...headers,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"image/webp","x-upsert":"false"},body:blob});if(!r.ok)throw Error("بارگذاری تصویر "+(i+1)+" ناموفق بود.");paths.push(path)}if(paths.length)await sb("rpc/attach_ad_images",{method:"POST",body:JSON.stringify({p_ad_id:id,p_paths:paths})});form.reset();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];renderPreviews();renderFields();postStep=0;updatePostWizard();$("#formModal").classList.remove("show");$("#formModal").setAttribute("aria-hidden","true");alert("آگهی با موفقیت ثبت شد و پس از تأیید مدیر منتشر می‌شود.");}catch(err){console.error(err);const message=String(err.message||err);if(message.includes("AD_RATE_LIMITED"))alert("برای جلوگیری از ثبت آگهی‌های انبوه، تعداد ثبت‌ها موقتاً محدود شده است. کمی بعد دوباره تلاش کن.");else if(message.includes("AD_SUBMISSION_REJECTED"))alert("فرم به‌درستی تکمیل نشد. صفحه ثبت آگهی را دوباره باز کن و پس از تکمیل اطلاعات ارسال کن.");else alert("ثبت آگهی کامل نشد: "+message.slice(0,250)+"\\nاگر عکس انتخاب کرده‌ای، ممکن است آگهی ثبت شده باشد اما بارگذاری تصویر نیاز به بررسی داشته باشد.");}finally{button.disabled=false;button.textContent="ثبت آگهی برای بررسی"}}
+async function submitAd(e){
+ e.preventDefault();
+ const form=e.currentTarget,button=$("#submitAd");
+ if(button.disabled)return;
+ let submission=pendingAdSubmission;
+ if(!submission){
+  const d=Object.fromEntries(new FormData(form));
+  d.title=d.title.trim();d.seller=d.seller.trim();d.phone=digits(d.phone).replace(/[\\s-]/g,"");
+  if(d.title.length<3||d.seller.length<2||!/^09\\d{9}$/.test(d.phone)){alert("عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.");return}
+  const price=digits(d.price).replace(/\\D/g,"");
+  if(d.price.trim()&&(!price||Number(price)>999999999999)){alert("قیمت واردشده معتبر نیست.");return}
+  const details={};
+  for(const f of FIELDS[d.category]||[]){const v=form.elements[f[0]]?.value?.trim();if(v)details[f[1]]=v}
+  const payload={p_title:d.title,p_category:d.category,p_price:price?String(Number(price)):"توافقی",p_area:(d.area||"مرودشت").trim().slice(0,80),p_description:formatAdText(d.description||"").slice(0,700),p_seller:d.seller,p_phone:d.phone,p_icon:(C.find(x=>x[0]===d.category)||["","📦"])[1],p_details:details,p_website:d.company_site||"",p_form_started_at:d.form_started_at||null};
+  button.disabled=true;button.textContent="در حال ثبت آگهی…";
+  try{
+   const id=await sb("rpc/submit_ad_guarded",{method:"POST",body:JSON.stringify(payload)});
+   submission={id,photoBlobs:photos.map(p=>p.blob),uploadedPaths:[],nextPhoto:0};
+   pendingAdSubmission=submission;
+  }catch(err){
+   console.error(err);
+   const message=String(err.message||err);
+   if(message.includes("AD_RATE_LIMITED"))alert("برای جلوگیری از ثبت آگهی‌های انبوه، تعداد ثبت‌ها موقتاً محدود شده است. کمی بعد دوباره تلاش کن.");
+   else if(message.includes("AD_SUBMISSION_REJECTED"))alert("فرم به‌درستی تکمیل نشد. صفحه ثبت آگهی را دوباره باز کن و پس از تکمیل اطلاعات ارسال کن.");
+   else alert("ثبت آگهی انجام نشد: "+message.slice(0,250));
+   button.disabled=false;button.textContent="ثبت آگهی برای بررسی";return;
+  }
+ }else{
+  button.disabled=true;button.textContent="در حال تکمیل ثبت قبلی…";
+ }
+ try{
+  while(submission.nextPhoto<submission.photoBlobs.length){
+   const index=submission.nextPhoto,blob=submission.photoBlobs[index],path=submission.id+"/"+crypto.randomUUID()+".webp";
+   const r=await fetch(SB_URL+"/storage/v1/object/ad-images/"+path,{method:"POST",headers:{...headers,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"image/webp","x-upsert":"false"},body:blob});
+   if(!r.ok)throw Error("بارگذاری تصویر "+(index+1)+" ناموفق بود.");
+   submission.uploadedPaths.push(path);submission.nextPhoto++;
+  }
+  if(submission.uploadedPaths.length)await sb("rpc/attach_ad_images",{method:"POST",body:JSON.stringify({p_ad_id:submission.id,p_paths:submission.uploadedPaths})});
+  pendingAdSubmission=null;
+  form.reset();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];renderPreviews();renderFields();postStep=0;updatePostWizard();
+  $("#formModal").classList.remove("show");$("#formModal").setAttribute("aria-hidden","true");
+  alert("آگهی با موفقیت ثبت شد و پس از تأیید مدیر منتشر می‌شود.");
+ }catch(err){
+  console.error(err);
+  if(pendingAdSubmission){
+   button.textContent="تلاش دوباره برای تکمیل";
+   alert("آگهی ثبت شده است؛ فقط تکمیل بارگذاری تصاویر باقی مانده. برای جلوگیری از ثبت آگهی تکراری، فرم را دوباره از ابتدا ارسال نکن؛ همین دکمه را بزن تا ادامه بارگذاری همان آگهی انجام شود.\n"+String(err.message||err).slice(0,180));
+  }else alert("ثبت آگهی کامل نشد: "+String(err.message||err).slice(0,250));
+ }finally{
+  button.disabled=false;
+  if(!pendingAdSubmission)button.textContent="ثبت آگهی برای بررسی";
+ }
+}
 $("#cats").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(b){active=b.dataset.cat;categories();render()}});$("#category").addEventListener("change",renderFields);$("#dynamicFields").addEventListener("change",e=>{if(e.target.name==="brand")updateVehicleModelOptions($("#dynamicFields"))});$("#editDynamicFields")?.addEventListener("change",e=>{if(e.target.name==="brand")updateVehicleModelOptions($("#editDynamicFields"))});
 $("#editCategory")?.addEventListener("change",e=>{const before=editCurrentAd?.category;$("#editDynamicFields").innerHTML=(FIELDS[e.target.value]||[]).map(fieldMarkup).join("");updateVehicleModelOptions($("#editDynamicFields"));if(before&&before!==e.target.value)showAppToast("دسته‌بندی تغییر کرد","مشخصات دسته قبلی جایگزین می‌شوند؛ فیلدهای جدید را تکمیل کنید.","info");if(editCurrentAd)editCurrentAd.category=e.target.value});
 $("#editAdForm")?.elements.title?.addEventListener("input",updateEditCounters);
