@@ -27,6 +27,7 @@ jobs:
           node --check admin.js
           node --check sw.js
           node --check discovery.js
+          node --check post-premium.js
           node --check vendor/fuse.min.js
           node --check vendor/qrcode.min.js
       - name: Smoke-test fuzzy Persian search
@@ -46,6 +47,8 @@ jobs:
           test -s app.css
           test -s sw.js
           test -s discovery.js
+          test -s post-premium.js
+          test -s post-premium.css
           test -s vendor/fuse.min.js
           test -s vendor/qrcode.min.js
           grep -q 'app.js' index.html
@@ -53,6 +56,9 @@ jobs:
           grep -q 'vendor/fuse.min.js' index.html
           grep -q 'vendor/qrcode.min.js' index.html
           grep -q 'discovery.js' index.html
+          grep -q 'post-premium.js' index.html
+          grep -q 'post-premium.css' index.html
+          grep -q 'postCategoryTiles' index.html
       - name: Smoke-test guided ad submission form
         run: |
           grep -q 'data-post-step="0"' index.html
@@ -66,6 +72,8 @@ jobs:
             echo "Divar-specific fields must not appear in the public ad form"
             exit 1
           fi
-          echo "Three-step public ad form smoke test passed"
+          grep -q 'data-post-category' post-premium.js
+          grep -q 'aria-pressed' post-premium.js
+          echo "Three-step premium public ad form smoke test passed"
 
 # Trigger validation after admin script repair.
