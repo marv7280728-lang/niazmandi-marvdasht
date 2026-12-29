@@ -1039,9 +1039,7 @@ grant execute on function submit_ad_guarded(text,text,text,text,text,text,text,t
 revoke all on function submit_ad_report(uuid,text,text) from public, anon, authenticated, service_role;
 grant execute on function submit_ad_report(uuid,text,text) to "authenticated";
 revoke all on function submit_ad(text,text,text,text,text,text,text,text,jsonb) from public, anon, authenticated, service_role;
-grant execute on function submit_ad(text,text,text,text,text,text,text,text,jsonb) to "anon", "authenticated";
 revoke all on function submit_ad(text,text,text,text,text,text,text,text) from public, anon, authenticated, service_role;
-grant execute on function submit_ad(text,text,text,text,text,text,text,text) to "anon", "authenticated";
 revoke all on function submit_divar_owner_ad(text,text,text,text,text,text,text,text,jsonb,text,boolean) from public, anon, authenticated, service_role;
 grant execute on function submit_divar_owner_ad(text,text,text,text,text,text,text,text,jsonb,text,boolean) to "authenticated";
 revoke all on function track_analytics_event(text,uuid,uuid) from public, anon, authenticated, service_role;
