@@ -21,6 +21,29 @@ end;
 $test$;
 rollback;
 
+begin;
+set local request.jwt.claim.sub = '11111111-2222-4333-8444-555555555555';
+set local request.headers = '{}';
+do $test$
+declare
+  i integer;
+  blocked boolean := false;
+begin
+  for i in 1..4 loop
+    perform private.consume_ad_submission_rate_limit();
+  end loop;
+  begin
+    perform private.consume_ad_submission_rate_limit();
+  exception when sqlstate 'P0001' then
+    if sqlerrm = 'AD_RATE_LIMITED' then blocked := true; else raise; end if;
+  end;
+  if not blocked then
+    raise exception 'Authenticated-account rate-limit test failed: request 5 was not blocked.';
+  end if;
+end;
+$test$;
+rollback;
+
 do $test$
 declare
   honeypot_blocked boolean := false;
