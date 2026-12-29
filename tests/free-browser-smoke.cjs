@@ -141,7 +141,7 @@ assert(
 
     await desktop.locator("#formModal .close").click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
-    await desktop.screenshot({ path: path.join(artifacts, "homepage-desktop.png"), fullPage: true });
+    await desktop.screenshot({ path: path.join(artifacts, "homepage-desktop.png"), fullPage: false });
     report.push("Desktop screenshot captured.");
 
     // Authenticated My Ads UI regression test with a mocked owner-scoped Supabase response.
@@ -320,7 +320,7 @@ assert(
     report.push("Messaging: guest access is gated by sign-in before inbox access.");
     await mobile.locator("#bottomNav [data-nav=\"home\"]").click();
     await mobile.locator("#accountModal.show").waitFor({ state: "hidden" });
-    await mobile.screenshot({ path: path.join(artifacts, "homepage-mobile.png"), fullPage: true });
+    await mobile.screenshot({ path: path.join(artifacts, "homepage-mobile.png"), fullPage: false });
     report.push("Mobile: no horizontal overflow; bottom navigation visible.");
 
     const admin = await browser.newPage({ viewport: { width: 1365, height: 900 } });
@@ -331,7 +331,7 @@ assert(
     assert(await admin.locator("#email").count() === 1 && await admin.locator("#password").count() === 1,
       "Admin login fields are missing.");
     assert(await admin.locator("#dashboard").isHidden(), "Admin dashboard should remain protected before login.");
-    await admin.screenshot({ path: path.join(artifacts, "admin-login.png"), fullPage: true });
+    await admin.screenshot({ path: path.join(artifacts, "admin-login.png"), fullPage: false });
     report.push("Admin: login page loads; dashboard remains hidden before authentication.");
 
     assert(errors.length === 0, "Uncaught browser errors: " + errors.join(" | "));
