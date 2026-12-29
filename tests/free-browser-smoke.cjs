@@ -62,6 +62,13 @@ function assert(condition, message) {
 
     await desktop.locator('#bottomNav [data-nav="post"]').click();
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
+    await desktop.locator('#bottomNav [data-nav="home"]').click();
+    await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
+    assert(await desktop.locator('#bottomNav [data-nav="home"]').evaluate(el => el.classList.contains("active")),
+      "Home navigation did not become active after closing the ad form.");
+    report.push("Navigation: tapping Home while the ad form is open closes the form and returns to Home.");
+    await desktop.locator('#bottomNav [data-nav="post"]').click();
+    await desktop.locator("#formModal.show").waitFor({ state: "visible" });
     await desktop.locator('#postCategoryTiles [data-post-category="خودرو و موتور"]').click();
     const category = desktop.locator("#category");
     assert(await category.inputValue() === "خودرو و موتور", "Vehicle category tile did not update the form.");
@@ -112,7 +119,7 @@ function assert(condition, message) {
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=87", { cache: "no-store" }),
+        fetch("./sw.js?v=90", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261229-notifycenter3", { cache: "no-store" })
       ]);
@@ -123,22 +130,22 @@ function assert(condition, message) {
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV87: worker.includes("niazmandi-marvdasht-v89"),
+        cacheV90: worker.includes("niazmandi-marvdasht-v90"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV87: app.includes('sw.js?v=87'),
+        appRegistersV90: app.includes('sw.js?v=90'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=87"),
-      "Live site is not running the updated Service Worker v89: " + accountAndWorker.activeScript);
+    assert(accountAndWorker.activeScript.includes("sw.js?v=90"),
+      "Live site is not running the updated Service Worker v90: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV87 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV87 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.cacheV90 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV90 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent,
-      "Live account center or Service Worker v89 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v89 is active and its shell references only available assets.");
+      "Live account center or Service Worker v90 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v90 is active and its shell references only available assets.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
     await mobile.locator("#accountModal.show").waitFor({ state: "visible", timeout: 5000 });
