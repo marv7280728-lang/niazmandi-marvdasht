@@ -26,6 +26,8 @@ jobs:
           node --check persian-text.js
           node --check app.js
           node --check admin.js
+          node --check admin-advanced.js
+          node --check divar-sync.js
           node --check sw.js
           node --check discovery.js
           node --check post-premium.js
@@ -48,12 +50,15 @@ jobs:
       - name: Smoke-test fuzzy Persian search
         run: |
           node - <<'NODE'
+          global.window = {};
+          require('./persian-text.js');
           const Fuse = require('./vendor/fuse.min.js');
-          const normalize = value => String(value).normalize('NFKC').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u064B-\u065F\u0670]/g, '').replace(/[\u200c\u200d\u200e\u200f]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-          const index = new Fuse([{ title: normalize('آپارتمان دوخوابه در مرودشت') }], { keys: ['title'], threshold: 0.42, ignoreLocation: true, minMatchCharLength: 2 });
-          const hits = index.search(normalize('اپارتمان دوخوابه'));
-          if (!hits.length) throw new Error('Persian typo-tolerant search smoke test failed');
-          console.log('Persian fuzzy search smoke test passed');
+          const normalize = value => String(window.PersianMarketplaceText.formatAdText(value)).normalize('NFKC').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u064B-\u065F\u0670]/g, '').replace(/[\u200c\u200d\u200e\u200f]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+          const index = new Fuse([{ title: normalize('آپارتمان دوخوابه در مرودشت') }, { title: normalize('فرشهایقیمتمناسبمرودشت') }], { keys: ['title'], threshold: 0.42, ignoreLocation: true, minMatchCharLength: 2 });
+          const apartmentHits = index.search(normalize('اپارتمان دوخوابه'));
+          const joinedTitleHits = index.search(normalize('فرش قیمت مناسب'));
+          if (!apartmentHits.length || !joinedTitleHits.length) throw new Error('Persian typo-tolerant or joined-title search smoke test failed');
+          console.log('Persian fuzzy and joined-title search smoke tests passed');
           NODE
       - name: Check required public assets
         run: |
