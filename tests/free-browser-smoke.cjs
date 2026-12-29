@@ -105,6 +105,32 @@ function assert(condition, message) {
       return !!registration?.active && registration.scope.includes("/niazmandi-marvdasht/");
     });
     assert(serviceWorkerReady, "Messaging PWA service worker did not become active.");
+    const accountAndWorker = await mobile.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const [workerResponse, appResponse] = await Promise.all([
+        fetch("./sw.js?v=86", { cache: "no-store" }),
+        fetch("./app.js", { cache: "no-store" })
+      ]);
+      const [worker, app] = await Promise.all([workerResponse.text(), appResponse.text()]);
+      const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
+        "accountStatSold", "accountProfileForm", "accountEditProfileBtn", "accountResetPasswordBtn"];
+      return {
+        activeScript: registration?.active?.scriptURL || "",
+        workerStatus: workerResponse.status,
+        appStatus: appResponse.status,
+        cacheV86: worker.includes("niazmandi-marvdasht-v86"),
+        noMissingAccountCss: !worker.includes('"./account.css"'),
+        appRegistersV86: app.includes('sw.js?v=86'),
+        accountMarkupPresent: ids.every(id => document.getElementById(id))
+      };
+    });
+    assert(accountAndWorker.activeScript.includes("sw.js?v=86"),
+      "Live site is not running the repaired Service Worker v86: " + accountAndWorker.activeScript);
+    assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
+      accountAndWorker.cacheV86 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV86 && accountAndWorker.accountMarkupPresent,
+      "Live account center or Service Worker v86 assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v86 is active and its shell references only available assets.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
     await mobile.locator("#accountModal.show").waitFor({ state: "visible", timeout: 5000 });
