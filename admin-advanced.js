@@ -106,11 +106,11 @@
       if(run){
         const done=Number(run.completed_categories||0);
         const scanned=Number(run.scanned||0);
-        const stateLabel=run.status==="completed"?"موفق":run.status==="failed"?"ناموفق":"ناتمام";
+        const stateLabel=run.status==="completed"?(run.cleanup_skipped_reason?"کامل؛ پاک‌سازی متوقف شد":"موفق"):run.status==="failed"?"ناموفق":"ناتمام";
         put("ccSyncState",stateLabel);
         put("ccSyncTime",new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(run.started_at)));
         put("ccSyncCategories",fa(done));put("ccSyncScanned",fa(scanned));put("ccSyncError",run.has_errors?"دارد":"ندارد");
-        $("#ccSyncDetail",root).innerHTML='<div class="cc-list-item">دسته‌های کامل: '+fa(done)+' از ۹</div><div class="cc-list-item">آگهی‌های بررسی‌شده: '+fa(scanned)+'</div><div class="cc-list-item">'+(run.finalized_at?"پایان اجرا ثبت شده است.":"پایان نهایی ثبت نشده؛ پاک‌سازی خودکار نباید انجام شود.")+'</div>';
+        $("#ccSyncDetail",root).innerHTML='<div class="cc-list-item">دسته‌های کامل: '+fa(done)+' از ۹</div><div class="cc-list-item">آگهی‌های بررسی‌شده: '+fa(scanned)+'</div><div class="cc-list-item">'+(run.cleanup_skipped_reason?"پاک‌سازی ایمن متوقف شد: "+safe(run.cleanup_skipped_reason):run.finalized_at?"پایان اجرا ثبت شده است.":"پایان نهایی ثبت نشده؛ پاک‌سازی خودکار نباید انجام شود.")+'</div>';
       } else {
         ["ccSyncState","ccSyncTime","ccSyncCategories","ccSyncScanned","ccSyncError"].forEach(id=>put(id,"داده موجود نیست"));
         $("#ccSyncDetail",root).textContent="سابقه اجرای همگام‌سازی در دسترس نیست.";
