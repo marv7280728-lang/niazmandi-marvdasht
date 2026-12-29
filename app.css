@@ -420,3 +420,5 @@ footer{padding:22px 10px 12px;line-height:2}
 @media(min-width:700px){.account-actions-grid{gap:12px}.account-action{padding:15px}.account-sheet{padding:26px}}
 
 /* Build marker: account center responsive dashboard v1 */
+
+/* Account center QA checkpoint: responsive styles bundled in app.css */
