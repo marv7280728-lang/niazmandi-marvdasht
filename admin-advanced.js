@@ -63,7 +63,7 @@
   }
   let visitorData={sessions:[],events:[],pages:[],actions:[]};
   let selectedVisitorSession=null;
-  const eventLabels={page_view:"بازدید صفحه",ad_view:"مشاهده آگهی",contact_click:"کلیک تماس",whatsapp_click:"کلیک واتساپ",search:"جست‌وجو",favorite:"علاقه‌مندی",heartbeat:"فعالیت دوره‌ای",nav_click:"کلیک ناوبری",category_click:"انتخاب دسته",share_click:"اشتراک‌گذاری",post_form_open:"باز کردن ثبت آگهی",account_open:"باز کردن حساب",filter_change:"تغییر فیلتر",sort_change:"تغییر مرتب‌سازی",compare_add:"مقایسه آگهی",report_open:"گزارش آگهی",chat_open:"شروع گفت‌وگو",account_action:"اقدام در حساب"};
+  const eventLabels={page_view:"بازدید صفحه",ad_view:"مشاهده آگهی",contact_click:"کلیک تماس",whatsapp_click:"کلیک واتساپ",search:"جست‌وجو",favorite:"علاقه‌مندی",heartbeat:"فعالیت دوره‌ای",nav_click:"کلیک ناوبری",category_click:"انتخاب دسته",share_click:"اشتراک‌گذاری",post_form_open:"باز کردن ثبت آگهی",account_open:"باز کردن حساب",filter_change:"تغییر فیلتر",sort_change:"تغییر مرتب‌سازی",compare_add:"مقایسه آگهی",report_open:"گزارش آگهی",chat_open:"شروع گفت‌وگو",account_action:"اقدام در حساب",ui_click:"کلیک رابط کاربری"};
   const stamp=s=>{try{return new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short"}).format(new Date(s))}catch(_){return "—"}};
   function renderVisitorJourney(){
     const el=$("#ccJourney",root);if(!el)return;
@@ -72,8 +72,10 @@
     const device={mobile:"موبایل",tablet:"تبلت",desktop:"رایانه",unknown:"نامشخص"}[s.device_type]||"نامشخص";
     const specs=[device,s.browser,s.os].filter(Boolean).join(" · ")||"مشخصات دستگاه ثبت نشده";
     const events=(visitorData.events||[]).filter(x=>x.session_id===selectedVisitorSession&&x.event_type!=="heartbeat").sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+    const screenEvent=events.find(x=>x.viewport_width&&x.viewport_height);
+    const screen=screenEvent?screenEvent.viewport_width+" × "+screenEvent.viewport_height:"ثبت نشده";
     const timeline=events.length?events.slice(-100).map(e=>'<div class="cc-event-row"><time>'+safe(stamp(e.created_at))+'</time><b>'+safe(eventLabels[e.event_type]||e.event_type)+'</b><span>'+safe(e.action_label||e.page_path||"رویداد ثبت‌شده")+'</span><small>'+safe(e.page_path||"مسیر قدیمی ثبت نشده")+(e.ad_title?" · آگهی: "+safe(e.ad_title):"")+'</small></div>').join(""):'<div class="cc-empty">برای این نشست رویداد جزئیات دیگری ثبت نشده است.</div>';
-    el.innerHTML='<div class="cc-session-meta"><b>شناسه نشست: <code>'+safe(String(s.session_id||""))+'</code></b><span>دستگاه: '+safe(specs)+'</span><span>ورود: '+safe(stamp(s.first_seen))+' · آخرین فعالیت: '+safe(stamp(s.last_seen))+'</span><span>صفحه آغازین: '+safe(s.landing_path||"در داده‌های قدیمی ثبت نشده")+'</span><span>ارجاع‌دهنده: '+safe(s.referrer_host||"نامشخص")+'</span><span>اندازه صفحه: '+(s.viewport_width&&s.viewport_height?s.viewport_width+" × "+s.viewport_height:"ثبت نشده")+'</span></div><div class="cc-event-list">'+timeline+'</div>';
+    el.innerHTML='<div class="cc-session-meta"><b>شناسه نشست: <code>'+safe(String(s.session_id||""))+'</code></b><span>دستگاه: '+safe(specs)+'</span><span>ورود: '+safe(stamp(s.first_seen))+' · آخرین فعالیت: '+safe(stamp(s.last_seen))+'</span><span>صفحه آغازین: '+safe(s.landing_path||"در داده‌های قدیمی ثبت نشده")+'</span><span>ارجاع‌دهنده: '+safe(s.referrer_host||"نامشخص")+'</span><span>اندازه صفحه: '+screen+'</span></div><div class="cc-event-list">'+timeline+'</div>';
   }
   function renderVisitorSessions(){
     const el=$("#ccSessions",root);if(!el)return;
