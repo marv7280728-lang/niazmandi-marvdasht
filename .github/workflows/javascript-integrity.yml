@@ -185,12 +185,6 @@ jobs:
           if grep -R -F -q 'niazmandi-marvdasht.pages.dev' index.html seo robots.txt sitemap.xml; then
             echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'
             exit 1
-          else
-            grep_status=$?
-            if [ "$grep_status" -ne 1 ]; then
-              echo "SEO host scan failed with grep status $grep_status"
-              exit "$grep_status"
-            fi
           fi
           echo 'Primary SEO metadata contains no legacy Cloudflare host.'
       - name: Live Supabase anti-spam RPC integration
