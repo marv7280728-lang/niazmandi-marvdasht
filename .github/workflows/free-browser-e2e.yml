@@ -10,6 +10,8 @@ on:
       - "seo/**"
       - "robots.txt"
       - "sitemap.xml"
+      - "manifest.webmanifest"
+      - "sw.js"
       - "admin.html"
       - "app.js"
       - "app.css"
