@@ -515,6 +515,8 @@ footer{padding:22px 10px 12px;line-height:2}
 .bottom-nav button small{max-width:100%;font-size:clamp(8px,2.4vw,10px);font-weight:700;line-height:1.25;white-space:nowrap;letter-spacing:-.1px}
 .bottom-nav button.active:not(.nav-post){color:#087b59;background:#eaf6ef}
 .bottom-nav button.active:not(.nav-post) .nav-icon{background:#d9f0e2}
+.bottom-nav button[aria-current="page"]:not(.nav-post){color:#087b59;background:#eaf6ef}
+.bottom-nav button[aria-current="page"]:not(.nav-post) .nav-icon{background:#d9f0e2}
 .bottom-nav button:focus-visible{outline:2px solid #087b59;outline-offset:2px}
 .bottom-nav button:active{transform:scale(.96)}
 .bottom-nav .nav-post{z-index:1;transform:translateY(-8px);gap:1px;color:#087b59}
