@@ -132,6 +132,59 @@ function assert(condition, message) {
     await desktop.screenshot({ path: path.join(artifacts, "homepage-desktop.png"), fullPage: true });
     report.push("Desktop screenshot captured.");
 
+    // Authenticated My Ads UI regression test with a mocked owner-scoped Supabase response.
+    const ownerPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    ownerPage.on("pageerror", error => errors.push("my-ads: " + error.message));
+    await ownerPage.addInitScript(() => {
+      localStorage.setItem("nm_session", JSON.stringify({
+        access_token: "browser-smoke-test-token",
+        refresh_token: "",
+        user: { id: "123e4567-e89b-12d3-a456-426614174000", email: "qa@example.test", user_metadata: { full_name: "کاربر آزمایشی" } }
+      }));
+    });
+    const ownerAds = [
+      { id: "ad-approved", title: "تارا دنده‌ای تمیز", category: "خودرو و موتور", price: "۱٬۲۵۰٬۰۰۰٬۰۰۰", area: "مرودشت", description: "بدون رنگ، آماده بازدید و کارشناسی.", icon: "🚗", status: "approved", created_at: "2026-12-28T10:00:00Z", details: { "برند خودرو": "ایران‌خودرو", "مدل خودرو": "تارا", "گیربکس": "دنده‌ای" }, image_paths: ["123e4567-e89b-12d3-a456-426614174000/123e4567-e89b-12d3-a456-426614174001.webp"] },
+      { id: "ad-pending", title: "زمین مسکونی نزدیک شهر", category: "املاک", price: "توافقی", area: "مرودشت", description: "سند آماده انتقال.", icon: "🏠", status: "pending", created_at: "2026-12-27T10:00:00Z", details: { "نوع معامله": "فروش", "متراژ (متر مربع)": "۳۰۰" }, image_paths: [] },
+      { id: "ad-sold", title: "یخچال سالم", category: "خانه و زندگی", price: "۱۸٬۰۰۰٬۰۰۰", area: "مرودشت", description: "", icon: "🧊", status: "sold", created_at: "2026-12-26T10:00:00Z", details: {}, image_paths: [] }
+    ];
+    await ownerPage.route("https://mtelrdfxpwokijvbijot.supabase.co/rest/v1/ads**", async route => {
+      const url = new URL(route.request().url());
+      if (!url.searchParams.has("owner_id")) return route.continue();
+      const payload = (url.searchParams.get("select") || "") === "status" ? ownerAds.map(a => ({ status: a.status })) : ownerAds;
+      return route.fulfill({ status: 200, contentType: "application/json",
+        headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+        body: JSON.stringify(payload) });
+    });
+    await ownerPage.route("https://mtelrdfxpwokijvbijot.supabase.co/storage/v1/object/public/ad-images/**", route =>
+      route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=", "base64") }));
+    await ownerPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await ownerPage.locator("#myAdsButton").waitFor({ state: "visible", timeout: 15000 });
+    await ownerPage.locator("#myAdsButton").click();
+    await ownerPage.locator("#myAdsList .mine-card").first().waitFor({ state: "visible", timeout: 15000 });
+    assert(await ownerPage.locator("#myAdsList .mine-card").count() === 3, "My Ads dashboard did not render all owner listings.");
+    assert(await ownerPage.locator("#myAdsList .mine-stats > div").count() === 5, "My Ads status summary is incomplete.");
+    assert(await ownerPage.locator("#myAdsList .mine-card-details span").count() >= 5, "Category-specific listing details are missing.");
+    assert(await ownerPage.locator("#myAdsList .mine-card-media img").count() === 1, "Listing photo is not included in My Ads cards.");
+    assert(await ownerPage.locator('[data-sold-mine="ad-approved"]').count() === 1 &&
+      await ownerPage.locator('[data-delete-mine="ad-approved"]').count() === 0,
+      "Published listing actions do not respect the allowed state transitions.");
+    assert(await ownerPage.locator('[data-edit-mine="ad-pending"]').count() === 1 &&
+      await ownerPage.locator('[data-delete-mine="ad-pending"]').count() === 1,
+      "Pending listing edit/delete actions are missing.");
+    assert(await ownerPage.locator('[data-edit-mine="ad-sold"],[data-delete-mine="ad-sold"],[data-sold-mine="ad-sold"]').count() === 0,
+      "Sold listing exposes an unsupported action.");
+    const myAdsLayout = await ownerPage.locator("#myAdsModal .myads-sheet").evaluate(sheet => ({
+      width: sheet.getBoundingClientRect().width, scrollWidth: sheet.scrollWidth,
+      viewport: innerWidth, cards: [...sheet.querySelectorAll(".mine-card")].map(card => {
+        const r = card.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width };
+      })
+    }));
+    assert(myAdsLayout.width <= myAdsLayout.viewport + 1 && myAdsLayout.cards.every(card =>
+      card.left >= 0 && card.right <= myAdsLayout.viewport + 1),
+      "My Ads cards overflow the mobile viewport: " + JSON.stringify(myAdsLayout));
+    report.push("My Ads: mocked authenticated owner flow renders all listings, photos, details, status totals and valid actions without mobile overflow.");
+    await ownerPage.close();
+
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
     mobile.on("pageerror", error => errors.push("mobile: " + error.message));
     const mobileResponse = await mobile.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -178,7 +231,7 @@ function assert(condition, message) {
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
-    const appCss = await mobile.request.get(BASE + "/app.css?v=20261229-bottomnav3");
+    const appCss = await mobile.request.get(BASE + "/app.css?v=20261229-myads1");
     const appCssText = await appCss.text();
     assert(appCssText.includes(".app-toast-host") && appCssText.includes("width:max-content") && appCssText.includes(".app-toast-device"), "Compact notification switch or device-specific success toast styles are missing.");
     report.push("Notification UX: compact switch and custom toast styles passed.");
@@ -194,9 +247,9 @@ function assert(condition, message) {
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=93", { cache: "no-store" }),
+        fetch("./sw.js?v=94", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
-        fetch("./app.css?v=20261229-bottomnav3", { cache: "no-store" })
+        fetch("./app.css?v=20261229-myads1", { cache: "no-store" })
       ]);
       const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
@@ -205,23 +258,23 @@ function assert(condition, message) {
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV93: worker.includes("niazmandi-marvdasht-v93"),
+        cacheV94: worker.includes("niazmandi-marvdasht-v94"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV93: app.includes('sw.js?v=93'),
+        appRegistersV94: app.includes('sw.js?v=94'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=93"),
-      "Live site is not running the updated Service Worker v91: " + accountAndWorker.activeScript);
+    assert(accountAndWorker.activeScript.includes("sw.js?v=94"),
+      "Live site is not running the updated Service Worker v94: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV93 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV93 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.cacheV94 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV94 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v91 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v91 is active and its shell references only available assets.");
+      "Live account center or Service Worker v94 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v94 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
