@@ -139,9 +139,11 @@ jobs:
           grep -q 'aria-current' index.html
           grep -q 'z-index:130;left:50%;right:auto' app.css
           grep -q 'width:min(620px,calc(100% - 20px))' app.css
+          grep -q 'grid-template-rows:38px auto' app.css
+          ! grep -q 'translateY(-8px)' app.css
           grep -q 'class="nav-icon"' index.html
           grep -q 'aria-hidden="true"' index.html
-          grep -q 'sw.js?v=92' app.js
+          grep -q 'sw.js?v=93' app.js
           if grep -q '"./account.css"' sw.js; then echo 'Service worker shell references a missing account.css'; exit 1; fi
           grep -q 'آگهی‌های مختص نیازمندی‌های مرودشت' index.html
           grep -q 'localAdsOnly' app.js
