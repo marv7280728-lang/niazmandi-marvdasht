@@ -238,7 +238,7 @@ function render(){
  let list=ads.filter(a=>{
   const price=Number(digits(a.price).replace(/\D/g,""))||0,details=a.details&&typeof a.details==="object"?a.details:{};
   const text=[a.title,a.area,a.description,a.seller,a.category,JSON.stringify(details)].join(" ").toLocaleLowerCase("fa");
-  const catOk=Object.entries(categoryFilterValues).every(([key,val])=>{if(!val)return true;const field=(FIELDS[a.category]||[]).find(f=>f[0]===key);if(!field)return true;return String(details[field[1]]??"").toLocaleLowerCase("fa").includes(String(val).toLocaleLowerCase("fa"))});
+  const catOk=Object.entries(categoryFilterValues).every(([key,val])=>{if(!val)return true;const field=(FIELDS[a.category]||[]).find(f=>f[0]===key);if(!field)return true;const legacyLabel=field[0]==="brand"?"برند":field[0]==="model"?"مدل":field[1];return String(details[field[1]]??details[legacyLabel]??"").toLocaleLowerCase("fa").includes(String(val).toLocaleLowerCase("fa"))});
   return(active==="همه"||a.category===active)&&(!q||text.includes(q))&&(!area||String(a.area||"").includes(area))&&(min===0||price>=min)&&(max===Infinity||price<=max)&&catOk&&(!favoritesOnly||favorites.has(a.id));
  });
  if(sort==="cheap")list.sort((a,b)=>(Number(digits(a.price).replace(/\D/g,""))||Infinity)-(Number(digits(b.price).replace(/\D/g,""))||Infinity));
