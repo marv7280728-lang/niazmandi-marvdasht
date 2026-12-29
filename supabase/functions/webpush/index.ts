@@ -55,7 +55,10 @@ function allowedEndpoint(value: unknown): value is string {
 }
 async function getConfig() {
   const { data, error } = await admin.rpc("get_webpush_config");
-  if (error || !data || typeof data !== "object") throw new Error("Push configuration is unavailable");
+  if (error || !data || typeof data !== "object") {
+    console.error("Web Push config RPC failed:", error?.message || "empty config response");
+    throw new Error("Push configuration is unavailable");
+  }
   return data as { vapid_public: string; vapid_private: string; webhook_secret: string; subject: string; site_url: string };
 }
 async function userFromRequest(req: Request) {
