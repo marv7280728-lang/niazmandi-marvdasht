@@ -91,7 +91,7 @@ jobs:
           grep -q 'class="account-notify-card"' index.html
           grep -q 'class="account-push-switch"' index.html
           grep -q 'function showAppToast' app.js
-          grep -q 'اعلان‌ها روشن شد' app.js
+          grep -q 'اعلان پیام‌های تازه فعال شد' app.js
           grep -q 'اعلان‌ها خاموش شد' app.js
           grep -q 'app-toast-host' app.css
           grep -q 'app-toast-device' app.css
