@@ -1,4 +1,4 @@
-const CACHE = "niazmandi-marvdasht-v95";
+const CACHE = "niazmandi-marvdasht-v96";
 const SHELL = ["./", "./index.html", "./app.js", "./persian-text.js", "./app.css", "./messages.css", "./post-premium.css", "./post-premium.js", "./discovery.js", "./vendor/fuse.min.js", "./vendor/qrcode.min.js", "./admin.html", "./admin.css", "./admin.js", "./admin-login.js", "./admin-advanced.js", "./admin-advanced.css", "./admin-login.css", "./divar-sync.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/logo.svg"];
 
 self.addEventListener("install", event => {
@@ -28,7 +28,7 @@ self.addEventListener("fetch", event => {
           if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
           return response;
         })
-        .catch(() => caches.match(request).then(cached => cached || caches.match("./index.html")))
+        .catch(() => caches.match(request, { ignoreSearch: true }).then(cached => cached || caches.match("./index.html")))
     );
     return;
   }
@@ -41,7 +41,7 @@ self.addEventListener("fetch", event => {
     fetch(request).then(response => {
       if (response.ok) caches.open(CACHE).then(cache => cache.put(request, response.clone()));
       return response;
-    }).catch(() => caches.match(request))
+    }).catch(() => caches.match(request, { ignoreSearch: true }))
   );
 });
 
