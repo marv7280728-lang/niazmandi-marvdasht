@@ -327,14 +327,20 @@ async function openEditAd(id){
   const vals=a.details&&typeof a.details==="object"?a.details:{},fields=FIELDS[a.category]||[];
   $("#editDynamicFields").innerHTML=fields.map(fieldMarkup).join("");
   const brandField=fields.find(x=>x[0]==="brand");
-  if(brandField&&f.elements.brand)f.elements.brand.value=vals[brandField[1]]??vals["برند خودرو"]??vals["برند"]??"";
+  if(brandField&&f.elements.brand){
+   const brandValue=String(vals[brandField[1]]??vals["برند خودرو"]??vals["برند"]??"");
+   if(brandValue&&![...f.elements.brand.options].some(o=>o.value===brandValue)){const opt=document.createElement("option");opt.value=brandValue;opt.textContent=brandValue+" · مقدار ثبت‌شده";f.elements.brand.add(opt)}
+   f.elements.brand.value=brandValue;
+  }
   updateVehicleModelOptions($("#editDynamicFields"));
   for(const field of fields){
    if(field[0]==="brand")continue;
    const el=f.elements[field[0]];
    if(!el)continue;
    const value=vals[field[1]]??(field[0]==="model"?(vals["مدل خودرو"]??vals["مدل"]):"")??"";
-   el.value=value==null?"":String(value);
+   const valueText=value==null?"":String(value);
+   if(field[0]==="model"&&valueText&&![...el.options].some(o=>o.value===valueText)){const opt=document.createElement("option");opt.value=valueText;opt.textContent=valueText+" · مقدار ثبت‌شده";el.add(opt)}
+   el.value=valueText;
   }
   updateEditCounters();renderEditPhotoManager();
   const modal=$("#editAdModal");modal.classList.add("show");modal.setAttribute("aria-hidden","false");
