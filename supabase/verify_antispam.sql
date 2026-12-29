@@ -79,6 +79,8 @@ select
   to_regprocedure('public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamp with time zone)') is not null as guarded_rpc_exists,
   has_function_privilege('anon','public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamp with time zone)','EXECUTE') as anon_can_submit,
   has_function_privilege('authenticated','public.submit_ad_guarded(text,text,text,text,text,text,text,text,jsonb,text,timestamp with time zone)','EXECUTE') as auth_can_submit,
+  has_function_privilege('anon','public.submit_ad(text,text,text,text,text,text,text,text,jsonb)','EXECUTE') as anon_can_call_legacy_submit,
+  has_function_privilege('authenticated','public.submit_ad(text,text,text,text,text,text,text,text,jsonb)','EXECUTE') as auth_can_call_legacy_submit,
   (select relrowsecurity from pg_class where oid='private.ad_submission_rate_limits'::regclass) as rate_table_rls,
   has_table_privilege('anon','private.ad_submission_rate_limits','SELECT') as anon_can_read_rate_table,
   has_table_privilege('authenticated','private.ad_submission_rate_limits','SELECT') as auth_can_read_rate_table;
