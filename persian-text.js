@@ -29,7 +29,7 @@
       .replace(/([آ-ی])(?=[۰-۹٠-٩0-9])/g, "$1 ")
       .replace(/([،؛:!?؟.])(?=[^\s\n])/g, "$1 ");
     text = text.split(/(\s+)/).map(part =>
-      /^\s+$/.test(part) || !/[آ-ی]{7,}/.test(part) ? part : part.replace(/[آ-ی]{6,}/g, segmentRun)
+      /^\s+$/.test(part) || !/[آ-ی]{6,}/.test(part) ? part : part.replace(/[آ-ی]{6,}/g, segmentRun)
     ).join("");
     return text.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim()
       .replace(/\s*(✔️|✅|🔹|🔸|▪️|•)\s*/g, "\n$1 ")
