@@ -306,13 +306,13 @@ assert(
       };
     });
     assert(accountAndWorker.activeScript.includes("sw.js?v=97"),
-      "Live site is not running the updated Service Worker v96: " + accountAndWorker.activeScript);
+      "Live site is not running the updated Service Worker v97: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
       accountAndWorker.cacheV96 && accountAndWorker.noMissingAccountCss &&
       accountAndWorker.appRegistersV96 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v96 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v96 is active and its shell references only available assets.");
+      "Live account center or Service Worker v97 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v97 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
