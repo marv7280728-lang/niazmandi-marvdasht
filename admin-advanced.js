@@ -157,6 +157,9 @@
       const d=analytics.body||{},t=d.totals||{};
       put("ccTotal",fa(total));put("ccPending",fa(pending));put("ccApproved",fa(approved));put("ccRejected",fa(rejected));put("ccNewAds",fa(newAds));
       put("ccNewUsers",fa(t.registered_users));put("ccPageViews",fa(t.page_views));put("ccAdViews",fa(t.ad_views));
+      [[0,"ccTotal"],[1,"ccPending"],[2,"ccApproved"],[3,"ccRejected"],[4,"ccNewAds"]].forEach(([i,id])=>{if(jobs[i].status==="rejected")put(id,"خطا")});
+      if(analyticsFailed)["ccNewUsers","ccPageViews","ccAdViews"].forEach(id=>put(id,"خطا"));
+
       trend(d.series||[]);renderFunnel(t);renderVisitorAnalytics(visitorAnalytics.body||{});
       const attention=[];
       if(pending)attention.push("تعداد "+fa(pending)+" آگهی در صف بررسی است.");
