@@ -669,8 +669,6 @@ document.addEventListener("click",e=>{
  const clickable=target.closest('button,a,input,select,[role="button"],[data-click-track]');
  if(clickable)trackEvent("ui_click",target.closest(".ad")?.dataset?.id||window.__analyticsCurrentAdId||null,{action_label:"کلیک رابط کاربری",metadata:{element:clickable.tagName.toLowerCase(),element_id:String(clickable.id||"").slice(0,60),role:String(clickable.getAttribute("role")||"").slice(0,30)}});
 });
-
-})();
 ["#minPrice","#maxPrice","#areaFilter"].forEach(sel=>{
  const el=document.querySelector(sel);
  el?.addEventListener("change",()=>trackEvent("filter_change",null,{action_label:"تغییر فیلتر",metadata:{filter:sel.slice(1)}}));
@@ -680,6 +678,8 @@ if(analyticsSearch)analyticsSearch.addEventListener("keydown",e=>{
  if(e.key==="Enter"&&analyticsSearch.value.trim())trackEvent("search",null,{action_label:"جست‌وجو با کلید Enter"});
 });
 
+
+})();
 
 /* Private native-app admin shortcut: seven quick taps on the brand. */
 (function(){
