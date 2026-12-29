@@ -89,6 +89,14 @@ jobs:
           grep -q 'PersianMarketplaceText?.formatAdText' discovery.js
           grep -q 'cleanup_skipped_reason' supabase/functions/divar-marvdasht-sync/index.ts
           grep -q 'no-store' _headers
+          grep -q 'https://marv7280728-lang.github.io/niazmandi-marvdasht/' index.html
+          grep -q 'https://marv7280728-lang.github.io/niazmandi-marvdasht/sitemap.xml' robots.txt
+          grep -q '/niazmandi-marvdasht/admin.html' robots.txt
+          grep -q 'https://marv7280728-lang.github.io/niazmandi-marvdasht/seo/amlak/' sitemap.xml
+          if grep -R 'niazmandi-marvdasht.pages.dev' index.html seo robots.txt sitemap.xml; then
+            echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'
+            exit 1
+          fi
       - name: Smoke-test guided ad submission form
         run: |
           grep -q 'data-post-step="0"' index.html
