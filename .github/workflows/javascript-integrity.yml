@@ -133,9 +133,14 @@ jobs:
           grep -q 'Shift + Enter' index.html
           grep -q 'postCategoryTiles' index.html
           grep -q 'function closePostForm' app.js
-          grep -q 'if(action==="home"){closePostForm();' app.js
+          grep -q 'function closeNavigationOverlays' app.js
+          grep -q 'closeNavigationOverlays();' app.js
+          grep -q 'action==="favorites"' app.js
+          grep -q 'aria-current' index.html
+          grep -q 'z-index:130' app.css
+          grep -q 'class="nav-icon"' index.html
           grep -q 'aria-hidden="true"' index.html
-          grep -q 'sw.js?v=90' app.js
+          grep -q 'sw.js?v=91' app.js
           if grep -q '"./account.css"' sw.js; then echo 'Service worker shell references a missing account.css'; exit 1; fi
           grep -q 'آگهی‌های مختص نیازمندی‌های مرودشت' index.html
           grep -q 'localAdsOnly' app.js
