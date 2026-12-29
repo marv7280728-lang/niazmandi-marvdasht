@@ -170,6 +170,13 @@ jobs:
           test -s supabase/verify_audit_alignment.sql
           grep -q '20261229_audit_image_upload_and_category_icon_fix' supabase/DEPLOYMENT_STATUS.md
           node tests/sql-integrity.cjs
+          grep -q 'submit_ad_guarded' app.js
+          grep -q 'name="company_site"' index.html
+          grep -q 'id="postStartedAt"' index.html
+          test -s supabase/migrations/20261229_free_ad_submission_antispam.sql
+          test -s supabase/verify_antispam.sql
+          grep -q 'AD_RATE_LIMITED' supabase/migrations/20261229_free_ad_submission_antispam.sql
+          grep -q 'AD_SUBMISSION_REJECTED' supabase/migrations/20261229_free_ad_submission_antispam.sql
           if grep -R 'niazmandi-marvdasht.pages.dev' index.html seo robots.txt sitemap.xml; then
             echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'
             exit 1
@@ -206,13 +213,3 @@ jobs:
           grep -q 'mobile-brand' app.js
           grep -q 'home-brand' app.js
           echo "Three-step premium public ad form smoke test passed"
-
-# Trigger validation after admin script repair.
-
-          grep -q 'submit_ad_guarded' app.js
-          grep -q 'name="company_site"' index.html
-          grep -q 'id="postStartedAt"' index.html
-          test -s supabase/migrations/20261229_free_ad_submission_antispam.sql
-          test -s supabase/verify_antispam.sql
-          grep -q 'AD_RATE_LIMITED' supabase/migrations/20261229_free_ad_submission_antispam.sql
-          grep -q 'AD_SUBMISSION_REJECTED' supabase/migrations/20261229_free_ad_submission_antispam.sql
