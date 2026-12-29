@@ -422,3 +422,24 @@ footer{padding:22px 10px 12px;line-height:2}
 /* Build marker: account center responsive dashboard v1 */
 
 /* Account center QA checkpoint: responsive styles bundled in app.css */
+
+/* Account center v2: profile, live listing metrics and recovery */
+.account-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 15px}
+.account-stats>div{display:grid;gap:4px;padding:13px 8px;text-align:center;border:1px solid var(--line,#e2e8f0);border-radius:15px;background:var(--card,#fff)}
+.account-stats strong{font-size:21px;line-height:1.2;font-weight:900;color:#16634a;font-variant-numeric:tabular-nums}
+.account-stats small{font-size:10px;color:var(--muted,#64748b)}
+.account-profile-tools{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0 0 14px}
+.account-outline-btn{min-height:42px;padding:9px 10px;border:1px solid #dbe7df;border-radius:12px;background:#f8fbf9;color:#24563d;font-size:11px;font-weight:800;cursor:pointer}
+.account-profile-form{display:grid;gap:11px;padding:14px;margin:0 0 16px;border:1px solid #dcebe1;border-radius:17px;background:#f8fcf9}
+.account-profile-form[hidden]{display:none!important}
+.account-profile-form>b{font-size:12px;color:#24563d}
+.account-profile-form .field{display:grid;gap:5px}
+.account-profile-form .field>span{font-size:10px;font-weight:800;color:#52675a}
+.account-profile-form input{min-height:42px;padding:10px;border:1px solid #dce7df;border-radius:11px;background:white;color:var(--text,#0f172a);font:inherit;font-size:12px;min-width:0}
+.account-profile-form .fieldrow{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.account-profile-form-actions{display:flex;gap:8px}
+.account-profile-form-actions button{flex:1;min-height:42px;border-radius:11px;font-size:11px;font-weight:800}
+.account-profile-form>small{font-size:9px;line-height:1.8;color:#718277}
+.account-forgot-link{width:100%;padding:9px;border:0;background:transparent;color:#4f46e5;font-size:11px;font-weight:800;cursor:pointer}
+.account-forgot-link:disabled{opacity:.55}
+@media(max-width:380px){.account-profile-form .fieldrow{grid-template-columns:1fr}.account-stats{gap:6px}.account-stats>div{padding:11px 5px}}
