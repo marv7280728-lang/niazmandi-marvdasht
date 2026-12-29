@@ -178,9 +178,9 @@ async function submitAd(e){
  let submission=pendingAdSubmission;
  if(!submission){
   const d=Object.fromEntries(new FormData(form));
-  d.title=d.title.trim();d.seller=d.seller.trim();d.phone=digits(d.phone).replace(/[\\s-]/g,"");
-  if(d.title.length<3||d.seller.length<2||!/^09\\d{9}$/.test(d.phone)){alert("عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.");return}
-  const price=digits(d.price).replace(/\\D/g,"");
+  d.title=d.title.trim();d.seller=d.seller.trim();d.phone=digits(d.phone).replace(/[\s-]/g,"");
+  if(d.title.length<3||d.seller.length<2||!/^09\d{9}$/.test(d.phone)){alert("عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.");return}
+  const price=digits(d.price).replace(/\D/g,"");
   if(d.price.trim()&&(!price||Number(price)>999999999999)){alert("قیمت واردشده معتبر نیست.");return}
   const details={};
   for(const f of FIELDS[d.category]||[]){const v=form.elements[f[0]]?.value?.trim();if(v)details[f[1]]=v}
