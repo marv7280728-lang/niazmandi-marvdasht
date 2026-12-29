@@ -78,7 +78,7 @@ jobs:
           grep -q 'post-premium.js' index.html
           grep -q 'post-premium.css' index.html
           grep -q 'postCategoryTiles' index.html
-          grep -q 'sw.js?v=74' app.js
+          grep -q 'sw.js?v=75' app.js
           grep -q 'no-store' _headers
       - name: Smoke-test guided ad submission form
         run: |
