@@ -143,7 +143,7 @@ function assert(condition, message) {
       }));
     });
     const ownerAds = [
-      { id: "ad-approved", title: "تارا دنده‌ای تمیز", category: "خودرو و موتور", price: "۱٬۲۵۰٬۰۰۰٬۰۰۰", area: "مرودشت", description: "بدون رنگ، آماده بازدید و کارشناسی.", icon: "🚗", status: "approved", created_at: "2026-12-28T10:00:00Z", details: { "برند خودرو": "ایران‌خودرو", "مدل خودرو": "تارا", "گیربکس": "دنده‌ای" }, image_paths: ["123e4567-e89b-12d3-a456-426614174000/123e4567-e89b-12d3-a456-426614174001.webp"] },
+      { id: "ad-approved", title: "تارا دنده‌ای تمیز", category: "خودرو و موتور", price: "۱٬۲۵۰٬۰۰۰٬۰۰۰", area: "مرودشت", description: "بدون رنگ، آماده بازدید و کارشناسی.", seller: "آزمایشی", phone: "09123456789", icon: "🚗", status: "approved", created_at: "2026-12-28T10:00:00Z", details: { "برند خودرو": "ایران‌خودرو", "مدل خودرو": "تارا", "گیربکس": "دنده‌ای" }, image_paths: ["123e4567-e89b-12d3-a456-426614174000/123e4567-e89b-12d3-a456-426614174001.webp"] },
       { id: "ad-pending", title: "زمین مسکونی نزدیک شهر", category: "املاک", price: "توافقی", area: "مرودشت", description: "سند آماده انتقال.", icon: "🏠", status: "pending", created_at: "2026-12-27T10:00:00Z", details: { "نوع معامله": "فروش", "متراژ (متر مربع)": "۳۰۰" }, image_paths: [] },
       { id: "ad-sold", title: "یخچال سالم", category: "خانه و زندگی", price: "۱۸٬۰۰۰٬۰۰۰", area: "مرودشت", description: "", icon: "🧊", status: "sold", created_at: "2026-12-26T10:00:00Z", details: {}, image_paths: [] }
     ];
