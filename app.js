@@ -56,7 +56,7 @@ let compareIds=JSON.parse(localStorage.getItem("nm_compare")||"[]").filter(x=>ty
 let recentIds=JSON.parse(localStorage.getItem("nm_recent")||"[]").filter(x=>typeof x==="string").slice(0,12),recentOnly=false;
 
 async function authRequest(path,body){const r=await fetch(SB_URL+"/auth/v1/"+path,{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.msg||data.message||data.error_description||"ورود یا ثبت‌نام انجام نشد");return data}
-function saveSession(data){if(data?.access_token){session=data;localStorage.setItem("nm_session",JSON.stringify(data));}else if(data===null){session=null;localStorage.removeItem("nm_session")}updateAccountUI()}
+function saveSession(data){if(data?.access_token){session=data;localStorage.setItem("nm_session",JSON.stringify(data));}else if(data===null){const previousToken=session?.access_token;if(previousToken)detachPushSubscription(previousToken);session=null;localStorage.removeItem("nm_session")}updateAccountUI()}
 function updateAccountUI(){const u=session?.user;$("#accountButton").textContent=u?"حساب کاربری":"ورود / ثبت‌نام";$("#myAdsButton").hidden=!u}
 async function accountSubmit(e){e.preventDefault();const fd=new FormData(e.currentTarget),email=String(fd.get("email")||"").trim(),password=String(fd.get("password")||"");const mode=fd.get("mode");if(password.length<8){alert("گذرواژه باید حداقل ۸ نویسه باشد.");return}const b=$("#accountSubmit");b.disabled=true;try{const data=mode==="signup"?await authRequest("signup",{email,password}):await authRequest("token?grant_type=password",{email,password});if(data.access_token){saveSession(data);$("#accountModal").classList.remove("show");alert("ورود موفق بود.");}else alert("ثبت‌نام انجام شد. اگر تأیید ایمیل فعال باشد، لینک تأیید را از ایمیل خود باز کنید؛ سپس وارد شوید.");}catch(err){alert(err.message)}finally{b.disabled=false}}
 async function showMyAds(){if(!session?.access_token){$("#accountModal").classList.add("show");return}$("#myAdsList").textContent="در حال دریافت آگهی‌های شما…";$("#myAdsModal").classList.add("show");try{const rows=await sb("ads?select=id,title,category,price,area,status,created_at&owner_id=eq."+encodeURIComponent(session.user.id)+"&order=created_at.desc&limit=100");$("#myAdsList").innerHTML=rows.length?rows.map(a=>'<article class="mine" data-mine="'+esc(a.id)+'"><b>'+esc(a.title)+'</b><span>'+esc(a.category)+' · '+esc(displayPrice(a.price))+'</span><small>وضعیت: '+({pending:"در انتظار بررسی",approved:"منتشرشده",rejected:"نیازمند اصلاح"}[a.status]||"نامشخص")+'</small><button class="secondary" data-delete-mine="'+esc(a.id)+'">حذف آگهی</button></article>').join(""):"هنوز آگهی‌ای با این حساب ثبت نکرده‌اید.";}catch(err){$("#myAdsList").textContent="دریافت آگهی‌ها ناموفق بود. احتمالاً مهاجرت حساب کاربری هنوز در Supabase اجرا نشده است. "+err.message}}
@@ -297,6 +297,15 @@ function faMessageTime(value){if(!value)return "";const d=new Date(value);if(Num
 function setUnreadBadge(count){const n=Math.max(0,Number(count)||0),label=n>99?"۹۹+":n.toLocaleString("fa-IR");for(const el of [$("#messagesUnreadBadge"),$("#navMessagesBadge")]){if(!el)continue;el.textContent=label;el.hidden=n===0}const total=$("#unreadCount");if(total)total.textContent=n.toLocaleString("fa-IR")}
 function urlBase64ToUint8Array(value){const padding="=".repeat((4-value.length%4)%4),base64=(value+"").replace(/-/g,"+").replace(/_/g,"/")+padding,raw=atob(base64),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out}
 async function pushApi(action,extra={}){const request=()=>fetch(SB_URL+"/functions/v1/webpush",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+(session?.access_token||""),"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});let r=await request();if(r.status===401&&session?.refresh_token&&await refreshSession())r=await request();const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||"ارتباط با سرویس اعلان برقرار نشد.");return data}
+async function detachPushSubscription(token){
+ if(!("serviceWorker"in navigator))return;
+ try{
+  const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager?.getSubscription();
+  if(!sub)return;
+  fetch(SB_URL+"/functions/v1/webpush",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action:"unsubscribe",endpoint:sub.endpoint}),keepalive:true}).catch(()=>{});
+  await sub.unsubscribe().catch(()=>{});
+ }catch(_){}
+}
 async function refreshPushButton(){
  const b=$("#pushToggle");if(!b)return;
  b.classList.remove("is-enabled","is-blocked");
