@@ -125,7 +125,7 @@ jobs:
           grep -q 'webpush_subscriptions' supabase/migrations/20261229_web_push_notifications.sql
           grep -q 'Shift + Enter' index.html
           grep -q 'postCategoryTiles' index.html
-          grep -q 'sw.js?v=86' app.js
+          grep -q 'sw.js?v=87' app.js
           if grep -q '"./account.css"' sw.js; then echo 'Service worker shell references a missing account.css'; exit 1; fi
           grep -q 'آگهی‌های مختص نیازمندی‌های مرودشت' index.html
           grep -q 'localAdsOnly' app.js
