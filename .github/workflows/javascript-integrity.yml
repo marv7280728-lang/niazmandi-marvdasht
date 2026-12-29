@@ -88,6 +88,11 @@ jobs:
           grep -q 'messages.css' sw.js
           grep -q 'id="accountDashboard"' index.html
           grep -q 'id="accountPushToggle"' index.html
+          grep -q 'class="account-notify-card"' index.html
+          grep -q 'class="account-push-switch"' index.html
+          grep -q 'aria-pressed="false"' index.html
+          grep -q 'togglePushNotifications(event)' app.js
+          grep -q 'setAttribute("aria-pressed"' app.js
           grep -q 'data-account-action' index.html
           grep -q 'accountLogoutDashboard' app.js
           grep -q 'id="accountStats"' index.html
