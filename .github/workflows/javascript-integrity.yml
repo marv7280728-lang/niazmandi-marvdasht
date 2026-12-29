@@ -178,6 +178,7 @@ jobs:
           test -s supabase/verify_antispam.sql
           test -s supabase/bootstrap/000_live_app_schema.sql
           test -s supabase/bootstrap/README.md
+          test -s supabase/config.toml
           grep -q 'AD_RATE_LIMITED' supabase/migrations/20261229_free_ad_submission_antispam.sql
           grep -q 'AD_SUBMISSION_REJECTED' supabase/migrations/20261229_free_ad_submission_antispam.sql
           node - <<'NODE'
