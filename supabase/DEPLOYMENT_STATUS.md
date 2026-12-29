@@ -23,6 +23,14 @@
 - فایل‌های راستی‌آزمایی: `verify_audit_alignment.sql` و `verify_antispam.sql`.
 - تنظیمات Supabase CLI برای Edge Functions در `supabase/config.toml` اضافه شد؛ verify_jwt برای sync روشن و برای Web Push خاموش است (توکن/secret داخل تابع بررسی می‌شود).
 
+## آزمون‌های نهایی این مرحله
+- بررسی JavaScript، snapshot، ACLهای ضداسپم و تست مستقیم REST API زنده Supabase موفق: run [52526753248](https://github.com/marv7280728-lang/niazmandi-marvdasht/actions/runs/52526753248).
+- تست API ثابت کرد honeypot و ارسال سریع رد می‌شوند و RPC قدیمی `submit_ad` برای نقش anon قابل فراخوانی نیست.
+- انتشار GitHub Pages موفق: run [52526750650](https://github.com/marv7280728-lang/niazmandi-marvdasht/actions/runs/52526750650).
+- آزمون مرورگر زنده (سایت، جست‌وجو، فرم، موبایل، پنل ورود و ناوبری) موفق: run [52524140579](https://github.com/marv7280728-lang/niazmandi-marvdasht/actions/runs/52524140579).
+- تست‌های API و SQL فقط درخواست‌های ردشونده/تراکنش‌های rollback اجرا کردند؛ آگهی واقعی ایجاد یا حذف نشد.
+- APK بازسازی نشد، چون این مرحله فقط کد وب/دیتابیس/تنظیمات CLI را تغییر داد و فایل بومی Android دست‌نخورده ماند؛ APK موجود محتوای سایت را از URL زنده دریافت می‌کند.
+
 ## سیاست اطلاعات تماس دیوار
 - همگام‌ساز فقط پاسخ عمومی آگهی را می‌خواند.
 - شماره فقط وقتی پذیرفته می‌شود که در همان پاسخ عمومی به‌صورت ردیف تماس قابل مشاهده باشد.
