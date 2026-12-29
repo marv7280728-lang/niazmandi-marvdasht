@@ -32,6 +32,7 @@
       area: normalizeFa(ad.area),
       description: normalizeFa(ad.description),
       seller: normalizeFa(ad.seller),
+      price: normalizeFa(ad.price),
       details: normalizeFa(JSON.stringify(ad.details || {}))
     }));
     searchIndex = new Fuse(records, {
@@ -41,7 +42,8 @@
         { name: "area", weight: 1.25 },
         { name: "details", weight: 1.1 },
         { name: "description", weight: 0.8 },
-        { name: "seller", weight: 0.55 }
+        { name: "seller", weight: 0.55 },
+        { name: "price", weight: 0.9 }
       ],
       threshold: 0.38,
       ignoreLocation: true,
@@ -129,6 +131,7 @@
     currentUrl = currentUrl.href;
     $("#qrShareTitle").textContent = title ? "کد QR · " + title.slice(0, 52) : "اشتراک‌گذاری با کد QR";
     $("#qrShareUrl").textContent = currentUrl;
+    $("#qrCopy").textContent = "کپی لینک آگهی";
     codeBox().replaceChildren();
     try {
       new QRCode(codeBox(), {
