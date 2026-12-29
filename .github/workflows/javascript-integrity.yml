@@ -90,9 +90,18 @@ jobs:
           grep -q 'function renderConversations' app.js
           grep -q 'unreadCount' app.js
           grep -q 'mark_ad_messages_read' app.js
+          grep -q 'pushManager.subscribe' app.js
+          grep -q 'VAPID_PUBLIC_KEY' app.js
+          grep -q 'id="pushToggle"' index.html
+          grep -q 'notificationclick' sw.js
+          grep -q 'addEventListener("push"' sw.js
+          test -s supabase/functions/webpush/index.ts
+          test -s supabase/migrations/20261229_web_push_notifications.sql
+          grep -q 'dispatch_ad_message_webpush' supabase/migrations/20261229_web_push_notifications.sql
+          grep -q 'webpush_subscriptions' supabase/migrations/20261229_web_push_notifications.sql
           grep -q 'Shift + Enter' index.html
           grep -q 'postCategoryTiles' index.html
-          grep -q 'sw.js?v=77' app.js
+          grep -q 'sw.js?v=78' app.js
           grep -q 'limit=1000' app.js
           grep -q 'contact_consent===true' app.js
           grep -q 'PersianMarketplaceText?.formatAdText' discovery.js
