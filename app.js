@@ -287,7 +287,7 @@ function showDetails(a){
  const sourceLink="";
  $("#detailModal").classList.add("show");
  $("#detail").innerHTML=gallery+'<div class="detail-heading"><div><span class="detail-kicker">'+esc(a.category)+(a.source==="divar"?" · منبع دیوار":" · آگهی محلی")+'</span><h2>'+formattedAdHTML(a.title)+'</h2></div><div class="price big">'+esc(displayPrice(a.price))+'</div></div><p class="description">'+formattedAdHTML(a.description||"توضیحی ثبت نشده است.")+'</p><div class="detailgrid">'+publicationInfo+'<div class="detailitem"><b>دسته‌بندی</b><span>'+esc(a.category)+'</span></div><div class="detailitem"><b>محدوده</b><span>'+esc(a.area||"مرودشت")+'</span></div><div class="detailitem"><b>آگهی‌دهنده</b><span>'+esc(a.seller||"ثبت نشده")+'</span></div>'+phoneRow+details+'</div><section class="contact-panel"><b>ارتباط با آگهی‌دهنده</b><div class="actions">'+contact+sourceLink+'</div></section><div class="actions secondary-actions">'+(session?.access_token&&!isOwner&&a.owner_id?'<button class="secondary" id="startChat">ارسال پیام</button>':'')+'<button class="secondary" id="reportAd">گزارش آگهی</button><button class="secondary" id="shareAd">اشتراک‌گذاری</button></div>';
- if($("#startChat"))$("#startChat").onclick=async()=>{if(!session?.access_token){$("#accountModal").classList.add("show");return}try{const id=await sb("rpc/open_ad_conversation",{method:"POST",body:JSON.stringify({p_ad_id:a.id})});await openChat(id,a.title)}catch(e){alert("شروع گفت‌وگو ممکن نشد: "+e.message)}};
+ if($("#startChat"))$("#startChat").onclick=async()=>{if(!session?.access_token){$("#accountModal").classList.add("show");return}try{const id=await sb("rpc/open_ad_conversation",{method:"POST",body:JSON.stringify({p_ad_id:a.id})});await openChat(id,a.title,a.id,a.seller||"فروشنده آگهی")}catch(e){alert("شروع گفت‌وگو ممکن نشد: "+e.message)}};
  $("#reportAd").onclick=()=>{if(!session?.access_token){alert("برای ثبت گزارش محرمانه ابتدا وارد حساب رایگان شوید.");$("#accountModal").classList.add("show");return}$("#reportForm").elements.ad_id.value=a.id;$("#reportModal").classList.add("show")};
  $("#shareAd").onclick=async()=>{const url=location.origin+location.pathname+"?ad="+encodeURIComponent(a.id);if(navigator.share){try{await navigator.share({title:a.title,text:a.description||"آگهی در نیازمندی مرودشت",url})}catch(_){}}else{try{await navigator.clipboard.writeText(url);alert("لینک آگهی کپی شد.")}catch(_){alert(url)}}};
 }
@@ -370,7 +370,7 @@ $("#chatModal [data-close]")?.addEventListener("click",()=>{clearInterval(chatTi
 $("#messagesModal [data-close]")?.addEventListener("click",()=>{clearInterval(inboxTimer);$("#messagesModal").setAttribute("aria-hidden","true")});
 $("#photos")?.form?.addEventListener("submit",e=>{if(photos.length&&!session?.access_token){e.preventDefault();e.stopImmediatePropagation();alert("برای بارگذاری تصویر، ابتدا با حساب رایگان وارد شوید. ثبت آگهی بدون تصویر همچنان آزاد است.");$("#accountModal").classList.add("show")}},true);
 const oldUpdateAccountUI=updateAccountUI;
-updateAccountUI=function(){oldUpdateAccountUI();const b=$("#messagesButton");if(b)b.hidden=!session?.access_token;if(!session?.access_token){setUnreadBadge(0);inboxRows=[];clearInterval(inboxTimer);clearInterval(chatTimer)}};
+updateAccountUI=function(){oldUpdateAccountUI();const b=$("#messagesButton");if(b)b.hidden=!session?.access_token;if(session?.access_token)loadConversationsQuietly();else{setUnreadBadge(0);inboxRows=[];clearInterval(inboxTimer);clearInterval(chatTimer)}};
 renderCategoryFilters();savedSearchRefresh();updateAccountUI();
 
 
