@@ -71,7 +71,7 @@ jobs:
           test -s post-premium.js
           test -s post-premium.css
           test -s messages.css
-          test -s account.css
+          grep -q 'account-modal' app.css
           test -s _headers
           test -s vendor/fuse.min.js
           test -s vendor/qrcode.min.js
@@ -86,8 +86,6 @@ jobs:
           grep -q 'post-premium.css' index.html
           grep -q 'messages.css' index.html
           grep -q 'messages.css' sw.js
-          grep -q 'account.css' index.html
-          grep -q 'account.css' sw.js
           grep -q 'id="accountDashboard"' index.html
           grep -q 'id="accountPushToggle"' index.html
           grep -q 'data-account-action' index.html
@@ -110,7 +108,7 @@ jobs:
           grep -q 'webpush_subscriptions' supabase/migrations/20261229_web_push_notifications.sql
           grep -q 'Shift + Enter' index.html
           grep -q 'postCategoryTiles' index.html
-          grep -q 'sw.js?v=82' app.js
+          grep -q 'sw.js?v=83' app.js
           grep -q 'آگهی‌های مختص نیازمندی‌های مرودشت' index.html
           grep -q 'localAdsOnly' app.js
           grep -q 'id="localAdsFilter"' index.html
