@@ -1,0 +1,13 @@
+# Supabase CLI configuration for the Marvdasht classifieds project.
+# Link each environment with: supabase link --project-ref <PROJECT_REF>
+
+[db]
+major_version = 17
+
+[functions.divar-marvdasht-sync]
+verify_jwt = true
+
+[functions.webpush]
+# The function verifies user JWTs itself for subscribe/unsubscribe and validates
+# the private webhook secret for server-to-server notification dispatch.
+verify_jwt = false
