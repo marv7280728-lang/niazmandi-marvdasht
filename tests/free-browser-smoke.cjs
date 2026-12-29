@@ -183,6 +183,32 @@ function assert(condition, message) {
       card.left >= 0 && card.right <= myAdsLayout.viewport + 1),
       "My Ads cards overflow the mobile viewport: " + JSON.stringify(myAdsLayout));
     report.push("My Ads: mocked authenticated owner flow renders all listings, photos, details, status totals and valid actions without mobile overflow.");
+    // Edit flow: verify stored category fields and current photos are restored, then submit a valid edit.
+    const editPayloads = [];
+    await ownerPage.route("https://mtelrdfxpwokijvbijot.supabase.co/rest/v1/rpc/edit_own_ad", async route => {
+      editPayloads.push(JSON.parse(route.request().postData() || "{}"));
+      return route.fulfill({ status: 200, contentType: "application/json",
+        headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "true" });
+    });
+    await ownerPage.locator('[data-edit-mine="ad-approved"]').click();
+    await ownerPage.locator("#editAdModal.show").waitFor({ state: "visible", timeout: 10000 });
+    assert(await ownerPage.locator('#editAdForm [name="title"]').inputValue() === "تارا دنده‌ای تمیز",
+      "Edit form did not restore the listing title.");
+    assert(await ownerPage.locator("#editCurrentPhotos img").count() === 1,
+      "Edit form did not restore existing listing photos.");
+    assert(await ownerPage.locator('#editDynamicFields [name="brand"]').inputValue() === "ایران‌خودرو",
+      "Edit form did not restore the saved vehicle brand.");
+    assert(await ownerPage.locator('#editDynamicFields [name="model"]').inputValue() === "تارا",
+      "Edit form did not restore the saved vehicle model.");
+    await ownerPage.locator('#editAdForm [name="title"]').fill("تارا دنده‌ای تمیز و کارشناسی‌شده");
+    await ownerPage.locator("#editAdForm").evaluate(form => form.requestSubmit());
+    await ownerPage.waitForFunction(() => document.querySelector("#editAdModal")?.getAttribute("aria-hidden") === "true", { timeout: 15000 });
+    assert(editPayloads.length === 1 && editPayloads[0].p_title === "تارا دنده‌ای تمیز و کارشناسی‌شده",
+      "Edit form did not submit the updated listing payload.");
+    assert(editPayloads[0].p_phone === "09123456789" && editPayloads[0].p_details["مدل خودرو"] === "تارا",
+      "Edit form did not preserve required contact or category-specific fields.");
+    report.push("Edit Ad: current photos and saved vehicle fields restore correctly; validated changes submit to the owner RPC and close accessibly.");
+
     await ownerPage.close();
 
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
@@ -247,7 +273,7 @@ function assert(condition, message) {
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=94", { cache: "no-store" }),
+        fetch("./sw.js?v=95", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261229-myads1", { cache: "no-store" })
       ]);
@@ -258,23 +284,23 @@ function assert(condition, message) {
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV94: worker.includes("niazmandi-marvdasht-v94"),
+        cacheV94: worker.includes("niazmandi-marvdasht-v95"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV94: app.includes('sw.js?v=94'),
+        appRegistersV94: app.includes('sw.js?v=95'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=94"),
-      "Live site is not running the updated Service Worker v94: " + accountAndWorker.activeScript);
+    assert(accountAndWorker.activeScript.includes("sw.js?v=95"),
+      "Live site is not running the updated Service Worker v95: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
       accountAndWorker.cacheV94 && accountAndWorker.noMissingAccountCss &&
       accountAndWorker.appRegistersV94 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v94 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v94 is active and its shell references only available assets.");
+      "Live account center or Service Worker v95 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v95 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
