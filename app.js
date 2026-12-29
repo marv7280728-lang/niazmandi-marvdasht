@@ -620,6 +620,7 @@ if(pushParams.get("openMessages")==="1"){
 const analyticsVisitor=(()=>{try{let v=localStorage.getItem("nm_analytics_visitor")||localStorage.getItem("nm_analytics_session");if(!v)v=crypto.randomUUID();localStorage.setItem("nm_analytics_visitor",v);return v}catch(_){return null}})();
 const analyticsSession=(()=>{try{let v=sessionStorage.getItem("nm_analytics_session");if(!v){v=crypto.randomUUID();sessionStorage.setItem("nm_analytics_session",v)}return v}catch(_){return analyticsVisitor}})();
 const analyticsUA=navigator.userAgent||"";
+const analyticsAutomated=Boolean(navigator.webdriver)||/HeadlessChrome|Playwright|Puppeteer/i.test(analyticsUA);
 const analyticsDevice=/iPad|Tablet/i.test(analyticsUA)?"tablet":/Mobi|Android/i.test(analyticsUA)?"mobile":"desktop";
 const analyticsBrowser=/SamsungBrowser/i.test(analyticsUA)?"Samsung Internet":/Edg\//i.test(analyticsUA)?"Edge":/Firefox\//i.test(analyticsUA)?"Firefox":/Chrome\//i.test(analyticsUA)?"Chrome":/Safari\//i.test(analyticsUA)?"Safari":"Other";
 const analyticsOS=/Android/i.test(analyticsUA)?"Android":/iPhone|iPad|iPod/i.test(analyticsUA)?"iOS":/Windows/i.test(analyticsUA)?"Windows":/Mac OS/i.test(analyticsUA)?"macOS":/Linux/i.test(analyticsUA)?"Linux":"Other";
@@ -632,7 +633,7 @@ function trackEvent(type,adId=null,extra={}) {
   p_page_path:location.pathname,p_page_title:document.title,p_referrer_host:referrer,
   p_device_type:analyticsDevice,p_browser:analyticsBrowser,p_os:analyticsOS,
   p_viewport_width:window.innerWidth,p_viewport_height:window.innerHeight,
-  p_action_label:extra.action_label||null,p_metadata:extra.metadata||{}
+  p_action_label:extra.action_label||null,p_metadata:{...(extra.metadata||{}),...(analyticsAutomated?{automated_test:true}:{})}
  };
  fetch(SB_URL+"/rest/v1/rpc/track_analytics_event_v2",{
   method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},
