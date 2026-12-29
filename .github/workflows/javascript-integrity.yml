@@ -115,6 +115,12 @@ jobs:
             echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'
             exit 1
           fi
+      - name: Set up Deno for Edge Function validation
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Web Push Edge Function
+        run: deno check supabase/functions/webpush/index.ts
       - name: Smoke-test guided ad submission form
         run: |
           grep -q 'data-post-step="0"' index.html
