@@ -15,6 +15,20 @@ assert(
   "Private rate-limit records must not be exposed to client roles."
 );
 
+const bootstrap = fs.readFileSync(
+  path.join(process.cwd(), "supabase/bootstrap/000_live_app_schema.sql"),
+  "utf8"
+);
+assert(bootstrap.includes("create table if not exists public.ads"), "Live bootstrap is missing the ads table.");
+assert(bootstrap.includes("private.ad_submission_rate_limits"), "Live bootstrap is missing private anti-spam tables.");
+assert(bootstrap.includes("public.submit_ad_guarded"), "Live bootstrap is missing the guarded submission RPC.");
+assert(bootstrap.includes("public.dispatch_ad_message_webpush"), "Live bootstrap is missing the Web Push trigger function.");
+assert(bootstrap.includes("create extension if not exists pg_net"), "Live bootstrap is missing pg_net.");
+assert(bootstrap.includes("create extension if not exists supabase_vault"), "Live bootstrap is missing Vault.");
+assert(bootstrap.includes("create policy") && bootstrap.includes("enable row level security"), "Live bootstrap is missing RLS policies.");
+assert(bootstrap.includes("insert into storage.buckets"), "Live bootstrap is missing ad image bucket configuration.");
+assert(!bootstrap.includes("SUPABASE_SERVICE_ROLE_KEY="), "Live bootstrap must not contain project secrets.");
+
 const migration = fs.readFileSync(
   "supabase/migrations/20261229_audit_image_upload_and_category_icon_fix.sql",
   "utf8"
