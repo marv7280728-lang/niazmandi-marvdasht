@@ -211,13 +211,13 @@ Deno.serve(async(req:Request)=>{
  const client=(path:string,init:RequestInit={})=>fetchWithRetry(url+"/rest/v1/"+path,{...init,headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",...(init.headers||{})}},{timeoutMs:String(init.method||"GET").toUpperCase()==="GET"?8000:12000,maxAttempts:2});
  const body=await req.json().catch(()=>({}));
  if(body?.action==="status"){
-  const latest=await client("divar_sync_runs?select=started_at,completed_categories,category_scanned,has_errors,finalized_at&order=started_at.desc&limit=1");
+  const latest=await client("divar_sync_runs?select=started_at,completed_categories,category_scanned,has_errors,finalized_at,cleanup_skipped_reason&order=started_at.desc&limit=1");
   if(!latest.ok)return Response.json({error:"خواندن آخرین وضعیت همگام‌سازی ناموفق بود."},{status:500,headers:corsHeaders});
   const rows=await latest.json(),run=rows[0]||null;
   if(!run)return Response.json({found:false},{headers:corsHeaders});
   const completed=Array.isArray(run.completed_categories)?run.completed_categories:[];
   const scanned=Array.isArray(run.category_scanned)?run.category_scanned.reduce((sum:number,n:number)=>sum+Number(n||0),0):0;
-  return Response.json({found:true,started_at:run.started_at,completed_categories:completed.length,scanned,has_errors:Boolean(run.has_errors),finalized_at:run.finalized_at,status:run.has_errors?"failed":run.finalized_at?"completed":"running"},{headers:corsHeaders});
+  return Response.json({found:true,started_at:run.started_at,completed_categories:completed.length,scanned,has_errors:Boolean(run.has_errors),finalized_at:run.finalized_at,cleanup_skipped_reason:run.cleanup_skipped_reason||null,status:run.has_errors?"failed":run.finalized_at?"completed":"running"},{headers:corsHeaders});
  }
  const runId=String(body?.runId||"");
  const runStartedAt=String(body?.runStartedAt||"");
