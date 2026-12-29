@@ -38,6 +38,8 @@ assert(
     assert(manifest.start_url === "./" && manifest.scope === "./", "PWA manifest must retain project-relative start_url and scope.");
     const swResponse = await desktop.request.get(BASE + "/sw.js");
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
+    const swSource = await swResponse.text();
+    assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -283,7 +285,7 @@ assert(
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=95", { cache: "no-store" }),
+        fetch("./sw.js?v=96", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261229-myads1", { cache: "no-store" })
       ]);
