@@ -23,14 +23,14 @@ jobs:
           node-version: 22
       - name: Parse application JavaScript
         run: |
-          node --check app.js
+          node --check persian-text.js\n          node --check app.js
           node --check admin.js
           node --check sw.js
           node --check discovery.js
           node --check post-premium.js
           node --check vendor/fuse.min.js
           node --check vendor/qrcode.min.js
-      - name: Smoke-test fuzzy Persian search
+      - name: Smoke-test Persian title spacing and zero-price display\n        run: |\n          node - <<'NODE'\n          global.window = {};\n          require('./persian-text.js');\n          const p = window.PersianMarketplaceText;\n          const cases = new Map([['فروشفرش', 'فروش فرش'], ['فرشهایقیمتمناسبمرودشت', 'فرش های قیمت مناسب مرودشت'], ['فروشفرشقیمتقبلمرودشت', 'فروش فرش قیمت قبل مرودشت']]);\n          for (const [input, expected] of cases) {\n            const actual = p.formatAdText(input);\n            if (actual !== expected) throw new Error('Persian spacing failed: ' + input + ' => ' + actual);\n          }\n          if (p.displayPrice('0 تومان') !== 'توافقی' || p.displayPrice('۱۶,۰۰۰,۰۰۰ تومان') !== '۱۶,۰۰۰,۰۰۰ تومان') throw new Error('Price display normalization failed');\n          console.log('Persian title spacing and price display tests passed');\n          NODE\n      - name: Smoke-test fuzzy Persian search
         run: |
           node - <<'NODE'
           const Fuse = require('./vendor/fuse.min.js');
@@ -43,7 +43,7 @@ jobs:
       - name: Check required public assets
         run: |
           test -s index.html
-          test -s app.js
+          test -s persian-text.js\n          test -s app.js
           test -s app.css
           test -s sw.js
           test -s discovery.js
@@ -52,7 +52,7 @@ jobs:
           test -s _headers
           test -s vendor/fuse.min.js
           test -s vendor/qrcode.min.js
-          grep -q 'app.js' index.html
+          grep -q 'persian-text.js' index.html\n          grep -q 'persian-text.js' admin.html\n          grep -q 'app.js' index.html
           grep -q 'app.css' index.html
           grep -q 'vendor/fuse.min.js' index.html
           grep -q 'vendor/qrcode.min.js' index.html
@@ -60,7 +60,7 @@ jobs:
           grep -q 'post-premium.js' index.html
           grep -q 'post-premium.css' index.html
           grep -q 'postCategoryTiles' index.html
-          grep -q 'sw.js?v=72' app.js
+          grep -q 'sw.js?v=73' app.js
           grep -q 'no-store' _headers
       - name: Smoke-test guided ad submission form
         run: |
