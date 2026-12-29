@@ -179,10 +179,7 @@ jobs:
           test -s supabase/bootstrap/README.md
           grep -q 'AD_RATE_LIMITED' supabase/migrations/20261229_free_ad_submission_antispam.sql
           grep -q 'AD_SUBMISSION_REJECTED' supabase/migrations/20261229_free_ad_submission_antispam.sql
-          if grep -R -q 'niazmandi-marvdasht.pages.dev' index.html seo robots.txt sitemap.xml; then
-            echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'
-            exit 1
-          fi
+          ! grep -R -q 'niazmandi-marvdasht.pages.dev' index.html seo robots.txt sitemap.xml || { echo 'Old Cloudflare Pages host must not remain in primary SEO metadata'; exit 1; }
       - name: Set up Deno for Edge Function validation
         uses: denoland/setup-deno@v2
         with:
