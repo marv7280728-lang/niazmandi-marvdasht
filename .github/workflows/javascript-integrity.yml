@@ -34,3 +34,5 @@ jobs:
           test -s sw.js
           grep -q 'app.js' index.html
           grep -q 'app.css' index.html
+
+# Trigger validation after admin script repair.
