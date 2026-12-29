@@ -70,6 +70,7 @@ jobs:
           test -s discovery.js
           test -s post-premium.js
           test -s post-premium.css
+          test -s messages.css
           test -s _headers
           test -s vendor/fuse.min.js
           test -s vendor/qrcode.min.js
@@ -82,6 +83,14 @@ jobs:
           grep -q 'discovery.js' index.html
           grep -q 'post-premium.js' index.html
           grep -q 'post-premium.css' index.html
+          grep -q 'messages.css' index.html
+          grep -q 'messages.css' sw.js
+          grep -q 'data-inbox-filter' index.html
+          grep -q 'conversationSearch' index.html
+          grep -q 'function renderConversations' app.js
+          grep -q 'unreadCount' app.js
+          grep -q 'mark_ad_messages_read' app.js
+          grep -q 'Shift + Enter' index.html
           grep -q 'postCategoryTiles' index.html
           grep -q 'sw.js?v=76' app.js
           grep -q 'limit=1000' app.js
