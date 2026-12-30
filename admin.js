@@ -112,6 +112,12 @@ window.__adminAcceptPasskeySession=async session=>{
  if(!session?.access_token||claims(session.access_token)?.app_metadata?.role!=="admin")throw Error("این Passkey به حساب دارای نقش مدیر تعلق ندارد.");
  await activateAdminDashboard({access_token:session.access_token,user:session.user});
 };
+window.addEventListener("admin:session-restored",async event=>{
+ const session=event.detail?.session;
+ if(!session?.access_token||claims(session.access_token)?.app_metadata?.role!=="admin")return;
+ try{await activateAdminDashboard({access_token:session.access_token,user:session.user})}
+ catch(error){console.error("Admin session restoration failed:",error);token=null}
+});
 $("#loginForm").onsubmit=async e=>{
  e.preventDefault();
  const b=$("#loginBtn");
