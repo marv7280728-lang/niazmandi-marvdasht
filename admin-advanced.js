@@ -237,21 +237,31 @@
     }catch(e){$("#ccError",root).textContent="خروجی آماده نشد: "+e.message;}
   });
   let interval=null,startupTimer=null;
+  function stopPolling(){
+    clearInterval(interval);
+    interval=null;
+  }
+  function startPolling(){
+    if(document.hidden||!bridge()?.getToken())return;
+    stopPolling();
+    interval=setInterval(refresh,300000);
+  }
   function startWhenReady(){
     if(!bridge()?.getToken()) return false;
-    refresh();
-    clearInterval(interval);
-    interval=setInterval(refresh,300000);
+    if(document.hidden)stopPolling();
+    else {void refresh();startPolling();}
     return true;
   }
   window.addEventListener("admin:ready",()=>{
     if(startWhenReady()){clearInterval(startupTimer);startupTimer=null;}
   });
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&bridge()?.getToken())void refresh();});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){stopPolling();return;}
+    if(bridge()?.getToken()){void refresh();startPolling();}
+  });
   window.addEventListener("admin:logout",()=>{
-    clearInterval(interval);
+    stopPolling();
     clearInterval(startupTimer);
-    interval=null;
     startupTimer=null;
   });
   if(!startWhenReady()){
