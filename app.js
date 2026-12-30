@@ -221,7 +221,7 @@ function openCompare(){
  $("#compareContent").innerHTML='<div class="compare-table-wrap"><table class="compare-table"><thead><tr><th>ویژگی</th>'+selected.map(a=>'<th>'+esc(a.title)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(([label,get])=>'<tr><th>'+esc(label)+'</th>'+selected.map(a=>'<td>'+esc(String(get(a)))+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>'+'<div class="compare-actions">'+selected.map(a=>'<button class="secondary" data-compare-remove="'+esc(a.id)+'">حذف '+esc(a.title.slice(0,24))+'</button>').join("")+'</div>';
  $("#compareModal").classList.add("show");
 }
-function isLocalMarketplaceAd(ad){return Boolean(ad?.owner_id)&&ad.source!=="divar"}
+function isLocalMarketplaceAd(ad){return ad?.source==="native"}
 let favoritesOnly=false;
 let localAdsOnly=false;
 document.addEventListener("click",event=>{const button=event.target instanceof Element?event.target.closest("#localAdsFilter"):null;if(!button)return;event.preventDefault();localAdsOnly=!localAdsOnly;favoritesOnly=false;recentOnly=false;$("#favoriteFilter")?.classList.remove("active");$("#recentFilter")?.classList.remove("active");button.classList.toggle("active",localAdsOnly);button.setAttribute("aria-pressed",String(localAdsOnly));render()},true);
