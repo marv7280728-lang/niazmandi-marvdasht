@@ -455,7 +455,7 @@ function savedSearchRefresh(){
   return '<option value="'+i+'">'+esc(s.name)+(count?' · '+count.toLocaleString("fa-IR")+' آگهی جدید':'')+'</option>';
  }).join("");
  const notice=$("#savedSearchNotice");
- if(notice){notice.hidden=!total;notice.textContent=total?("🔔 "+total.toLocaleString("fa-IR")+" آگهی تازه مطابق جست‌وجوهای ذخیره‌شده پیدا شد؛ برای مشاهده، یکی از جست‌وجوها را انتخاب کن."): ""}
+ if(notice){notice.hidden=!total;notice.textContent=total?("🔔 "+total.toLocaleString("fa-IR")+" آگهی تازه مطابق جست‌وجوهای ذخیره‌شده پیدا شد؛ برای مشاهده روی این اعلان بزن."): ""}
 }
 function saveCurrentSearch(){
  const nameInput=$("#savedSearchName"),name=nameInput?.value.trim();
@@ -858,6 +858,7 @@ $("#categoryFilterFields")?.addEventListener("change",e=>{const k=e.target.datas
 $("#saveSearch")?.addEventListener("click",saveCurrentSearch);
 $("#clearBrowseFilters")?.addEventListener("click",clearBrowseFilters);
 $("#savedSearchSelect")?.addEventListener("change",e=>applySavedSearch(e.target.value));
+$("#savedSearchNotice")?.addEventListener("click",()=>{const details=$("#savedSearchNotice").closest("details");if(details)details.open=true;$("#savedSearchSelect")?.focus()});
 $("#deleteSavedSearch")?.addEventListener("click",()=>{const i=$("#savedSearchSelect").value;if(i==="")return;savedSearches.splice(Number(i),1);localStorage.setItem("nm_saved_searches",JSON.stringify(savedSearches));savedSearchRefresh()});
 $("#cats")?.addEventListener("click",()=>{categoryFilterValues={};renderCategoryFilters();render()});
 
