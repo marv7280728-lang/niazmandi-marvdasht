@@ -317,7 +317,7 @@ assert(
       const text = document.querySelector("#connection")?.textContent || "";
       return !text.includes("در حال اتصال") && !text.includes("در حال دریافت");
     }, { timeout: 30000 });
-    assert(await filterPage.locator("#savedSearchSelect option").count() === 2,
+    assert(await filterPage.locator("#savedSearchSelect option").count() === 3,
       "Saved searches did not survive a page reload on the same device.");
     await filterPage.locator("#savedSearchNotice").click();
     assert(await filterPage.locator(".advanced").evaluate(node => node.open), "Tapping the new-ad alert did not open saved-search controls.");
