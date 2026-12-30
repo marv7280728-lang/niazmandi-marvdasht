@@ -54,8 +54,8 @@ assert(
     const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
     const shellHtml = await homeResponse.text();
-    assert(shellHtml.includes("app.css?v=20261230-savedalerts2") &&
-      shellHtml.includes("app.js?v=20261230-savedalerts2"),
+    assert(shellHtml.includes("app.css?v=20261230-owner-consent1") &&
+      shellHtml.includes("app.js?v=20261230-owner-consent1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     const canonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
     assert(canonical === BASE + "/", "Homepage canonical does not match GitHub Pages primary URL: " + canonical);
@@ -485,7 +485,7 @@ assert(
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
-    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-savedalerts2");
+    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-owner-consent1");
     const appCssText = await appCss.text();
     assert(appCssText.includes(".app-toast-host") && appCssText.includes("width:max-content") && appCssText.includes(".app-toast-device"), "Compact notification switch or device-specific success toast styles are missing.");
     report.push("Notification UX: compact switch and custom toast styles passed.");
@@ -503,7 +503,7 @@ assert(
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
         fetch("./sw.js?v=120", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
-        fetch("./app.css?v=20261230-savedalerts2", { cache: "no-store" })
+        fetch("./app.css?v=20261230-owner-consent1", { cache: "no-store" })
       ]);
       const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
