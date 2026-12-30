@@ -258,6 +258,7 @@ jobs:
           grep -q 'aria-autocomplete="list"' index.html
           grep -q '.search-suggestions' app.css
           grep -q 'search-suggestion' tests/free-browser-smoke.cjs
+          grep -q 'renderSearchSuggestions' discovery.js
           echo "Accessible live search suggestion checks passed"
 
       - name: Verify listing form layers above bottom navigation
