@@ -573,10 +573,10 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV129: worker.includes("niazmandi-marvdasht-v130"),
+        cacheV130: worker.includes("niazmandi-marvdasht-v130"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV129: app.includes('sw.js?v=129'),
+        appRegistersV130: app.includes('sw.js?v=129'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
@@ -585,8 +585,8 @@ assert(
     assert(accountAndWorker.activeScript.includes("sw.js?v=129"),
       "Live site is not running the updated Service Worker v130: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV129 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV129 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.cacheV130 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV130 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
       "Live account center or Service Worker v130 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
     report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v130 is active and its shell references only available assets.");
