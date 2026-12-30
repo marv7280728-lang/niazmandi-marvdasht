@@ -276,7 +276,8 @@ assert(
       const text = document.querySelector("#connection")?.textContent || "";
       return !text.includes("در حال اتصال") && !text.includes("در حال دریافت");
     }, { timeout: 30000 });
-    assert(await filterPage.locator("#savedSearchNotice").isVisible() && (await filterPage.locator("#savedSearchSelect option").filter({ hasText: "آگهی جدید" }).count()) === 1, "New published ads matching a saved search were not flagged.");
+    const alertDebug = await filterPage.evaluate(() => ({ saved: JSON.parse(localStorage.getItem("nm_saved_searches") || "[]"), notice: document.querySelector("#savedSearchNotice")?.textContent, hidden: document.querySelector("#savedSearchNotice")?.hidden, options: [...document.querySelectorAll("#savedSearchSelect option")].map(o => o.textContent), connection: document.querySelector("#connection")?.textContent }));
+    assert(await filterPage.locator("#savedSearchNotice").isVisible() && (await filterPage.locator("#savedSearchSelect option").filter({ hasText: "آگهی جدید" }).count()) === 1, "New published ads matching a saved search were not flagged: " + JSON.stringify(alertDebug));
     await filterPage.locator(".advanced summary").click();
     await filterPage.locator("#cats .cat").filter({ hasText: "خودرو و موتور" }).click();
     const transmission = filterPage.locator('[data-cat-filter="transmission"]');
