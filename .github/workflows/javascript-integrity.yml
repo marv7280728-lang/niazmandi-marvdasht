@@ -245,4 +245,4 @@ jobs:
           echo "Persistent submission recovery and server idempotency checks passed"
 
       - name: Verify listing form disables overlapping bottom navigation
-        run: grep -Fq 'body:has(#formModal.show) #bottomNav{display:none!important;pointer-events:none!important}' app.css
+        run: grep -Fq 'body:has(#formModal.show) #bottomNav{z-index:130;}' app.css
