@@ -94,7 +94,7 @@
    <label class="field"><span>عنوان آگهی <em>الزامی</em></span><input name="title" required minlength="3" maxlength="70" autocomplete="off" placeholder="مثلاً فروش آپارتمان ۹۰ متری"></label>
    <label class="field"><span>دسته‌بندی آگهی <em>الزامی</em></span><select name="category" id="category" required></select><div id="postCategoryTiles" class="post-category-tiles" aria-label="انتخاب تصویری دسته‌بندی"></div><small class="post-hint">دسته‌ای را انتخاب کن که بیشترین ارتباط را با آگهی تو دارد.</small></label>
    <div id="dynamicFields" class="dynamic"></div>
-   <div class="post-tip"><span>💡</span><p><b>یک نکته:</b> عنوان دقیق مثل «فروش پژو ۲۰۶ مدل ۱۳۹۸» بهتر از عنوان کلی «فروش خودرو» است.</p></div>
+  <div class="post-wizard-actions"><button type="button" class="secondary post-back" id="postBack" hidden>← مرحله قبل</button><button type="submit" class="primary post-submit" id="submitAd" aria-label="ادامه به مرحله بعد">ادامه به مرحله بعد <span>←</span></button></div>
   </section>
   <section class="post-step-panel" data-post-step="1" hidden>
    <div class="post-section-heading"><span class="post-section-icon">▤</span><div><b>جزئیات را کامل‌تر کن</b><small>قیمت، محدوده و عکس به تصمیم بهتر خریدار کمک می‌کند.</small></div></div>
@@ -118,7 +118,7 @@
    <div class="post-summary"><b>پیش‌نمایش آگهی قبل از انتشار</b><div><small>عنوان آگهی</small><strong id="postSummaryTitle">—</strong></div><div><small>دسته‌بندی</small><strong id="postSummaryCategory">—</strong></div><div class="post-summary-inline"><span><small>قیمت</small><strong id="postSummaryPrice">توافقی</strong></span><span><small>محدوده</small><strong id="postSummaryArea">مرودشت</strong></span></div><div><small>نام آگهی‌دهنده</small><strong id="postSummarySeller">—</strong></div><div id="postSummaryDetails" class="post-preview-details" hidden></div><div id="postSummaryDescription" class="post-preview-description" hidden><small>توضیحات</small><p id="postSummaryDescriptionText"></p></div><div id="postSummaryPhotos" class="post-preview-photos" hidden></div><p class="post-preview-privacy">شماره تماس در این پیش‌نمایش نمایش داده نمی‌شود؛ اطلاعات تماس طبق وضعیت انتشار آگهی مدیریت می‌شود.</p></div>
    <p class="post-final-note">با ثبت آگهی، درخواستت برای بررسی مدیر ارسال می‌شود و پس از تأیید منتشر خواهد شد.</p>
   </section>
-  <div class="post-wizard-actions"><button type="button" class="secondary post-back" id="postBack" hidden>← مرحله قبل</button><button type="submit" class="primary post-submit" id="submitAd" aria-label="ادامه به مرحله بعد">ادامه به مرحله بعد <span>←</span></button></div>
+
  </form>
 </div></div>
 <div class="modal account-modal" id="accountModal" aria-hidden="true"><section class="sheet account-sheet" role="dialog" aria-modal="true" aria-labelledby="accountTitle"><div class="sheethead account-sheet-head"><div><span class="account-kicker">فضای شخصی شما</span><h2 id="accountTitle">حساب من</h2></div><button class="close" data-close="accountModal" aria-label="بستن">×</button></div>
