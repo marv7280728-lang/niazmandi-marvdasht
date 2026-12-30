@@ -175,8 +175,8 @@ jobs:
           grep -q 'rpc/edit_own_ad_with_contact_consent' app.js
           grep -q 'p_contact_consent' app.js
           grep -q 'id="editDivarConsent"' index.html
-          grep -q 'owner_reconfirmed_permission' supabase/migrations/20261230143000_owner_phone_consent_recheck.sql
-          grep -q 'private.edit_own_ad_with_contact_consent' supabase/migrations/20261230145000_private_owner_ad_edit_helper.sql
+          grep -q 'owner_reconfirmed_permission' supabase/migrations/20261230115451_owner_phone_consent_recheck.sql
+          grep -q 'private.edit_own_ad_with_contact_consent' supabase/migrations/20261230115608_private_owner_ad_edit_helper.sql
           grep -q 'PersianMarketplaceText?.formatAdText' discovery.js
           grep -q 'cleanup_skipped_reason' supabase/functions/divar-marvdasht-sync/index.ts
           grep -q 'no-store' _headers
