@@ -167,6 +167,10 @@ jobs:
           grep -q 'class="nav-icon"' index.html
           grep -q 'aria-hidden="true"' index.html
           grep -q 'sw.js?v=126' app.js
+          grep -q 'APPROVED_AD_POLL_INTERVAL=30000' app.js
+          grep -q 'function checkForNewApprovedAds' app.js
+          grep -q 'published_at.desc.nullslast' app.js
+          grep -q 'function startApprovedAdAutoRefresh' app.js
           grep -q 'class="deal-safety"' app.js
           grep -q 'پیش از پرداخت یا بیعانه' app.js
           grep -q 'هویت آگهی‌دهنده و مالکیت یا مدارک' app.js
