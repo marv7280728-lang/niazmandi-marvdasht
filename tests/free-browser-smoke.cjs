@@ -206,9 +206,21 @@ assert(
     await mobilePostPage.locator("#formModal.show").waitFor({ state: "visible" });
     const mobileContinue = mobilePostPage.locator("#submitAd");
     const mobileContinueRect = await mobileContinue.boundingBox();
+    const mobileLayering = await mobilePostPage.evaluate(() => ({
+      formZ: Number(getComputedStyle(document.querySelector("#formModal")).zIndex),
+      navZ: Number(getComputedStyle(document.querySelector("#bottomNav")).zIndex),
+      actionBottom: document.querySelector(".post-wizard-actions").getBoundingClientRect().bottom,
+      navTop: document.querySelector("#bottomNav").getBoundingClientRect().top,
+      formOpen: document.querySelector("#formModal").classList.contains("show")
+    }));
     assert(mobileContinueRect && mobileContinueRect.y >= 0 &&
       mobileContinueRect.y + mobileContinueRect.height <= 844,
       "Mobile bottom continue action is outside the visible viewport: " + JSON.stringify(mobileContinueRect));
+    assert(mobileLayering.formOpen && mobileLayering.formZ > mobileLayering.navZ,
+      "Listing form must render above the bottom navigation: " + JSON.stringify(mobileLayering));
+    assert(mobileLayering.actionBottom <= 844 &&
+      mobileLayering.actionBottom > mobileLayering.navTop,
+      "Sticky listing action must occupy the visible area above/over the navigation dock: " + JSON.stringify(mobileLayering));
     await mobilePostPage.locator('#form [name="title"]').fill("آگهی آزمایشی موبایل");
     await mobileContinue.click();
     await mobilePostPage.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
