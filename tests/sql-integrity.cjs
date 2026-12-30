@@ -92,4 +92,15 @@ assert(campaignAnalyticsMigration.includes("native_post_cta_click") &&
   campaignAnalyticsMigration.includes("site_share_click"),
   "Native seller acquisition analytics events must be allowed by the database migration.");
 
+const divarUrlRegexMigration = fs.readFileSync(
+  path.join(process.cwd(), "supabase/migrations/20261230161000_fix_divar_url_regex.sql"),
+  "utf8"
+);
+const correctDivarDot = "divar" + slash + ".ir";
+const brokenDivarDot = "divar" + slash + slash + ".ir";
+assert(divarUrlRegexMigration.includes(correctDivarDot), "Divar URL regex must escape the domain dot exactly once.");
+assert(!divarUrlRegexMigration.includes(brokenDivarDot), "Doubled backslashes must not return in Divar URL regexes.");
+assert(divarUrlRegexMigration.includes("public.auto_approve_pending_ads"), "Automatic moderation regex repair is missing.");
+assert(divarUrlRegexMigration.includes("public.submit_divar_owner_ad"), "Owner-submitted Divar URL regex repair is missing.");
+
 console.log("Database migration and native privacy integrity checks passed.");
