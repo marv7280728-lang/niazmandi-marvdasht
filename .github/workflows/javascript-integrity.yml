@@ -72,7 +72,7 @@ jobs:
           grep -q 'submit-share-actions' seo/submit-ad/index.html
           grep -q 'seo/submit-ad/' index.html
           grep -q 'initialParams.get("post")' app.js
-          grep -q 'href="../../?post=1"' seo/submit-ad/index.html
+          grep -q 'href="../../?post=1&amp;utm_source=submit_ad' seo/submit-ad/index.html
           grep -q 'seo/submit-ad/' sitemap.xml
           grep -q 'niazmandi-marvdasht-v122' sw.js
           test -s persian-text.js
