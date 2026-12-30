@@ -163,6 +163,10 @@ jobs:
           grep -q 'if($("#editSaveButton")?.disabled)return false' app.js
           grep -q 'editImageOrderChanged=true;editAdDirty=true' app.js
           grep -q 'b.dataset.close==="editAdModal"' app.js
+          grep -q 'function restoreEditFocus' app.js
+          grep -q 'e.stopImmediatePropagation();closeEditAd()' app.js
+          grep -q 'editReturnFocus=document.activeElement' app.js
+          grep -q 'restoreEditFocus();' app.js
           grep -q 'action==="favorites"' app.js
           grep -q 'aria-current' index.html
           grep -q 'z-index:130;left:50%;right:auto' app.css
