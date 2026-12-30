@@ -60,14 +60,19 @@
     return !!(timerElement && timerValue);
   }
 
-  function renderTopTimer(remaining) {
-    if (!timerElement || !timerValue) buildTopTimer();
-    if (!timerElement || !timerValue) return;
+  function formatCountdown(remaining) {
     const seconds = Math.max(0, Math.ceil(remaining / 1000));
     const minutes = Math.floor(seconds / 60);
     const rest = seconds % 60;
     const fa = value => String(value).padStart(2, "0").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
-    timerValue.textContent = fa(minutes) + ":" + fa(rest);
+    return fa(minutes) + ":" + fa(rest);
+  }
+
+  function renderTopTimer(remaining) {
+    if (!timerElement || !timerValue) buildTopTimer();
+    if (!timerElement || !timerValue) return;
+    const seconds = Math.max(0, Math.ceil(remaining / 1000));
+    timerValue.textContent = formatCountdown(remaining);
     timerElement.classList.toggle("is-warning", seconds <= 60);
     timerElement.classList.toggle("is-critical", seconds <= 20);
   }
@@ -125,7 +130,7 @@
   function updateCountdown(remaining) {
     const seconds = Math.max(0, Math.ceil(remaining / 1000));
     const node = $("#adminIdleCountdown");
-    if (node) node.textContent = "۰۰:" + String(seconds).padStart(2, "0").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+    if (node) node.textContent = formatCountdown(remaining);
   }
 
   function hideWarning() {
