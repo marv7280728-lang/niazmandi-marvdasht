@@ -21,6 +21,11 @@ const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-sessi
 const adminAdvancedSource = fs.readFileSync(path.join(process.cwd(), "admin-advanced.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(process.cwd(), "admin.js"), "utf8");
 assert(adminSource.includes("String(row.id)===String(a.id)&&row.status===patch.status") && adminSource.includes("هیچ تغییری در وضعیت آگهی ثبت نشد") && adminSource.includes('"Prefer":"return=representation"'), "Single-ad moderation must verify the returned database row before reporting success.");
+assert(adFormSource.includes("async function loadAccountStats()") &&
+  adFormSource.includes("for(let offset=0;;offset+=500)") &&
+  adFormSource.includes("&offset=\"+offset") &&
+  !adFormSource.includes("&owner_id=eq.\"+encodeURIComponent(uid)+\"&limit=500\"),
+  "Account dashboard statistics must page through every owned ad instead of silently truncating at 500.");
 assert(adFormSource.includes("const APPROVED_AD_PAGE_SIZE=500;") &&
   adFormSource.includes('&offset="+offset') &&
   !adFormSource.includes('"Range":offset') &&
@@ -94,7 +99,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v128"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v129"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -561,7 +566,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV128: worker.includes("niazmandi-marvdasht-v128"),
+        cacheV128: worker.includes("niazmandi-marvdasht-v129"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV128: app.includes('sw.js?v=128'),
@@ -571,13 +576,13 @@ assert(
       };
     });
     assert(accountAndWorker.activeScript.includes("sw.js?v=128"),
-      "Live site is not running the updated Service Worker v128: " + accountAndWorker.activeScript);
+      "Live site is not running the updated Service Worker v129: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
       accountAndWorker.cacheV128 && accountAndWorker.noMissingAccountCss &&
       accountAndWorker.appRegistersV128 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v128 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v128 is active and its shell references only available assets.");
+      "Live account center or Service Worker v129 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v129 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
