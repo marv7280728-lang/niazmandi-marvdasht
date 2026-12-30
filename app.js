@@ -232,7 +232,7 @@ function renderPreviews(){$("#previews").innerHTML=photos.map((p,i)=>'<div class
 function setPhotoStatus(message,percent=null){const box=$("#photoUploadStatus"),label=$("#photoUploadStatusText"),bar=$("#photoUploadProgress");if(!box||!label||!bar)return;box.hidden=!message;if(!message)return;label.textContent=message;const value=percent===null?null:Math.max(0,Math.min(100,percent));bar.hidden=value===null;if(value!==null)bar.firstElementChild.style.width=value+"%";}
 let postStep=0;
 function renderPostSummary(){
- const form=$("#form"),data=new FormData(form),category=String(data.get("category")||"—"),title=String(data.get("title")||"—").trim()||"—",rawPrice=digits(data.get("price")||"").replace(/\\D/g,""),area=String(data.get("area")||"").trim()||"مرودشت";
+ const form=$("#form"),data=new FormData(form),category=String(data.get("category")||"—"),title=String(data.get("title")||"—").trim()||"—",rawPrice=digits(data.get("price")||"").replace(/\D/g,""),area=String(data.get("area")||"").trim()||"مرودشت";
  $("#postSummaryTitle").textContent=title;
  $("#postSummaryCategory").textContent=category;
  $("#postSummaryPrice").textContent=rawPrice?money(Number(rawPrice)): "توافقی";
@@ -416,9 +416,9 @@ function renderCategoryFilters(){
  }).join("");
 }
 function savedSearchMatchesAd(ad,search){
- const price=Number(digits(ad.price).replace(/\\D/g,""))||0;
- const min=Number(digits(search.min||"").replace(/\\D/g,""))||0;
- const max=Number(digits(search.max||"").replace(/\\D/g,""))||Infinity;
+ const price=Number(digits(ad.price).replace(/\D/g,""))||0;
+ const min=Number(digits(search.min||"").replace(/\D/g,""))||0;
+ const max=Number(digits(search.max||"").replace(/\D/g,""))||Infinity;
  const details=ad.details&&typeof ad.details==="object"?ad.details:{};
  const fields=FIELDS[ad.category]||[];
  const categoryMatches=Object.entries(search.filters||{}).every(([key,value])=>{
