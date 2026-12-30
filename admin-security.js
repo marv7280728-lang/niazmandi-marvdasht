@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const URL = "https://mtelrdfxpwokijvbijot.supabase.co/functions/v1/admin-security-events";
-  const KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4";
+  const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10ZWxyZGZ4cHdva2lqdmJpam90Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NTA2NTAsImV4cCI6MjExMzUyNjY1MH0.V2Y_LVBFTJrO0CoWZ1vRWTpZciv_e3_9bfsDJg99yx0";
   const panel = document.getElementById("securityPanel");
   const tab = document.getElementById("securityTab");
   const labels = { login_success: "ورود موفق مدیر", session_restored: "بازیابی نشست مدیر", logout: "خروج از پنل" };
