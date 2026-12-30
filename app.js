@@ -528,7 +528,7 @@ function renderEditPhotoManager(){
  current.innerHTML=editImagePaths.length?editImagePaths.map((p,i)=>'<div class="edit-photo-card"><img src="'+esc(photoUrl(p))+'" alt="تصویر فعلی '+(i+1)+'"><button type="button" class="edit-remove-photo" data-remove-current-edit-photo="'+i+'" aria-label="حذف تصویر فعلی '+(i+1)+' از آگهی" title="حذف تصویر از آگهی">×</button><span>تصویر '+(i+1)+'</span></div>').join(""):'<div class="edit-no-photos">هنوز تصویری برای این آگهی ثبت نشده است.</div>';
  added.innerHTML=editNewPhotos.map((p,i)=>'<div class="edit-photo-card edit-photo-new"><img src="'+esc(p.url)+'" alt="تصویر جدید '+(i+1)+'"><button type="button" data-remove-edit-photo="'+i+'" aria-label="حذف تصویر انتخاب‌شده">×</button><span>تصویر جدید</span></div>').join("");
  const total=editImagePaths.length+editNewPhotos.length;
- hint.textContent=total+' از ۵ تصویر · '+(editRemovedPaths.length?'حذف '+editRemovedPaths.length+' تصویر پس از ذخیره اعمال می‌شود.':'تصاویر انتخابی پس از ذخیره به‌روزرسانی می‌شوند.');
+ hint.textContent=total+' از ۵ تصویر · '+(editRemovedPaths.length?'حذف '+editRemovedPaths.length.toLocaleString('fa-IR')+' تصویر پس از ذخیره اعمال می‌شود.':'تصاویر انتخابی پس از ذخیره به‌روزرسانی می‌شوند.');
  $("#editPhotos").disabled=total>=5;
 }
 async function openEditAd(id){
