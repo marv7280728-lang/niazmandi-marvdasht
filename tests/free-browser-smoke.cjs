@@ -45,8 +45,8 @@ assert(
     const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
     const shellHtml = await homeResponse.text();
-    assert(shellHtml.includes("app.css?v=20261230-post-action3") &&
-      shellHtml.includes("app.js?v=20261230-post-action3"),
+    assert(shellHtml.includes("app.css?v=20261230-post-action4") &&
+      shellHtml.includes("app.js?v=20261230-post-action4"),
       "Ad form CSS/JS cache-busting versions are not current.");
     const canonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
     assert(canonical === BASE + "/", "Homepage canonical does not match GitHub Pages primary URL: " + canonical);
@@ -58,7 +58,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v108"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v109"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -210,26 +210,31 @@ assert(
     const mobileContinue = mobilePostPage.locator("#submitAd");
     await mobileContinue.scrollIntoViewIfNeeded();
     const mobileContinueRect = await mobileContinue.boundingBox();
-    const mobileLayering = await mobilePostPage.evaluate(() => ({
-      formZ: Number(getComputedStyle(document.querySelector("#formModal")).zIndex),
-      navZ: Number(getComputedStyle(document.querySelector("#bottomNav")).zIndex),
-      actionBottom: document.querySelector(".post-wizard-actions").getBoundingClientRect().bottom,
-      navTop: document.querySelector("#bottomNav").getBoundingClientRect().top,
-      formOpen: document.querySelector("#formModal").classList.contains("show")
-    }));
+    const mobileLayering = await mobilePostPage.evaluate(() => {
+      const nav = document.querySelector("#bottomNav");
+      const button = document.querySelector("#submitAd");
+      const rect = button.getBoundingClientRect();
+      const topElement = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return {
+        formOpen: document.querySelector("#formModal").classList.contains("show"),
+        navHidden: getComputedStyle(nav).display === "none",
+        buttonReceivesPointer: topElement === button || button.contains(topElement),
+        actionPosition: getComputedStyle(document.querySelector(".post-wizard-actions")).position
+      };
+    });
     assert(mobileContinueRect && mobileContinueRect.y >= 0 &&
       mobileContinueRect.y + mobileContinueRect.height <= 844,
       "Mobile continue action is outside the visible viewport after scrolling to it: " + JSON.stringify(mobileContinueRect));
-    assert(mobileLayering.formOpen && mobileLayering.navZ > mobileLayering.formZ,
-      "Bottom navigation must remain accessible above the listing modal backdrop: " + JSON.stringify(mobileLayering));
-    assert(mobileLayering.actionBottom <= mobileLayering.navTop - 6,
-      "Listing continue action must be fully visible above the bottom navigation: " + JSON.stringify(mobileLayering));
+    assert(mobileLayering.formOpen && mobileLayering.navHidden,
+      "Bottom navigation must be hidden while the listing form is open: " + JSON.stringify(mobileLayering));
+    assert(mobileLayering.buttonReceivesPointer && mobileLayering.actionPosition === "static",
+      "Listing continue action must be directly clickable at the end of the active step: " + JSON.stringify(mobileLayering));
     await mobilePostPage.locator('#form [name="title"]').fill("آگهی آزمایشی موبایل");
     await mobileContinue.click();
     await mobilePostPage.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
     assert(await mobilePostPage.locator("#postStepCount").innerText() === "مرحله ۲ از ۳",
       "Mobile continue action did not advance to the details step.");
-    report.push("Mobile ad form: continue action appears at the former tip location, above the bottom navigation, and advances to step two.");
+    report.push("Mobile ad form: continue action appears at the former tip location, navigation is hidden to prevent overlap, and the button advances to step two.");
     await mobilePostPage.close();
 
     // Authenticated My Ads UI regression test with a mocked owner-scoped Supabase response.
