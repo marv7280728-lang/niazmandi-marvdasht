@@ -157,3 +157,16 @@ body:has(#login:not(.hidden)) .top{display:none}
  .login-field input{height:54px;font-size:16px!important}
  .login-password-toggle{min-height:36px}
 }
+
+
+/* Passkey / biometric sign-in */
+.passkey-login{min-height:49px;border:1px solid #cfe2d7;border-radius:13px;background:#f2f8f4;color:#176b4f;font-family:inherit;font-size:12px;font-weight:800}
+.passkey-login:hover:not(:disabled){background:#e8f4ec;border-color:#a9cdb8}
+.passkey-login:disabled{opacity:.65;cursor:wait}
+.passkey-note{display:block;color:#839188;text-align:center;font-size:10px;line-height:1.8}
+.passkey-manage{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 18px;padding:14px 16px;border:1px solid #cfe2d7;border-radius:15px;background:#f4faf6}
+.passkey-manage>div{display:grid;gap:4px}
+.passkey-manage b{color:#18533d;font-size:12px}
+.passkey-manage small{color:#718379;font-size:10px;line-height:1.7}
+.passkey-manage button{flex:0 0 auto;min-height:40px}
+@media(max-width:520px){.passkey-manage{align-items:stretch;flex-direction:column}.passkey-manage button{width:100%}}
