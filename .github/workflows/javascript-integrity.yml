@@ -157,7 +157,12 @@ jobs:
           grep -q 'postCategoryTiles' index.html
           grep -q 'function closePostForm' app.js
           grep -q 'function closeNavigationOverlays' app.js
-          grep -q 'closeNavigationOverlays();' app.js
+          grep -q 'if(!closeNavigationOverlays())return;' app.js
+grep -q 'function closeEditAd' app.js
+grep -q 'if(editAdDirty&&!confirm(' app.js
+grep -q 'if($("#editSaveButton")?.disabled)return false' app.js
+grep -q 'editImageOrderChanged=true;editAdDirty=true' app.js
+grep -q 'data-close==="editAdModal"' app.js
           grep -q 'action==="favorites"' app.js
           grep -q 'aria-current' index.html
           grep -q 'z-index:130;left:50%;right:auto' app.css
