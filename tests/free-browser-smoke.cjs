@@ -57,6 +57,8 @@ assert(
     assert(shellHtml.includes("app.css?v=20261230-owner-consent1") &&
       shellHtml.includes("app.js?v=20261230-owner-consent1"),
       "Ad form CSS/JS cache-busting versions are not current.");
+    assert(await desktop.locator("#editDivarConsent").count() === 1,
+      "Owner-consent reconfirmation control is missing from the edit form.");
     const canonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
     assert(canonical === BASE + "/", "Homepage canonical does not match GitHub Pages primary URL: " + canonical);
     const manifestResponse = await desktop.request.get(BASE + "/manifest.webmanifest");
