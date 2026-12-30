@@ -714,4 +714,4 @@ body:has(#formModal.show) #bottomNav{z-index:130;}
 .search-suggestion-arrow{color:#8ba295;font-size:13px}
 @media(min-width:700px){.search-wrap{margin-top:17px}.search-suggestions{max-height:420px}}
 
-.saved-search-notice{margin-top:8px;padding:9px 11px;border:1px solid #d6e8dc;border-radius:10px;background:#f0f8f2;color:#25613b;font-size:11px;line-height:1.8}.saved-search-notice[hidden]{display:none}
+.saved-search-notice{display:block;width:100%;margin-top:8px;padding:9px 11px;border:1px solid #d6e8dc;border-radius:10px;background:#f0f8f2;color:#25613b;font:inherit;font-size:11px;line-height:1.8;text-align:right;cursor:pointer}.saved-search-notice[hidden]{display:none}
