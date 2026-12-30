@@ -319,6 +319,8 @@ assert(
     }, { timeout: 30000 });
     assert(await filterPage.locator("#savedSearchSelect option").count() === 2,
       "Saved searches did not survive a page reload on the same device.");
+    await filterPage.locator("#savedSearchNotice").click();
+    assert(await filterPage.locator(".advanced").evaluate(node => node.open), "Tapping the new-ad alert did not open saved-search controls.");
     await filterPage.locator("#savedSearchSelect").selectOption("1");
     assert(await filterPage.locator("#savedSearchNotice").isHidden(), "Opening a saved search did not clear its new-ad alert.");
     report.push("Saved search regression: inline naming, structured filters, sort restoration, same-device persistence and new-ad alerts all passed.");
