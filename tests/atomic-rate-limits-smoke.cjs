@@ -1,3 +1,4 @@
+// CI entry point for the atomic rate-limit migration.
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 
