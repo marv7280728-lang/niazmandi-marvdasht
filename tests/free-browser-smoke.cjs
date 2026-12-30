@@ -54,8 +54,8 @@ assert(
     const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
     const shellHtml = await homeResponse.text();
-    assert(shellHtml.includes("app.css?v=20261230-owner-consent1") &&
-      shellHtml.includes("app.js?v=20261230-owner-consent1"),
+    assert(shellHtml.includes("app.css?v=20261230-growth1") &&
+      shellHtml.includes("app.js?v=20261230-growth1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -69,18 +69,25 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v120"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v121"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
     assert(sitemap.includes(BASE + "/seo/amlak/"), "Sitemap category URLs do not include the GitHub Pages project prefix.");
+    assert(sitemap.includes(BASE + "/seo/submit-ad/"), "Sitemap does not include the free ad submission landing page.");
     assert(!sitemap.includes("pages.dev"), "Sitemap still contains the retired primary host.");
+    const submitGuideResponse = await desktop.goto(BASE + "/seo/submit-ad/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert(submitGuideResponse && submitGuideResponse.status() === 200, "Free ad submission landing page did not return HTTP 200.");
+    assert(await desktop.locator("h1").filter({ hasText: "آگهی خودت را رایگان به مردم مرودشت معرفی کن" }).count() === 1, "Free ad submission landing page heading is missing.");
+    assert(await desktop.locator('link[rel="canonical"]').getAttribute("href") === BASE + "/seo/submit-ad/", "Free ad submission canonical is incorrect.");
+    assert(await desktop.locator('a[href="../../?post=1"]').count() >= 2, "Landing page does not link directly to the ad form.");
     const categoryResponse = await desktop.goto(BASE + "/seo/amlak/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(categoryResponse && categoryResponse.status() === 200, "SEO category page did not return HTTP 200.");
     const categoryCanonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
     assert(categoryCanonical === BASE + "/seo/amlak/", "SEO category canonical is incorrect: " + categoryCanonical);
     await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert((await desktop.locator('link[rel="canonical"]').getAttribute("href")) === BASE + "/", "Homepage canonical changed after category-page test.");
+    assert(await desktop.locator("#nativeAdGrowthCta").count() === 1, "Native seller acquisition CTA is missing.");
     await desktop.locator("#connection").waitFor({ state: "visible", timeout: 30000 });
     await desktop.waitForFunction(() => {
       const text = document.querySelector("#connection")?.textContent || "";
@@ -151,6 +158,16 @@ assert(
     await desktop.locator("#detailModal.show").waitFor({ state: "hidden" });
     report.push("Search: no-results/reset, live relevant-ad suggestions, accessible keyboard navigation and opening the selected listing passed.");
 
+    await desktop.locator("#nativeAdGrowthCta").click();
+    await desktop.locator("#formModal.show").waitFor({ state: "visible" });
+    await desktop.locator("#formModal .close").click();
+    await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
+    await desktop.goto(BASE + "/?post=1", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await desktop.locator("#formModal.show").waitFor({ state: "visible", timeout: 30000 });
+    await desktop.locator("#formModal .close").click();
+    await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
+    await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await desktop.locator("#connection").waitFor({ state: "visible", timeout: 30000 });
     await desktop.locator('#bottomNav [data-nav="post"]').click();
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
     await desktop.locator("#formModal .close").click();
@@ -489,7 +506,7 @@ assert(
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
-    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-owner-consent1");
+    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-growth1");
     const appCssText = await appCss.text();
     assert(appCssText.includes(".app-toast-host") && appCssText.includes("width:max-content") && appCssText.includes(".app-toast-device"), "Compact notification switch or device-specific success toast styles are missing.");
     report.push("Notification UX: compact switch and custom toast styles passed.");
@@ -507,7 +524,7 @@ assert(
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
         fetch("./sw.js?v=120", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
-        fetch("./app.css?v=20261230-owner-consent1", { cache: "no-store" })
+        fetch("./app.css?v=20261230-growth1", { cache: "no-store" })
       ]);
       const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
@@ -516,7 +533,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV116: worker.includes("niazmandi-marvdasht-v120"),
+        cacheV116: worker.includes("niazmandi-marvdasht-v121"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV99: app.includes('sw.js?v=120'),
