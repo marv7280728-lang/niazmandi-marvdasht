@@ -130,8 +130,10 @@
     const max=Math.max(1,...rows.map(x=>x.sessions));
     el.innerHTML='<div class="cc-campaign-sample">تحلیل '+fa(sessions.length)+' نشست اخیرِ برگشتی از گزارش جزئیات؛ این جدول آمار کل سایت نیست.</div>'+rows.map(x=>'<div class="cc-campaign-row"><div class="cc-campaign-heading"><b>'+safe(x.label)+'</b><strong>'+fa(x.sessions)+' نشست</strong></div><i><span style="width:'+Math.max(2,Math.round(x.sessions/max*100))+'%"></span></i><small>'+fa(x.page_views)+' صفحه · '+fa(x.ad_impressions)+' نمایش کارت · '+fa(x.ad_views)+' جزئیات · '+fa(x.contact_clicks+x.whatsapp_clicks)+' کلیک تماس/واتساپ</small></div>').join("");
   }
+  let refreshInFlight=false;
   async function refresh() {
-    const b=bridge(); if(!b || !b.getToken()) return;
+    const b=bridge(); if(!b || !b.getToken() || document.hidden || refreshInFlight) return;
+    refreshInFlight=true;
     const refreshBtn=$("#ccRefresh",root); if(refreshBtn){refreshBtn.disabled=true;refreshBtn.textContent="در حال بروزرسانی…";}
     $("#ccError",root).textContent="";
     try {
@@ -207,6 +209,7 @@
     } catch(e) {
       $("#ccError",root).textContent="بخشی از آمار دریافت نشد: "+e.message;
     } finally {
+      refreshInFlight=false;
       if(refreshBtn){refreshBtn.disabled=false;refreshBtn.textContent="بروزرسانی";}
     }
   }
@@ -238,12 +241,13 @@
     if(!bridge()?.getToken()) return false;
     refresh();
     clearInterval(interval);
-    interval=setInterval(refresh,60000);
+    interval=setInterval(refresh,300000);
     return true;
   }
   window.addEventListener("admin:ready",()=>{
     if(startWhenReady()){clearInterval(startupTimer);startupTimer=null;}
   });
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&bridge()?.getToken())void refresh();});
   window.addEventListener("admin:logout",()=>{
     clearInterval(interval);
     clearInterval(startupTimer);
