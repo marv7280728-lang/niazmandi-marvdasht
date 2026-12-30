@@ -375,6 +375,7 @@ $("#accountForgotPassword").addEventListener("click",requestPasswordRecovery);
 $("#accountLogoutDashboard").onclick=()=>{saveSession(null);$("#accountModal").classList.remove("show");$("#accountModal").setAttribute("aria-hidden","true");alert("از حساب خارج شدید.")};
 $("#myAdsList").addEventListener("click",e=>{const edit=e.target.closest("[data-edit-mine]"),sold=e.target.closest("[data-sold-mine]"),del=e.target.closest("[data-delete-mine]"),retry=e.target.closest("[data-reload-myads]"),create=e.target.closest("[data-new-myad]");if(edit)openEditAd(edit.dataset.editMine);else if(sold)markMineSold(sold.dataset.soldMine);else if(del)deleteMyAd(del.dataset.deleteMine);else if(retry)showMyAds();else if(create){$("#myAdsModal").classList.remove("show");$("#myAdsModal").setAttribute("aria-hidden","true");openPostForm()}});
 updateAccountUI();
+pendingSubmissionRestorePromise=restorePendingAdSubmission();
 
 
 // Advanced marketplace UX (free tier).
@@ -830,8 +831,7 @@ if(pushParams.get("openMessages")==="1"){
    render();document.querySelector("#ads")?.scrollIntoView({behavior:"smooth",block:"start"});
   }else if(action==="post")openPostForm();
   else if(action==="messages")loadConversations();
-  else if(action==="account"){const modal=$("#accountModal");if(modal){modal.classList.add("show");modal.setAttribute("aria-hidden","false");updateAccountUI();
-pendingSubmissionRestorePromise=restorePendingAdSubmission();}}
+  else if(action==="account"){const modal=$("#accountModal");if(modal){modal.classList.add("show");modal.setAttribute("aria-hidden","false");updateAccountUI();}}
  });
  const quick=$("#quickSearch");
  if(quick)quick.addEventListener("click",e=>{
