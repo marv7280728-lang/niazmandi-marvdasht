@@ -562,7 +562,7 @@ assert(
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=129", { cache: "no-store" }),
+        fetch("./sw.js?v=130", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261230-growth1", { cache: "no-store" })
       ]);
@@ -576,13 +576,13 @@ assert(
         cacheV130: worker.includes("niazmandi-marvdasht-v130"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV130: app.includes('sw.js?v=129'),
+        appRegistersV130: app.includes('sw.js?v=130'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=129"),
+    assert(accountAndWorker.activeScript.includes("sw.js?v=130"),
       "Live site is not running the updated Service Worker v130: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
       accountAndWorker.cacheV130 && accountAndWorker.noMissingAccountCss &&
