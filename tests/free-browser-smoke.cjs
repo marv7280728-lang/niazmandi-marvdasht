@@ -57,7 +57,7 @@ assert(
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
     const shellHtml = await homeResponse.text();
     assert(shellHtml.includes("app.css?v=20261230-growth1") &&
-      shellHtml.includes("app.js?v=20261230-growth2"),
+      shellHtml.includes("app.js?v=20261230-growth3"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -71,7 +71,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v122"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v123"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -167,7 +167,7 @@ assert(
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
     await desktop.locator("#formModal .close").click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
-    await desktop.goto(BASE + "/?post=1", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await desktop.goto(BASE + "/?post=1&utm_source=telegram&utm_medium=organic_social&utm_campaign=native_seller_growth&utm_content=channel_post", { waitUntil: "domcontentloaded", timeout: 60000 });
     await desktop.locator("#formModal.show").waitFor({ state: "visible", timeout: 30000 });
     await desktop.locator("#formModal .close").click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
@@ -527,7 +527,7 @@ assert(
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=122", { cache: "no-store" }),
+        fetch("./sw.js?v=123", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261230-growth1", { cache: "no-store" })
       ]);
@@ -538,16 +538,16 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV116: worker.includes("niazmandi-marvdasht-v122"),
+        cacheV116: worker.includes("niazmandi-marvdasht-v123"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV99: app.includes('sw.js?v=122'),
+        appRegistersV99: app.includes('sw.js?v=123'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=122"),
+    assert(accountAndWorker.activeScript.includes("sw.js?v=123"),
       "Live site is not running the updated Service Worker v121: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
       accountAndWorker.cacheV116 && accountAndWorker.noMissingAccountCss &&
