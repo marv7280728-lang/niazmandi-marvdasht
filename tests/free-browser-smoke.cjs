@@ -32,6 +32,8 @@ assert(adFormSource.includes("هویت آگهی‌دهنده و مالکیت ی�
 assert(adFormSource.includes("رمز یک‌بارمصرف، اطلاعات بانکی"), "Safe-transaction guide must warn against sharing OTP and banking details.");
 assert(adFormSource.includes("واسطه پرداخت یا تضمین‌کننده معامله نیست"), "Marketplace non-guarantee disclaimer is missing.");
 assert(adFormCss.includes(".deal-safety summary") && adFormCss.includes(".deal-safety[open]"), "Safe-transaction guide disclosure styling is missing.");
+assert(adFormSource.includes('trackEvent("native_post_cta_click"') && adFormSource.includes('trackEvent("site_share_click"'), "Seller acquisition and referral analytics are missing.");
+assert(adFormSource.includes('metadata:{entry_point:"direct_campaign_link"}'), "Campaign form opens do not record their entry point.");
 assert(adFormSource.includes('rpc/submit_ad_guarded'), "Ad form does not use the guarded submission RPC.");
 assert(adFormSource.includes("p_form_started_at:d.form_started_at"), "Ad form start timestamp is not sent to the server.");
 assert(adFormHtml.includes('name="company_site"'), "Ad form honeypot field is missing.");
