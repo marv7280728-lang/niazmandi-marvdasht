@@ -20,6 +20,13 @@ const adFormCss = fs.readFileSync(path.join(process.cwd(), "app.css"), "utf8");
 const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-session.js"), "utf8");
 const adminAdvancedSource = fs.readFileSync(path.join(process.cwd(), "admin-advanced.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(process.cwd(), "admin.js"), "utf8");
+assert(adFormSource.includes("const APPROVED_AD_PAGE_SIZE=500;") &&
+  adFormSource.includes('"Range":offset+"-"+end') &&
+  adFormSource.includes('"Range-Unit":"items"') &&
+  adFormSource.includes("const rows=await fetchAllApprovedAds();"),
+  "Marketplace must load all approved ads in bounded, ordered pages rather than stopping at the first 1000 rows.");
+assert(!/status=eq\\.approved&order=created_at\\.desc&limit=1000/.test(adFormSource),
+  "The old single-page 1000-ad cap must not return.");
 assert(adminAdvancedSource.includes("function stopPolling()") &&
   adminAdvancedSource.includes("if(document.hidden){stopPolling();return;}") &&
   adminAdvancedSource.includes("function startPolling()"),
