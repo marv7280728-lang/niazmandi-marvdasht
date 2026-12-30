@@ -252,7 +252,7 @@ assert(
       }));
     });
     const ownerAds = [
-      { id: "ad-approved", title: "تارا دنده‌ای تمیز", category: "خودرو و موتور", price: "۱٬۲۵۰٬۰۰۰٬۰۰۰", area: "مرودشت", description: "بدون رنگ، آماده بازدید و کارشناسی.", seller: "آزمایشی", phone: "09123456789", icon: "🚗", status: "approved", created_at: "2026-12-28T10:00:00Z", details: { "برند خودرو": "ایران‌خودرو", "مدل خودرو": "تارا", "گیربکس": "دنده‌ای" }, image_paths: ["123e4567-e89b-12d3-a456-426614174000/123e4567-e89b-12d3-a456-426614174001.webp"] },
+      { id: "ad-approved", title: "تارا دنده‌ای تمیز", category: "خودرو و موتور", price: "۱٬۲۵۰٬۰۰۰٬۰۰۰", area: "مرودشت", description: "بدون رنگ، آماده بازدید و کارشناسی.", seller: "آزمایشی", phone: "09123456789", icon: "🚗", status: "approved", created_at: "2026-12-28T10:00:00Z", details: { "برند خودرو": "ایران‌خودرو", "مدل خودرو": "تارا", "گیربکس": "دنده‌ای" }, image_paths: ["123e4567-e89b-12d3-a456-426614174000/123e4567-e89b-12d3-a456-426614174001.webp", "123e4567-e89b-12d3-a456-426614174000/123e4567-e89b-12d3-a456-426614174002.webp"] },
       { id: "ad-pending", title: "زمین مسکونی نزدیک شهر", category: "املاک", price: "توافقی", area: "مرودشت", description: "سند آماده انتقال.", icon: "🏠", status: "pending", created_at: "2026-12-27T10:00:00Z", details: { "نوع معامله": "فروش", "متراژ (متر مربع)": "۳۰۰" }, image_paths: [] },
       { id: "ad-sold", title: "یخچال سالم", category: "خانه و زندگی", price: "۱۸٬۰۰۰٬۰۰۰", area: "مرودشت", description: "", icon: "🧊", status: "sold", created_at: "2026-12-26T10:00:00Z", details: {}, image_paths: [] }
     ];
@@ -313,12 +313,17 @@ assert(
     await ownerPage.locator("#editAdModal.show").waitFor({ state: "visible", timeout: 10000 });
     assert(await ownerPage.locator('#editAdForm [name="title"]').inputValue() === "تارا دنده‌ای تمیز",
       "Edit form did not restore the listing title.");
-    assert(await ownerPage.locator("#editCurrentPhotos img").count() === 1,
-      "Edit form did not restore existing listing photos.");
-    assert(await ownerPage.locator("#editCurrentPhotos [data-remove-current-edit-photo]").count() === 1,
-      "Existing listing photo has no accessible remove control.");
-    await ownerPage.locator('#editCurrentPhotos [data-remove-current-edit-photo="0"]').click();
-    assert(await ownerPage.locator("#editCurrentPhotos img").count() === 0 &&
+    assert(await ownerPage.locator("#editCurrentPhotos img").count() === 2,
+      "Edit form did not restore all existing listing photos.");
+    assert(await ownerPage.locator("#editCurrentPhotos [data-remove-current-edit-photo]").count() === 2 &&
+      await ownerPage.locator("#editCurrentPhotos [data-move-current-edit-photo]").count() === 4,
+      "Existing listing photos do not expose accessible remove and reorder controls.");
+    await ownerPage.locator('#editCurrentPhotos [data-move-current-edit-photo="1"][data-move-direction="-1"]').click();
+    assert((await ownerPage.locator("#editCurrentPhotos img").first().getAttribute("src")).includes("123e4567-e89b-12d3-a456-426614174002.webp") &&
+      (await ownerPage.locator("#editCurrentPhotos .edit-photo-card span").first().textContent()).includes("اصلی"),
+      "Moving a photo up did not change the cover image.");
+    await ownerPage.locator('#editCurrentPhotos [data-remove-current-edit-photo="1"]').click();
+    assert(await ownerPage.locator("#editCurrentPhotos img").count() === 1 &&
       (await ownerPage.locator("#editPhotoHint").textContent()).includes("حذف ۱ تصویر"),
       "Removing an existing photo did not update the pending edit preview.");
     assert(await ownerPage.locator('#editDynamicFields [name="brand"]').inputValue() === "ایران‌خودرو",
@@ -332,11 +337,12 @@ assert(
       "Edit form did not submit the updated listing payload.");
     assert(editPayloads[0].p_phone === "09123456789" && editPayloads[0].p_details["مدل خودرو"] === "تارا",
       "Edit form did not preserve required contact or category-specific fields.");
-    assert(attachedImageSets.length === 1 && attachedImageSets[0].p_paths.length === 0,
-      "Removed existing photos were not removed from the listing image path set.");
+    assert(attachedImageSets.length === 1 && attachedImageSets[0].p_paths.length === 1 &&
+      attachedImageSets[0].p_paths[0] === ownerAds[0].image_paths[1],
+      "Reordered cover image was not persisted in the listing image path order.");
     assert(removedStoragePaths.length === 1 && removedStoragePaths[0][0] === ownerAds[0].image_paths[0],
       "Removed image object was not sent to the owner-scoped Storage delete endpoint.");
-    report.push("Edit Ad: saved fields restore, existing photos can be removed from the listing, Storage cleanup is requested, and changes submit to the owner RPC.");
+    report.push("Edit Ad: saved fields restore, photos can be removed and reordered, the cover image order persists, and Storage cleanup is requested.");
 
     await ownerPage.close();
 
