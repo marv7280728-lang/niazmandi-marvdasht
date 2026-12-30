@@ -81,7 +81,7 @@ const legacyAnalyticsLockdown = fs.readFileSync(
   "utf8"
 );
 assert(
-  /revoke\s+execute\s+on\s+function\s+public\\.track_analytics_event\\(text,\\s*uuid,\\s*uuid\\)\s+from\s+public,\\s*anon,\\s*authenticated/i.test(legacyAnalyticsLockdown),
+  legacyAnalyticsLockdown.includes("revoke execute on function public.track_analytics_event(text, uuid, uuid) from public, anon, authenticated"),
   "Retired legacy analytics RPC must remain inaccessible to client roles."
 );
 const campaignAnalyticsMigration = fs.readFileSync(
