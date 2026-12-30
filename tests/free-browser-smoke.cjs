@@ -20,6 +20,7 @@ const adFormCss = fs.readFileSync(path.join(process.cwd(), "app.css"), "utf8");
 assert(adFormSource.includes('class="deal-safety"'), "Safe-transaction guide is missing from ad details.");
 assert(adFormSource.includes("const categoryMatches=") && adFormSource.includes("categoryMatches&&"), "Category-specific filters are not applied to marketplace results.");
 assert(adFormSource.includes("...Object.entries(details).flat()"), "Global search does not include structured ad details.");
+assert(adFormSource.includes('const details=$(".advanced");if(details)details.open=true'), "Saved-search alert does not open the advanced filter controls.");
 assert(adFormSource.includes("پیش از پرداخت یا بیعانه"), "Safe-transaction guide must advise in-person inspection before payment.");
 assert(adFormSource.includes("هویت آگهی‌دهنده و مالکیت یا مدارک"), "Safe-transaction guide must advise independent identity and document checks.");
 assert(adFormSource.includes("رمز یک‌بارمصرف، اطلاعات بانکی"), "Safe-transaction guide must warn against sharing OTP and banking details.");
@@ -47,8 +48,8 @@ assert(
     const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
     const shellHtml = await homeResponse.text();
-    assert(shellHtml.includes("app.css?v=20261230-savedalerts1") &&
-      shellHtml.includes("app.js?v=20261230-savedalerts1"),
+    assert(shellHtml.includes("app.css?v=20261230-savedalerts2") &&
+      shellHtml.includes("app.js?v=20261230-savedalerts2"),
       "Ad form CSS/JS cache-busting versions are not current.");
     const canonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
     assert(canonical === BASE + "/", "Homepage canonical does not match GitHub Pages primary URL: " + canonical);
@@ -60,7 +61,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v119"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v120"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -478,7 +479,7 @@ assert(
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
-    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-savedalerts1");
+    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-savedalerts2");
     const appCssText = await appCss.text();
     assert(appCssText.includes(".app-toast-host") && appCssText.includes("width:max-content") && appCssText.includes(".app-toast-device"), "Compact notification switch or device-specific success toast styles are missing.");
     report.push("Notification UX: compact switch and custom toast styles passed.");
@@ -496,7 +497,7 @@ assert(
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
         fetch("./sw.js?v=115", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
-        fetch("./app.css?v=20261230-savedalerts1", { cache: "no-store" })
+        fetch("./app.css?v=20261230-savedalerts2", { cache: "no-store" })
       ]);
       const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
@@ -505,7 +506,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV116: worker.includes("niazmandi-marvdasht-v119"),
+        cacheV116: worker.includes("niazmandi-marvdasht-v120"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV99: app.includes('sw.js?v=115'),
