@@ -26,6 +26,7 @@ jobs:
           node --check persian-text.js
           node --check app.js
           node --check admin.js
+          node --check admin-passkey.js
           node --check admin-advanced.js
           node --check divar-sync.js
           node --check sw.js
