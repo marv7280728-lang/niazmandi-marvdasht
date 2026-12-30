@@ -45,8 +45,8 @@ assert(
     const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
     const shellHtml = await homeResponse.text();
-    assert(shellHtml.includes("app.css?v=20261230-post-action5") &&
-      shellHtml.includes("app.js?v=20261230-post-action5"),
+    assert(shellHtml.includes("app.css?v=20261230-editphotos1") &&
+      shellHtml.includes("app.js?v=20261230-editphotos1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     const canonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
     assert(canonical === BASE + "/", "Homepage canonical does not match GitHub Pages primary URL: " + canonical);
@@ -58,7 +58,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v110"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v111"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -293,7 +293,17 @@ assert(
       "My Ads cards overflow the mobile viewport: " + JSON.stringify(myAdsLayout));
     report.push("My Ads: mocked authenticated owner flow renders all listings, photos, details, status totals and valid actions without mobile overflow.");
     // Edit flow: verify stored category fields and current photos are restored, then submit a valid edit.
-    const editPayloads = [];
+    const editPayloads = [], attachedImageSets = [], removedStoragePaths = [];
+    await ownerPage.route("https://mtelrdfxpwokijvbijot.supabase.co/rest/v1/rpc/attach_ad_images", async route => {
+      attachedImageSets.push(JSON.parse(route.request().postData() || "{}"));
+      return route.fulfill({ status: 200, contentType: "application/json",
+        headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "true" });
+    });
+    await ownerPage.route("https://mtelrdfxpwokijvbijot.supabase.co/storage/v1/object/ad-images", async route => {
+      removedStoragePaths.push(JSON.parse(route.request().postData() || "{}").prefixes || []);
+      return route.fulfill({ status: 200, contentType: "application/json",
+        headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "{}" });
+    });
     await ownerPage.route("https://mtelrdfxpwokijvbijot.supabase.co/rest/v1/rpc/edit_own_ad", async route => {
       editPayloads.push(JSON.parse(route.request().postData() || "{}"));
       return route.fulfill({ status: 200, contentType: "application/json",
@@ -305,6 +315,12 @@ assert(
       "Edit form did not restore the listing title.");
     assert(await ownerPage.locator("#editCurrentPhotos img").count() === 1,
       "Edit form did not restore existing listing photos.");
+    assert(await ownerPage.locator("#editCurrentPhotos [data-remove-current-edit-photo]").count() === 1,
+      "Existing listing photo has no accessible remove control.");
+    await ownerPage.locator('#editCurrentPhotos [data-remove-current-edit-photo="0"]').click();
+    assert(await ownerPage.locator("#editCurrentPhotos img").count() === 0 &&
+      (await ownerPage.locator("#editPhotoHint").textContent()).includes("حذف ۱ تصویر"),
+      "Removing an existing photo did not update the pending edit preview.");
     assert(await ownerPage.locator('#editDynamicFields [name="brand"]').inputValue() === "ایران‌خودرو",
       "Edit form did not restore the saved vehicle brand.");
     assert(await ownerPage.locator('#editDynamicFields [name="model"]').inputValue() === "تارا",
@@ -316,7 +332,11 @@ assert(
       "Edit form did not submit the updated listing payload.");
     assert(editPayloads[0].p_phone === "09123456789" && editPayloads[0].p_details["مدل خودرو"] === "تارا",
       "Edit form did not preserve required contact or category-specific fields.");
-    report.push("Edit Ad: current photos and saved vehicle fields restore correctly; validated changes submit to the owner RPC and close accessibly.");
+    assert(attachedImageSets.length === 1 && attachedImageSets[0].p_paths.length === 0,
+      "Removed existing photos were not removed from the listing image path set.");
+    assert(removedStoragePaths.length === 1 && removedStoragePaths[0][0] === ownerAds[0].image_paths[0],
+      "Removed image object was not sent to the owner-scoped Storage delete endpoint.");
+    report.push("Edit Ad: saved fields restore, existing photos can be removed from the listing, Storage cleanup is requested, and changes submit to the owner RPC.");
 
     await ownerPage.close();
 
@@ -393,7 +413,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV110: worker.includes("niazmandi-marvdasht-v110"),
+        cacheV110: worker.includes("niazmandi-marvdasht-v111"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV99: app.includes('sw.js?v=107'),
