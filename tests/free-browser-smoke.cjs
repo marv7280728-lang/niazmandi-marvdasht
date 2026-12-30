@@ -47,8 +47,8 @@ assert(
     const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
     const shellHtml = await homeResponse.text();
-    assert(shellHtml.includes("app.css?v=20261230-catfilters1") &&
-      shellHtml.includes("app.js?v=20261230-catfilters1"),
+    assert(shellHtml.includes("app.css?v=20261230-catfilters2") &&
+      shellHtml.includes("app.js?v=20261230-catfilters2"),
       "Ad form CSS/JS cache-busting versions are not current.");
     const canonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
     assert(canonical === BASE + "/", "Homepage canonical does not match GitHub Pages primary URL: " + canonical);
@@ -60,7 +60,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v116"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v117"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -289,6 +289,34 @@ assert(
     await filterPage.locator("#q").fill("ایران خودرو");
     assert(await filterPage.locator("#ads .ad").count() === 1,
       "Main search did not include structured ad details.");
+    // Saved searches preserve the complete browse state and use an inline name field.
+    await filterPage.locator('[data-cat-filter="transmission"]').selectOption({ label: "دنده‌ای" });
+    await filterPage.locator("#q").fill("ایران خودرو");
+    await filterPage.locator("#minPrice").fill("۱۱۰۰۰۰۰۰۰۰");
+    await filterPage.locator('[data-sort="cheap"]').click();
+    await filterPage.locator("#savedSearchName").fill("تارای دنده‌ای");
+    await filterPage.locator("#saveSearch").click();
+    assert(await filterPage.locator("#savedSearchSelect option").count() === 2,
+      "Saving a search did not add it to the saved-search list.");
+    assert(await filterPage.evaluate(() => JSON.parse(localStorage.getItem("nm_saved_searches") || "[]")[0]?.sort) === "cheap",
+      "Saved search did not persist the selected sort order.");
+    await filterPage.locator("#q").fill("");
+    await filterPage.locator('[data-cat-filter="transmission"]').selectOption({ label: "اتوماتیک" });
+    await filterPage.locator('[data-sort="expensive"]').click();
+    await filterPage.locator("#savedSearchSelect").selectOption("0");
+    assert(await filterPage.locator("#ads .ad").count() === 1 &&
+      (await filterPage.locator("#ads .ad h3").innerText()).includes("دنده‌ای"),
+      "Applying a saved search did not restore its text and category-specific filters.");
+    assert(await filterPage.locator('[data-sort="cheap"]').getAttribute("class").then(value => value.includes("active")),
+      "Applying a saved search did not restore the selected sort order.");
+    await filterPage.reload({ waitUntil: "domcontentloaded" });
+    await filterPage.waitForFunction(() => {
+      const text = document.querySelector("#connection")?.textContent || "";
+      return !text.includes("در حال اتصال") && !text.includes("در حال دریافت");
+    }, { timeout: 30000 });
+    assert(await filterPage.locator("#savedSearchSelect option").count() === 2,
+      "Saved searches did not survive a page reload on the same device.");
+    report.push("Saved search regression: inline naming, structured filters, sort restoration and same-device persistence all passed.");
     report.push("Category-specific filter regression: transmission choices correctly narrow results; global search includes structured ad details.");
     await filterPage.close();
 
@@ -443,7 +471,7 @@ assert(
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
-    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-catfilters1");
+    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-catfilters2");
     const appCssText = await appCss.text();
     assert(appCssText.includes(".app-toast-host") && appCssText.includes("width:max-content") && appCssText.includes(".app-toast-device"), "Compact notification switch or device-specific success toast styles are missing.");
     report.push("Notification UX: compact switch and custom toast styles passed.");
@@ -461,7 +489,7 @@ assert(
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
         fetch("./sw.js?v=115", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
-        fetch("./app.css?v=20261230-catfilters1", { cache: "no-store" })
+        fetch("./app.css?v=20261230-catfilters2", { cache: "no-store" })
       ]);
       const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
@@ -470,7 +498,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV116: worker.includes("niazmandi-marvdasht-v116"),
+        cacheV116: worker.includes("niazmandi-marvdasht-v117"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV99: app.includes('sw.js?v=115'),
