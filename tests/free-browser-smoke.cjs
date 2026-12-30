@@ -79,7 +79,7 @@ assert(
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200 after 3 attempts; last status: " + (homeResponse?.status() ?? "no response"));
     const shellHtml = await homeResponse.text();
     assert(shellHtml.includes("app.css?v=20261230-growth1") &&
-      shellHtml.includes("app.js?v=20261230-offset2"),
+      shellHtml.includes("app.js?v=20261230-offset3"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -93,7 +93,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v126"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v127"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -549,7 +549,7 @@ assert(
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=125", { cache: "no-store" }),
+        fetch("./sw.js?v=127", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261230-growth1", { cache: "no-store" })
       ]);
@@ -560,10 +560,10 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV126: worker.includes("niazmandi-marvdasht-v126"),
+        cacheV127: worker.includes("niazmandi-marvdasht-v126"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV126: app.includes('sw.js?v=125'),
+        appRegistersV127: app.includes('sw.js?v=127'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
