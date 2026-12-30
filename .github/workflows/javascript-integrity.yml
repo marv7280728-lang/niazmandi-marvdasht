@@ -74,7 +74,7 @@ jobs:
           grep -q 'initialParams.get("post")' app.js
           grep -q 'href="../../?post=1&amp;utm_source=submit_ad' seo/submit-ad/index.html
           grep -q 'seo/submit-ad/' sitemap.xml
-          grep -q 'niazmandi-marvdasht-v123' sw.js
+          grep -q 'niazmandi-marvdasht-v124' sw.js
           test -s persian-text.js
           test -s app.js
           test -s app.css
@@ -166,7 +166,7 @@ jobs:
           ! grep -q 'translateY(-8px)' app.css
           grep -q 'class="nav-icon"' index.html
           grep -q 'aria-hidden="true"' index.html
-          grep -q 'sw.js?v=123' app.js
+          grep -q 'sw.js?v=124' app.js
           grep -q 'class="deal-safety"' app.js
           grep -q 'پیش از پرداخت یا بیعانه' app.js
           grep -q 'هویت آگهی‌دهنده و مالکیت یا مدارک' app.js
