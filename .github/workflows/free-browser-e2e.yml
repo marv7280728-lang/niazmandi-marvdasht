@@ -48,6 +48,21 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+      - name: Wait for the matching GitHub Pages assets
+        env:
+          BASE_URL: https://marv7280728-lang.github.io/niazmandi-marvdasht
+        run: |
+          for attempt in $(seq 1 36); do
+            if curl -fsS "$BASE_URL/" | grep -q '20261230-photoorder2' &&
+               curl -fsS "$BASE_URL/sw.js" | grep -q 'niazmandi-marvdasht-v114'; then
+              echo "The deployed site now serves the photo-ordering build."
+              exit 0
+            fi
+            echo "Waiting for GitHub Pages deployment ($attempt/36)..."
+            sleep 10
+          done
+          echo "GitHub Pages did not publish the expected app assets in time."
+          exit 1
       - name: Test live public site, search, listing form, mobile layout and admin login
         env:
           BASE_URL: https://marv7280728-lang.github.io/niazmandi-marvdasht
