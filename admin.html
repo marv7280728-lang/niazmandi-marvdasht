@@ -1,4 +1,4 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#123d30"><title>پنل مدیریت | نیازمندی‌های مرودشت</title><link rel="icon" href="./icons/icon.svg"><link rel="stylesheet" href="./admin.css?v=20261228-contactconsent1"><link rel="stylesheet" href="./admin-advanced.css?v=20261229-campaign1"><link rel="stylesheet" href="./admin-login.css?v=20261228-brand2"></head><body><main class="wrap">
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#123d30"><title>پنل مدیریت | نیازمندی‌های مرودشت</title><link rel="icon" href="./icons/icon.svg"><link rel="stylesheet" href="./admin.css?v=20261228-contactconsent1"><link rel="stylesheet" href="./admin-advanced.css?v=20261229-campaign1"><link rel="stylesheet" href="./admin-login.css?v=20261230-loginpro1"></head><body><main class="wrap">
 <header class="top"><div class="brand"><div class="logo"><img src="./icons/icon.svg" alt=""></div><div><b>مدیریت نیازمندی‌های مرودشت</b><small>مرکز بررسی و مدیریت آگهی‌ها</small></div></div><div class="toplinks"><a class="btn ghost" href="./">مشاهده سایت</a><button id="logout" class="btn ghost hidden">خروج</button></div></header>
 <section id="login" class="login login-shell" aria-label="ورود مدیر">
  <div class="login-brand">
@@ -9,15 +9,22 @@
   <p>ورود به پنل مدیریت</p>
  </div>
  <form id="loginForm" class="login-form">
-  <label class="login-field" for="email">نام کاربری
-   <input id="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required dir="ltr">
+  <label class="login-field" for="email"><span>ایمیل حساب مدیر</span>
+   <input id="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@example.com" required dir="ltr" aria-describedby="loginEmailHint">
+   <small id="loginEmailHint" class="login-field-hint">با ایمیل حساب دارای دسترسی مدیر وارد شوید.</small>
   </label>
-  <label class="login-field" for="password">گذرواژه
-   <input id="password" type="password" autocomplete="current-password" required dir="ltr">
+  <label class="login-field" for="password"><span>گذرواژه</span>
+   <span class="login-password-wrap">
+    <input id="password" type="password" autocomplete="current-password" placeholder="گذرواژه حساب مدیر" required dir="ltr" aria-describedby="loginCapsHint">
+    <button id="togglePassword" class="login-password-toggle" type="button" aria-label="نمایش گذرواژه" aria-controls="password" aria-pressed="false">نمایش</button>
+   </span>
+   <small id="loginCapsHint" class="login-field-hint login-caps-hint" aria-live="polite"></small>
   </label>
   <div id="loginError" class="notice login-error hidden" role="alert" aria-live="polite"></div>
-  <button id="loginBtn" class="btn dark full login-submit" type="submit">ورود</button>
+  <button id="loginBtn" class="btn dark full login-submit" type="submit">ورود به پنل مدیریت <span aria-hidden="true">←</span></button>
+  <p class="login-security-note"><span aria-hidden="true">🔒</span> ورود فقط برای حساب دارای نقش مدیر مجاز است.</p>
  </form>
+ <a class="login-home-link" href="./">بازگشت به سایت نیازمندی‌های مرودشت</a>
 </section>
 <section id="dashboard" class="hidden"><div class="hero"><div><h2>سلام، خوش آمدید 👋</h2><p>آگهی‌ها را بررسی کنید و موارد تأییدشده را منتشر کنید.</p></div><span>✦</span></div>
 
