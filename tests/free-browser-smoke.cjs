@@ -316,7 +316,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV99: worker.includes("niazmandi-marvdasht-v105"),
+        cacheV99: worker.includes("niazmandi-marvdasht-v106"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV99: app.includes('sw.js?v=105'),
@@ -326,13 +326,13 @@ assert(
       };
     });
     assert(accountAndWorker.activeScript.includes("sw.js?v=105"),
-      "Live site is not running the updated Service Worker v105: " + accountAndWorker.activeScript);
+      "Live site is not running the updated Service Worker v106: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
       accountAndWorker.cacheV99 && accountAndWorker.noMissingAccountCss &&
       accountAndWorker.appRegistersV99 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v105 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v105 is active and its shell references only available assets.");
+      "Live account center or Service Worker v106 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v106 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
