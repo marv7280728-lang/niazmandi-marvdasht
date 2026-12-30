@@ -560,7 +560,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV127: worker.includes("niazmandi-marvdasht-v126"),
+        cacheV127: worker.includes("niazmandi-marvdasht-v127"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV127: app.includes('sw.js?v=127'),
