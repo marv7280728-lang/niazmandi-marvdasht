@@ -54,8 +54,8 @@ jobs:
           BASE_URL: https://marv7280728-lang.github.io/niazmandi-marvdasht
         run: |
           for attempt in $(seq 1 36); do
-            if curl -fsS "$BASE_URL/" | grep -q '20261230-growth1' &&
-               curl -fsS "$BASE_URL/sw.js" | grep -q 'niazmandi-marvdasht-v121'; then
+            if curl -fsS "$BASE_URL/" | grep -q '20261230-growth2' &&
+               curl -fsS "$BASE_URL/sw.js" | grep -q 'niazmandi-marvdasht-v122'; then
               echo "The deployed site now serves the native seller acquisition update."
               exit 0
             fi
