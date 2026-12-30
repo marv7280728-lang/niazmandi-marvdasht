@@ -18,7 +18,7 @@ function functionBody(name) {
 const send = functionBody("send_ad_message");
 const report = functionBody("submit_ad_report");
 
-assert.match(send, /pg_advisory_xact_lock\(hashtextextended\(uid::text,0\)\)/);
+assert.match(send, /set search_path=\x27\x27/);\nassert.match(report, /set search_path=\x27\x27/);\nassert.match(send, /pg_advisory_xact_lock\(hashtextextended\(uid::text,0\)\)/);
 assert.ok(
   send.indexOf("pg_advisory_xact_lock") < send.indexOf("select count(*)"),
   "Message rate-limit lock must be acquired before counting"
