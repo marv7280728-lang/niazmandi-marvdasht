@@ -216,11 +216,10 @@ assert(
     assert(mobileContinueRect && mobileContinueRect.y >= 0 &&
       mobileContinueRect.y + mobileContinueRect.height <= 844,
       "Mobile bottom continue action is outside the visible viewport: " + JSON.stringify(mobileContinueRect));
-    assert(mobileLayering.formOpen && mobileLayering.formZ > mobileLayering.navZ,
-      "Listing form must render above the bottom navigation: " + JSON.stringify(mobileLayering));
-    assert(mobileLayering.actionBottom <= 844 &&
-      mobileLayering.actionBottom > mobileLayering.navTop,
-      "Sticky listing action must occupy the visible area above/over the navigation dock: " + JSON.stringify(mobileLayering));
+    assert(mobileLayering.formOpen && mobileLayering.navZ > mobileLayering.formZ,
+      "Bottom navigation must remain accessible above the listing modal backdrop: " + JSON.stringify(mobileLayering));
+    assert(mobileLayering.actionBottom <= mobileLayering.navTop - 6,
+      "Sticky listing action must be fully visible above the bottom navigation: " + JSON.stringify(mobileLayering));
     await mobilePostPage.locator('#form [name="title"]').fill("آگهی آزمایشی موبایل");
     await mobileContinue.click();
     await mobilePostPage.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
