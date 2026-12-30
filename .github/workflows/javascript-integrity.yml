@@ -183,7 +183,7 @@ jobs:
           grep -q 'id="localAdsFilter"' index.html
           grep -q 'localAdsOnly' app.js
           grep -q 'isLocalMarketplaceAd' app.js
-          grep -q 'Boolean(ad?.owner_id)' app.js
+          grep -q 'ad?.source==="native"' app.js
           grep -q 'document.addEventListener("click"' app.js
           grep -q 'limit=1000' app.js
           grep -q 'contact_consent===true' app.js
