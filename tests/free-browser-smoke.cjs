@@ -259,6 +259,36 @@ assert(
     report.push("Mobile ad form: modal layers above navigation, continue action is clickable at the end of the active step, and advances to step two.");
     await mobilePostPage.close();
 
+    // Category-specific filters must narrow results using the saved structured ad details.
+    const filterPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    filterPage.on("pageerror", error => errors.push("category-filters: " + error.message));
+    await filterPage.route("https://mtelrdfxpwokijvbijot.supabase.co/rest/v1/ads**", route =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([
+        { id: "filter-tara-manual", title: "تارا دنده‌ای مدل ۱۴۰۲", category: "خودرو و موتور", price: "۱۲۰۰۰۰۰۰۰۰", area: "مرودشت", description: "خودرو سالم", seller: "آزمایشی", icon: "🚗", source: "local", status: "approved", created_at: "2026-12-29T10:00:00Z", published_at: "2026-12-29T10:00:00Z", details: { "برند خودرو": "ایران‌خودرو", "مدل خودرو": "تارا", "گیربکس": "دنده‌ای" }, image_paths: [] },
+        { id: "filter-tara-auto", title: "تارا اتوماتیک مدل ۱۴۰۱", category: "خودرو و موتور", price: "۱۳۰۰۰۰۰۰۰۰", area: "مرودشت", description: "خودرو سالم", seller: "آزمایشی", icon: "🚗", source: "local", status: "approved", created_at: "2026-12-28T10:00:00Z", published_at: "2026-12-28T10:00:00Z", details: { "برند خودرو": "ایران‌خودرو", "مدل خودرو": "تارا", "گیربکس": "اتوماتیک" }, image_paths: [] }
+      ]) })
+    );
+    await filterPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await filterPage.waitForFunction(() => {
+      const text = document.querySelector("#connection")?.textContent || "";
+      return !text.includes("در حال اتصال") && !text.includes("در حال دریافت");
+    }, { timeout: 30000 });
+    await filterPage.locator("#cats .cat").filter({ hasText: "خودرو و موتور" }).click();
+    const transmission = filterPage.locator('[data-cat-filter="transmission"]');
+    await transmission.waitFor({ state: "visible" });
+    await transmission.selectOption({ label: "دنده‌ای" });
+    assert(await filterPage.locator("#ads .ad").count() === 1,
+      "Transmission filter did not reduce the two seeded vehicle ads to the manual listing.");
+    await transmission.selectOption({ label: "اتوماتیک" });
+    assert(await filterPage.locator("#ads .ad").count() === 1 &&
+      (await filterPage.locator("#ads .ad h3").innerText()).includes("اتوماتیک"),
+      "Changing the transmission filter did not show only the automatic listing.");
+    await filterPage.locator("#q").fill("ایران خودرو");
+    assert(await filterPage.locator("#ads .ad").count() === 1,
+      "Main search did not include structured ad details.");
+    report.push("Category-specific filter regression: transmission choices correctly narrow results; global search includes structured ad details.");
+    await filterPage.close();
+
     // Authenticated My Ads UI regression test with a mocked owner-scoped Supabase response.
     const ownerPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
     ownerPage.on("pageerror", error => errors.push("my-ads: " + error.message));
