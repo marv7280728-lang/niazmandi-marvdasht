@@ -99,6 +99,8 @@ jobs:
           grep -q 'id="editPhotos"' index.html
           grep -q 'function renderEditPhotoManager' app.js
           grep -q 'data-remove-current-edit-photo' app.js
+          grep -q 'data-move-current-edit-photo' app.js
+          grep -q 'data-move-current-edit-photo' tests/free-browser-smoke.cjs
           grep -q 'data-remove-current-edit-photo' tests/free-browser-smoke.cjs
           grep -q 'function updateEditCounters' app.js
           test -s supabase/migrations/20261230051921_owner_ad_image_removal.sql
