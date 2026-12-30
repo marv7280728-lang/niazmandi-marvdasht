@@ -64,6 +64,13 @@ jobs:
       - name: Check required public assets
         run: |
           test -s index.html
+          test -s seo/submit-ad/index.html
+          grep -q 'nativeAdGrowthCta' index.html
+          grep -q 'seo/submit-ad/' index.html
+          grep -q 'initialParams.get("post")' app.js
+          grep -q 'href="../../?post=1"' seo/submit-ad/index.html
+          grep -q 'seo/submit-ad/' sitemap.xml
+          grep -q 'niazmandi-marvdasht-v121' sw.js
           test -s persian-text.js
           test -s app.js
           test -s app.css
