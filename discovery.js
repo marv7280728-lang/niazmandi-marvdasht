@@ -83,8 +83,8 @@
   // Rebind handlers that the legacy script assigned before this wrapper existed.
   const searchInput = $("#q");
   const searchButton = $("#search");
-  if (searchInput) searchInput.oninput = render;
-  if (searchButton) searchButton.onclick = render;
+  if (searchInput) searchInput.oninput = () => { render(); renderSearchSuggestions(); };
+  if (searchButton) searchButton.onclick = () => { closeSearchSuggestions(); render(); };
 
   // "/" focuses search; Escape clears it. Do not hijack typing in form fields.
   document.addEventListener("keydown", (event) => {
