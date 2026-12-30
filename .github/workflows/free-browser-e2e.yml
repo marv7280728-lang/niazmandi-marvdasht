@@ -53,9 +53,9 @@ jobs:
           BASE_URL: https://marv7280728-lang.github.io/niazmandi-marvdasht
         run: |
           for attempt in $(seq 1 36); do
-            if curl -fsS "$BASE_URL/" | grep -q '20261230-savedalerts1' &&
-               curl -fsS "$BASE_URL/sw.js" | grep -q 'niazmandi-marvdasht-v119'; then
-              echo "The deployed site now serves the category-filter build."
+            if curl -fsS "$BASE_URL/" | grep -q '20261230-savedalerts2' &&
+               curl -fsS "$BASE_URL/sw.js" | grep -q 'niazmandi-marvdasht-v120'; then
+              echo "The deployed site now serves the saved-search alert fix."
               exit 0
             fi
             echo "Waiting for GitHub Pages deployment ($attempt/36)..."
