@@ -682,3 +682,7 @@ main{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 #formModal.show .post-wizard-actions{bottom:calc(88px + env(safe-area-inset-bottom));}
 body:has(#formModal.show) #bottomNav{z-index:160;}
 @media(min-width:700px){#formModal.show .post-wizard-actions{bottom:100px;}}
+
+/* The wizard action replaces the old tip and stays at the end of the active step. */
+#formModal.show .post-wizard-actions{position:static;bottom:auto;z-index:1;margin:16px 0 0;padding:0;border:0;background:transparent;backdrop-filter:none;box-shadow:none;}
+#formModal.show .post-wizard-actions button{min-height:50px;}
