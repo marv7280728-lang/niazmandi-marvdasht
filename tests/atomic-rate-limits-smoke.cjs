@@ -18,7 +18,9 @@ function functionBody(name) {
 const send = functionBody("send_ad_message");
 const report = functionBody("submit_ad_report");
 
-assert.match(send, /set search_path=\x27\x27/);\nassert.match(report, /set search_path=\x27\x27/);\nassert.match(send, /pg_advisory_xact_lock\(hashtextextended\(uid::text,0\)\)/);
+assert.match(send, /set search_path=''/);
+assert.match(report, /set search_path=''/);
+assert.match(send, /pg_advisory_xact_lock\(hashtextextended\(uid::text,0\)\)/);
 assert.ok(
   send.indexOf("pg_advisory_xact_lock") < send.indexOf("select count(*)"),
   "Message rate-limit lock must be acquired before counting"
@@ -42,6 +44,7 @@ assert.ok(
   "Duplicate report check must happen before insertion"
 );
 assert.match(report, /created_at>now\(\)-interval '24 hours'/);
+assert.match(report, /محتوای نامناسب/);
 assert.match(report, /revoke all on function public\.submit_ad_report\(uuid,text,text\) from public,anon/);
 assert.match(report, /grant execute on function public\.submit_ad_report\(uuid,text,text\) to authenticated/);
 
