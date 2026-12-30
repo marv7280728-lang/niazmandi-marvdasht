@@ -1,0 +1,29 @@
+name: Atomic rate-limit migration checks
+
+on:
+  push:
+    paths:
+      - "supabase/migrations/20261230_atomic_rate_limits.sql"
+      - "tests/atomic-rate-limits-smoke.cjs"
+      - ".github/workflows/atomic-rate-limits.yml"
+  pull_request:
+    paths:
+      - "supabase/migrations/20261230_atomic_rate_limits.sql"
+      - "tests/atomic-rate-limits-smoke.cjs"
+      - ".github/workflows/atomic-rate-limits.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate atomic rate-limit migration
+        run: node tests/atomic-rate-limits-smoke.cjs
