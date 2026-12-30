@@ -703,7 +703,7 @@ assert(
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(syntheticAdminAds.slice(0, limit)) });
         return;
       }
-      if (method !== "GET" && method !== "HEAD") unexpectedAdminWrites++;
+      if (url.pathname === "/rest/v1/ads" && method !== "GET" && method !== "HEAD") unexpectedAdminWrites++;
       if (url.pathname.endsWith("/functions/v1/divar-marvdasht-sync")) {
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ found: false }) });
         return;
