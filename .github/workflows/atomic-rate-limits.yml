@@ -3,12 +3,14 @@ name: Atomic rate-limit migration checks
 on:
   push:
     paths:
-      - "supabase/migrations/20261230_atomic_rate_limits.sql"\n      - "supabase/migrations/20261230_atomic_rate_limits_hardened_search_path.sql"
+      - "supabase/migrations/20261230_atomic_rate_limits.sql"
+      - "supabase/migrations/20261230_atomic_rate_limits_hardened_search_path.sql"\n      - "supabase/migrations/20261230_atomic_rate_limits_hardened_search_path.sql"
       - "tests/atomic-rate-limits-smoke.cjs"
       - ".github/workflows/atomic-rate-limits.yml"
   pull_request:
     paths:
       - "supabase/migrations/20261230_atomic_rate_limits.sql"
+      - "supabase/migrations/20261230_atomic_rate_limits_hardened_search_path.sql"
       - "tests/atomic-rate-limits-smoke.cjs"
       - ".github/workflows/atomic-rate-limits.yml"
 
