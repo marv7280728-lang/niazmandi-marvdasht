@@ -94,6 +94,7 @@ let analyticsTimer=null;function startAnalytics(){loadAnalytics();clearInterval(
 
 async function activateAdminDashboard(d){
  token=d.access_token;
+ if(d.auditEvent)void window.__adminLogSecurityEvent?.(d.auditEvent,{authMethod:d.authMethod});
  $("#login").classList.add("hidden");
  $("#dashboard").classList.remove("hidden");
  $("#logout").classList.remove("hidden");
@@ -110,14 +111,15 @@ async function activateAdminDashboard(d){
 }
 window.__adminAcceptPasskeySession=async session=>{
  if(!session?.access_token||claims(session.access_token)?.app_metadata?.role!=="admin")throw Error("این Passkey به حساب دارای نقش مدیر تعلق ندارد.");
- await activateAdminDashboard({access_token:session.access_token,user:session.user});
+ await activateAdminDashboard({access_token:session.access_token,user:session.user,auditEvent:"login_success",authMethod:"passkey"});
 };
 window.addEventListener("admin:session-restored",async event=>{
  const session=event.detail?.session;
  if(!session?.access_token||claims(session.access_token)?.app_metadata?.role!=="admin")return;
- try{await activateAdminDashboard({access_token:session.access_token,user:session.user})}
+ try{await activateAdminDashboard({access_token:session.access_token,user:session.user,auditEvent:"session_restored"})}
  catch(error){console.error("Admin session restoration failed:",error);token=null}
 });
+window.addEventListener("admin:token-refreshed",event=>{const session=event.detail?.session;if(session?.access_token&&claims(session.access_token)?.app_metadata?.role==="admin")token=session.access_token});
 $("#loginForm").onsubmit=async e=>{
  e.preventDefault();
  const b=$("#loginBtn");
@@ -133,11 +135,11 @@ $("#loginForm").onsubmit=async e=>{
   }
   if (typeof window.__adminPersistPasswordSession !== "function") throw Error("ماژول نشست امن هنوز آماده نیست؛ صفحه را تازه‌سازی کنید.");
   const persistedSession = await window.__adminPersistPasswordSession({access_token:d.access_token,refresh_token:d.refresh_token});
-  await activateAdminDashboard({access_token:persistedSession.access_token,user:persistedSession.user});
+  await activateAdminDashboard({access_token:persistedSession.access_token,user:persistedSession.user,auditEvent:"login_success",authMethod:"password"});
  }catch(x){$("#loginError").textContent=x.message;$("#loginError").classList.remove("hidden")}
  finally{b.disabled=false;b.textContent="ورود"}
 };
-$("#logout").onclick=async()=>{if(token)await fetch(SUPABASE_URL+"/auth/v1/logout",{method:"POST",headers:hdr()}).catch(()=>{});token=null;ads=[];clearInterval(analyticsTimer);clearInterval(syncStatusTimer);clearInterval(overviewKpiTimer);window.dispatchEvent(new Event("admin:logout"));$("#dashboard").classList.add("hidden");$("#login").classList.remove("hidden");$("#logout").classList.add("hidden")};
+window.__adminLogoutReason=window.__adminLogoutReason||"manual";$("#logout").onclick=async()=>{const auditReason=window.__adminLogoutReason;if(token)await window.__adminLogSecurityEvent?.("logout",{reason:auditReason});if(token)await fetch(SUPABASE_URL+"/auth/v1/logout",{method:"POST",headers:hdr()}).catch(()=>{});token=null;ads=[];clearInterval(analyticsTimer);clearInterval(syncStatusTimer);clearInterval(overviewKpiTimer);window.dispatchEvent(new Event("admin:logout"));$("#dashboard").classList.add("hidden");$("#login").classList.remove("hidden");$("#logout").classList.add("hidden")};
 $("#refresh").onclick=()=>{load();loadDivarSyncStatus()};$("#q").oninput=render;$("#tabs").onclick=e=>{const b=e.target.closest("[data-status]");if(!b)return;status=b.dataset.status;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));render()};
 $("#cards").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;const a=ads.find(x=>x.id===b.closest("[data-id]").dataset.id),act=b.dataset.act;if(act==="edit"){const f=$("#editForm");editingAdSource=a.source||"native";["id","title","category","price","area","description","seller","phone"].forEach(k=>f.elements[k].value=a[k]??"");if(f.elements.details_json)f.elements.details_json.value=JSON.stringify(a.details||{},null,2);const consent=$("#divarConsentField");if(consent){consent.classList.toggle("hidden",editingAdSource!=="divar");f.elements.contact_consent.checked=a.contact_consent===true;}$("#editModal").classList.add("show");return}if(act==="delete"&&!confirm("این آگهی برای همیشه حذف شود؟"))return;if(act!=="delete"&&!confirm("از انجام این عملیات مطمئن هستید؟"))return;const patch=act==="approve"?{status:"approved"}:act==="reject"?{status:"rejected"}:act==="pending"?{status:"pending"}:null;busy=true;const call=act==="delete"?api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"DELETE"}):api("/rest/v1/ads?id=eq."+encodeURIComponent(a.id),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(patch)});call.then(()=>toast(act==="approve"?"آگهی منتشر شد.":act==="delete"?"آگهی حذف شد.":"وضعیت آگهی تغییر کرد.")).catch(x=>err("عملیات ناموفق بود: "+x.message)).finally(()=>{busy=false;load()})};
 
