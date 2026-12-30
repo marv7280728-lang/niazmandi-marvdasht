@@ -698,7 +698,7 @@ assert(
       }
       if (url.pathname === "/rest/v1/ads" && method === "PATCH") {
         approvalAttempts++;
-        const id = (url.searchParams.get("id") || "").replace(/^eq\\./, "");
+        const id = (url.searchParams.get("id") || "").replace(/^eq\./, "");
         const patch = JSON.parse(request.postData() || "{}");
         const target = syntheticAdminAds.find(ad => String(ad.id) === id);
         if (!forceNoopApproval && target && target.status === "pending" && patch.status === "approved") {
