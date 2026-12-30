@@ -582,6 +582,11 @@ assert(
     await admin.locator("#loginForm").waitFor({ state: "visible", timeout: 15000 });
     assert(await admin.locator("#email").count() === 1 && await admin.locator("#password").count() === 1,
       "Admin login fields are missing.");
+    assert(await admin.locator("#passkeyLoginBtn").count() === 1,
+      "Admin passkey login control is missing.");
+    const passkeyAsset = await admin.request.get(BASE + "/admin-passkey.js?v=20261230-passkey1");
+    assert(passkeyAsset.status() === 200 && (await passkeyAsset.text()).includes("signInWithPasskey"),
+      "Admin passkey module was not deployed or does not expose passkey sign-in.");
     assert(await admin.locator("#dashboard").isHidden(), "Admin dashboard should remain protected before login.");
     await admin.screenshot({ path: path.join(artifacts, "admin-login.png"), fullPage: false });
     report.push("Admin: login page loads; dashboard remains hidden before authentication.");
