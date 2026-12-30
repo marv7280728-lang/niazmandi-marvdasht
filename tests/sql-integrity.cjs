@@ -75,4 +75,21 @@ assert.ok(
   "Private Divar contact reveal/capture code must not ship in the APK."
 );
 
+
+const legacyAnalyticsLockdown = fs.readFileSync(
+  path.join(process.cwd(), "supabase/migrations/20261230142000_revoke_legacy_analytics_rpc.sql"),
+  "utf8"
+);
+assert(
+  /revoke\\s+execute\\s+on\\s+function\\s+public\\.track_analytics_event\\(text,\\s*uuid,\\s*uuid\\)\\s+from\\s+public,\\s*anon,\\s*authenticated/i.test(legacyAnalyticsLockdown),
+  "Retired legacy analytics RPC must remain inaccessible to client roles."
+);
+const campaignAnalyticsMigration = fs.readFileSync(
+  path.join(process.cwd(), "supabase/migrations/20261230134415_campaign_analytics_event_types.sql"),
+  "utf8"
+);
+assert(campaignAnalyticsMigration.includes("native_post_cta_click") &&
+  campaignAnalyticsMigration.includes("site_share_click"),
+  "Native seller acquisition analytics events must be allowed by the database migration.");
+
 console.log("Database migration and native privacy integrity checks passed.");
