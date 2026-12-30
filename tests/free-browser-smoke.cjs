@@ -18,6 +18,16 @@ const adFormSource = fs.readFileSync(path.join(process.cwd(), "app.js"), "utf8")
 const adFormHtml = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
 const adFormCss = fs.readFileSync(path.join(process.cwd(), "app.css"), "utf8");
 const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-session.js"), "utf8");
+const adminAdvancedSource = fs.readFileSync(path.join(process.cwd(), "admin-advanced.js"), "utf8");
+const adminSource = fs.readFileSync(path.join(process.cwd(), "admin.js"), "utf8");
+assert(adminAdvancedSource.includes("function stopPolling()") &&
+  adminAdvancedSource.includes("if(document.hidden){stopPolling();return;}") &&
+  adminAdvancedSource.includes("function startPolling()"),
+  "Admin command-center polling must stop while the tab is hidden and resume when visible.");
+assert(adminSource.includes("function stopAdminBackgroundPolling()") &&
+  adminSource.includes("if(document.hidden){stopAdminBackgroundPolling();return;}") &&
+  adminSource.includes("function startSyncStatusPolling()"),
+  "Admin analytics and sync-status polling must stop while the tab is hidden and resume when visible.");
 assert(adminSessionSource.includes("function formatCountdown(remaining)") &&
   adminSessionSource.includes("const minutes = Math.floor(seconds / 60)") &&
   adminSessionSource.includes("const rest = seconds % 60") &&
