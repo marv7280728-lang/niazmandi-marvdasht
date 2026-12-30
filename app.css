@@ -689,3 +689,6 @@ body:has(#formModal.show) #bottomNav{z-index:160;}
 
 /* Keep the listing form above the bottom navigation while it is open. */
 body:has(#formModal.show) #bottomNav{z-index:130;}
+
+/* The ad-entry dialog and its action controls must sit above the fixed navigation dock. */
+#formModal.show{z-index:170!important}
