@@ -178,21 +178,19 @@ assert(
     assert(await postProgress.getAttribute("aria-valuenow") === "3" &&
       await desktop.locator("#submitAd").isVisible(),
       "Final review step or submit action is not visible.");
-    const stickyAction = await desktop.locator(".post-wizard-actions").evaluate(el => {
-      const r = el.getBoundingClientRect();
-      return { top: r.top, bottom: r.bottom, viewport: innerHeight, position: getComputedStyle(el).position };
-    });
-    assert(stickyAction.position === "sticky" && stickyAction.top >= 0 &&
-      stickyAction.bottom <= stickyAction.viewport + 1,
-      "Ad wizard action bar is not visible within the viewport: " + JSON.stringify(stickyAction));
+    const inlineAction = await desktop.locator(".post-wizard-actions").evaluate(el => ({
+      position: getComputedStyle(el).position,
+      insideActiveStep: el.parentElement?.matches(`[data-post-step="${document.querySelector("#postStepTitle")?.textContent === "اطلاعات اصلی آگهی" ? "0" : document.querySelector("#postStepTitle")?.textContent === "قیمت، توضیحات و تصاویر" ? "1" : "2"}"]`)
+    }));
+    assert(inlineAction.position === "static" && inlineAction.insideActiveStep,
+      "Wizard action must sit at the end of the active step instead of a fixed bottom bar: " + JSON.stringify(inlineAction));
     await desktop.locator("#postBack").click();
     await desktop.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
     assert(await postProgress.getAttribute("aria-valuenow") === "2",
       "Ad wizard back action did not restore the correct progress.");
     await desktop.locator("#postBack").click();
     await desktop.waitForFunction(() => document.querySelector('[data-post-step="0"]')?.hidden === false);
-    report.push("Ad form: continue action stays at the bottom of each step; back navigation and sticky action bar passed.");
-    report.push("Ad form: category-dependent fields, three-step navigation, accessible progress and bottom sticky action passed.");
+    report.push("Ad form: continue/back actions sit at the end of the active step; three-step navigation and accessible progress passed.");
 
     await desktop.locator("#formModal .close").click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
@@ -205,6 +203,7 @@ assert(
     await mobilePostPage.locator('#bottomNav [data-nav="post"]').click();
     await mobilePostPage.locator("#formModal.show").waitFor({ state: "visible" });
     const mobileContinue = mobilePostPage.locator("#submitAd");
+    await mobileContinue.scrollIntoViewIfNeeded();
     const mobileContinueRect = await mobileContinue.boundingBox();
     const mobileLayering = await mobilePostPage.evaluate(() => ({
       formZ: Number(getComputedStyle(document.querySelector("#formModal")).zIndex),
@@ -215,17 +214,17 @@ assert(
     }));
     assert(mobileContinueRect && mobileContinueRect.y >= 0 &&
       mobileContinueRect.y + mobileContinueRect.height <= 844,
-      "Mobile bottom continue action is outside the visible viewport: " + JSON.stringify(mobileContinueRect));
+      "Mobile continue action is outside the visible viewport after scrolling to it: " + JSON.stringify(mobileContinueRect));
     assert(mobileLayering.formOpen && mobileLayering.navZ > mobileLayering.formZ,
       "Bottom navigation must remain accessible above the listing modal backdrop: " + JSON.stringify(mobileLayering));
     assert(mobileLayering.actionBottom <= mobileLayering.navTop - 6,
-      "Sticky listing action must be fully visible above the bottom navigation: " + JSON.stringify(mobileLayering));
+      "Listing continue action must be fully visible above the bottom navigation: " + JSON.stringify(mobileLayering));
     await mobilePostPage.locator('#form [name="title"]').fill("آگهی آزمایشی موبایل");
     await mobileContinue.click();
     await mobilePostPage.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
     assert(await mobilePostPage.locator("#postStepCount").innerText() === "مرحله ۲ از ۳",
       "Mobile continue action did not advance to the details step.");
-    report.push("Mobile ad form: bottom continue action is visible and advances to step two.");
+    report.push("Mobile ad form: continue action appears at the former tip location, above the bottom navigation, and advances to step two.");
     await mobilePostPage.close();
 
     // Authenticated My Ads UI regression test with a mocked owner-scoped Supabase response.
