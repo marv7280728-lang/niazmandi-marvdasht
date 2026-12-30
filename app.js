@@ -180,7 +180,16 @@ function render(){
  area=$("#areaFilter").value;
  let list=ads.filter(a=>{
   const price=Number(digits(a.price).replace(/\D/g,""))||0;
-  return(!localAdsOnly||isLocalMarketplaceAd(a))&&(active==="همه"||a.category===active)&&(!q||[a.title,a.area,a.description,a.seller,a.category].join(" ").toLocaleLowerCase("fa").includes(q))&&(!area||String(a.area||"").includes(area))&&(min===0||price>=min)&&(max===Infinity||price<=max)&&(!favoritesOnly||favorites.has(a.id))&&(!recentOnly||recentIds.includes(a.id));
+  const details=a.details&&typeof a.details==="object"?a.details:{};
+  const categoryFields=FIELDS[a.category]||[];
+  const categoryMatches=Object.entries(categoryFilterValues).every(([key,value])=>{
+   const wanted=normalizeSearchText(value);if(!wanted)return true;
+   const field=categoryFields.find(item=>item[0]===key);
+   const actual=details[field?.[1]||key]??details[key]??"";
+   return normalizeSearchText(actual).includes(wanted);
+  });
+  const searchable=normalizeSearchText([a.title,a.area,a.description,a.seller,a.category,...Object.entries(details).flat()].join(" "));
+  return(!localAdsOnly||isLocalMarketplaceAd(a))&&(active==="همه"||a.category===active)&&(!q||searchable.includes(normalizeSearchText(q)))&&(!area||String(a.area||"").includes(area))&&(min===0||price>=min)&&(max===Infinity||price<=max)&&categoryMatches&&(!favoritesOnly||favorites.has(a.id))&&(!recentOnly||recentIds.includes(a.id));
  });
  if(sort==="cheap")list.sort((a,b)=>(Number(digits(a.price).replace(/\D/g,""))||Infinity)-(Number(digits(b.price).replace(/\D/g,""))||Infinity));
  else if(sort==="expensive")list.sort((a,b)=>(Number(digits(b.price).replace(/\D/g,""))||0)-(Number(digits(a.price).replace(/\D/g,""))||0));
