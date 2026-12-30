@@ -77,7 +77,7 @@ assert.ok(
 
 
 const legacyAnalyticsLockdown = fs.readFileSync(
-  path.join(process.cwd(), "supabase/migrations/20261230142000_revoke_legacy_analytics_rpc.sql"),
+  path.join(process.cwd(), "supabase/migrations/20261230134828_20261230142000_revoke_legacy_analytics_rpc.sql"),
   "utf8"
 );
 assert(
