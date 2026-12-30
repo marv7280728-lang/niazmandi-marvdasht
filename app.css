@@ -686,3 +686,6 @@ body:has(#formModal.show) #bottomNav{z-index:160;}
 /* The wizard action replaces the old tip and stays at the end of the active step. */
 #formModal.show .post-wizard-actions{position:static;bottom:auto;z-index:1;margin:16px 0 0;padding:0;border:0;background:transparent;backdrop-filter:none;box-shadow:none;}
 #formModal.show .post-wizard-actions button{min-height:50px;}
+
+/* Keep the listing form above the bottom navigation while it is open. */
+body:has(#formModal.show) #bottomNav{z-index:130;}
