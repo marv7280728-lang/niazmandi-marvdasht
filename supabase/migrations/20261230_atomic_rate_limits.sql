@@ -15,7 +15,7 @@ create index if not exists ad_reports_ad_reporter_created_idx
 -- محدودیت ۱۰ پیام در دقیقه را در برابر درخواست‌های هم‌زمان اتمیک می‌کند.
 create or replace function public.send_ad_message(p_conversation_id uuid,p_body text)
 returns uuid
-language plpgsql security definer set search_path=public,pg_temp
+language plpgsql security definer set search_path=''
 as $$
 declare mid uuid; uid uuid;
 begin
@@ -50,7 +50,7 @@ grant execute on function public.send_ad_message(uuid,text) to authenticated;
 -- محدودیت گزارش تکراری در ۲۴ ساعت را در برابر ارسال‌های هم‌زمان اتمیک می‌کند.
 create or replace function public.submit_ad_report(p_ad_id uuid,p_reason text,p_description text default '')
 returns uuid
-language plpgsql security definer set search_path=public,pg_temp
+language plpgsql security definer set search_path=''
 as $$
 declare rid uuid; uid uuid;
 begin
