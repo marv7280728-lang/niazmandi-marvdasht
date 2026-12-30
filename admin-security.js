@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const URL = "https://mtelrdfxpwokijvbijot.supabase.co/functions/v1/admin-security-events";
-  const KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R0hwvW4";
+  const KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4";
   const panel = document.getElementById("securityPanel");
   const tab = document.getElementById("securityTab");
   const labels = { login_success: "ورود موفق مدیر", session_restored: "بازیابی نشست مدیر", logout: "خروج از پنل" };
