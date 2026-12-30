@@ -131,8 +131,9 @@ $("#loginForm").onsubmit=async e=>{
    await fetch(SUPABASE_URL+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+d.access_token}});
    throw Error("این حساب نقش مدیر ندارد. راه‌اندازی SQL مدیر را انجام دهید.");
   }
-  await activateAdminDashboard(d);
-  window.dispatchEvent(new CustomEvent("admin:password-session",{detail:{access_token:d.access_token,refresh_token:d.refresh_token}}));
+  if (typeof window.__adminPersistPasswordSession !== "function") throw Error("ماژول نشست امن هنوز آماده نیست؛ صفحه را تازه‌سازی کنید.");
+  const persistedSession = await window.__adminPersistPasswordSession({access_token:d.access_token,refresh_token:d.refresh_token});
+  await activateAdminDashboard({access_token:persistedSession.access_token,user:persistedSession.user});
  }catch(x){$("#loginError").textContent=x.message;$("#loginError").classList.remove("hidden")}
  finally{b.disabled=false;b.textContent="ورود"}
 };
