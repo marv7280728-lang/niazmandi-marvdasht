@@ -17,6 +17,12 @@ const nativeSource = fs.readFileSync(
 const adFormSource = fs.readFileSync(path.join(process.cwd(), "app.js"), "utf8");
 const adFormHtml = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
 const adFormCss = fs.readFileSync(path.join(process.cwd(), "app.css"), "utf8");
+const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-session.js"), "utf8");
+assert(adminSessionSource.includes("function formatCountdown(remaining)") &&
+  adminSessionSource.includes("const minutes = Math.floor(seconds / 60)") &&
+  adminSessionSource.includes("const rest = seconds % 60") &&
+  adminSessionSource.includes("node.textContent = formatCountdown(remaining)"),
+  "Admin idle warning countdown must use a proper MM:SS formatter.");
 assert(adFormSource.includes('class="deal-safety"'), "Safe-transaction guide is missing from ad details.");
 assert(adFormSource.includes("const categoryMatches=") && adFormSource.includes("categoryMatches&&"), "Category-specific filters are not applied to marketplace results.");
 assert(adFormSource.includes("...Object.entries(details).flat()"), "Global search does not include structured ad details.");
