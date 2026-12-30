@@ -66,7 +66,7 @@
     const seconds = Math.max(0, Math.ceil(remaining / 1000));
     const minutes = Math.floor(seconds / 60);
     const rest = seconds % 60;
-    const fa = value => String(value).padStart(2, "0").replace(/\\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+    const fa = value => String(value).padStart(2, "0").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
     timerValue.textContent = fa(minutes) + ":" + fa(rest);
     timerElement.classList.toggle("is-warning", seconds <= 60);
     timerElement.classList.toggle("is-critical", seconds <= 20);
