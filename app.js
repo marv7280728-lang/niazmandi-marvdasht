@@ -52,7 +52,64 @@ async function sb(path,options={}){
  if(!r.ok)throw Error("HTTP "+r.status+" · "+t.slice(0,350));
  return t?JSON.parse(t):null;
 }
-let pendingAdSubmission=null;
+let pendingAdSubmission=null,pendingSubmissionRestorePromise=null,pendingSubmissionRestoreError=null;
+const PENDING_SUBMISSION_DB="nm-pending-ad-submission-v1";
+function openPendingSubmissionDb(){
+ return new Promise((resolve,reject)=>{
+  if(!("indexedDB" in window)){reject(Error("ذخیره وضعیت بازیابی در این مرورگر پشتیبانی نمی‌شود."));return}
+  const request=indexedDB.open(PENDING_SUBMISSION_DB,1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains("pending"))db.createObjectStore("pending")};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||Error("بازکردن فضای بازیابی ناموفق بود."));
+ });
+}
+async function savePendingSubmissionRecord(submission){
+ const db=await openPendingSubmissionDb();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction("pending","readwrite");
+  const record={key:submission.key,id:submission.id||null,ownerId:submission.ownerId??null,
+   photoBlobs:Array.isArray(submission.photoBlobs)?submission.photoBlobs:[],
+   uploadedPaths:Array.isArray(submission.uploadedPaths)?submission.uploadedPaths:[],
+   nextPhoto:Number(submission.nextPhoto)||0,createdAt:Number(submission.createdAt)||Date.now(),
+   status:submission.status||"uploading"};
+  tx.objectStore("pending").put(record,"active");
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("ذخیره وضعیت بازیابی ناموفق بود."));
+  tx.onabort=()=>reject(tx.error||Error("ذخیره وضعیت بازیابی لغو شد."));
+ });
+ db.close();
+}
+async function loadPendingSubmissionRecord(){
+ const db=await openPendingSubmissionDb();
+ const value=await new Promise((resolve,reject)=>{
+  const tx=db.transaction("pending","readonly"),request=tx.objectStore("pending").get("active");
+  request.onsuccess=()=>resolve(request.result||null);
+  request.onerror=()=>reject(request.error||Error("خواندن وضعیت بازیابی ناموفق بود."));
+ });
+ db.close();return value;
+}
+async function deletePendingSubmissionRecord(){
+ const db=await openPendingSubmissionDb();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction("pending","readwrite");tx.objectStore("pending").delete("active");
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("پاک‌سازی وضعیت بازیابی ناموفق بود."));
+ });
+ db.close();
+}
+function currentSubmissionOwner(){return session?.user?.id||null}
+async function lookupPendingSubmission(key){return sb("rpc/lookup_ad_submission",{method:"POST",body:JSON.stringify({p_idempotency_key:key})})}
+async function restorePendingAdSubmission(){
+ try{
+  const saved=await loadPendingSubmissionRecord();if(!saved?.key)return null;
+  pendingAdSubmission={...saved,payload:null,status:saved.id?"uploading":"unknown"};
+  if(saved.ownerId!==currentSubmissionOwner()){pendingSubmissionRestoreError="برای ادامه تکمیل این آگهی، ابتدا با همان حساب قبلی وارد شوید.";return pendingAdSubmission}
+  if(!pendingAdSubmission.id){const id=await lookupPendingSubmission(saved.key);if(id){pendingAdSubmission.id=id;pendingAdSubmission.status="uploading";await savePendingSubmissionRecord(pendingAdSubmission)}}
+  photos=(pendingAdSubmission.photoBlobs||[]).map(blob=>({blob,url:URL.createObjectURL(blob)}));
+  renderPreviews();setPendingAdSubmissionUI(true);
+  setPhotoStatus(pendingAdSubmission.id?"یک آگهی ثبت‌شده از نشست قبلی بازیابی شد؛ تصاویر باقی‌مانده را می‌توان ادامه داد.":"وضعیت ارسال قبلی هنوز از سرور تأیید نشده است؛ برای جلوگیری از آگهی تکراری، ابتدا وضعیت آن بررسی می‌شود.");
+  return pendingAdSubmission;
+ }catch(error){pendingSubmissionRestoreError=error;console.warn("Pending ad submission restore:",error);return null}
+}
+
 let ads=[],active="همه",sort="new",favorites=new Set(JSON.parse(localStorage.getItem("nm_favorites")||"[]")),photos=[],deferredPrompt=null;
 let compareIds=JSON.parse(localStorage.getItem("nm_compare")||"[]").filter(x=>typeof x==="string").slice(0,3);
 let recentIds=JSON.parse(localStorage.getItem("nm_recent")||"[]").filter(x=>typeof x==="string").slice(0,12),recentOnly=false;
@@ -185,40 +242,86 @@ function validatePostStep(){const panel=document.querySelector('[data-post-step=
 function changePostStep(direction){if(direction>0&&!validatePostStep())return;postStep=Math.max(0,Math.min(2,postStep+direction));updatePostWizard()}
 function closePostForm(){const modal=$("#formModal");if(!modal)return;modal.classList.remove("show");modal.setAttribute("aria-hidden","true")}
 function closeNavigationOverlays(){const chatWasOpen=$("#chatModal")?.classList.contains("show"),inboxWasOpen=$("#messagesModal")?.classList.contains("show");if(chatWasOpen){clearInterval(chatTimer);activeConversation=null}if(inboxWasOpen)clearInterval(inboxTimer);document.querySelectorAll(".modal").forEach(modal=>{modal.classList.remove("show");modal.setAttribute("aria-hidden","true")})}
-function setPendingAdSubmissionUI(pending){const form=$("#form"),banner=$("#pendingAdSubmissionNotice"),button=$("#submitAd");if(!form||!button)return;if(banner)banner.hidden=!pending;if(pending){form.querySelectorAll("input,select,textarea,button:not(#submitAd)").forEach(control=>{if(!control.disabled){control.dataset.pendingLocked="1";control.disabled=true}});button.textContent="تلاش دوباره برای تکمیل";button.setAttribute("aria-label","ادامه بارگذاری تصاویر آگهی ثبت‌شده")}else{form.querySelectorAll("[data-pending-locked]").forEach(control=>{control.disabled=false;delete control.dataset.pendingLocked});button.setAttribute("aria-label",postStep===2?"ثبت نهایی آگهی برای بررسی":"رفتن به مرحله بعد")}}
-function openPostForm(){postStep=pendingAdSubmission?2:0;updatePostWizard();const started=$("#postStartedAt"),trap=$("#form")?.elements.company_site;if(!pendingAdSubmission&&started)started.value=new Date().toISOString();if(trap)trap.value="";setPendingAdSubmissionUI(Boolean(pendingAdSubmission));const modal=$("#formModal");modal.classList.add("show");modal.setAttribute("aria-hidden","false")}
+function setPendingAdSubmissionUI(pending){
+ const form=$("#form"),banner=$("#pendingAdSubmissionNotice"),button=$("#submitAd");if(!form||!button)return;
+ if(banner){
+  banner.hidden=!pending;
+  const title=banner.querySelector("b"),copy=banner.querySelector("p"),icon=banner.querySelector(".pending-ad-notice-icon");
+  const unknown=pending&&(!pendingAdSubmission?.id);
+  if(title)title.textContent=unknown?"وضعیت ثبت قبلی در حال بررسی است":"آگهی ثبت شده؛ فقط تکمیل تصاویر باقی مانده";
+  if(copy)copy.textContent=unknown?"برای جلوگیری از ثبت تکراری، ابتدا نتیجه ارسال قبلی از سرور بررسی می‌شود. اگر اینترنت قطع بوده، اتصال را برقرار و دوباره بررسی کن.":"اطلاعات این آگهی قفل شده است. با دکمه پایین، بارگذاری تصاویر همان آگهی را ادامه بده.";
+  if(icon)icon.textContent=unknown?"↻":"✓";
+ }
+ if(pending){
+  form.querySelectorAll("input,select,textarea,button:not(#submitAd):not(#discardPendingSubmission)").forEach(control=>{if(!control.disabled){control.dataset.pendingLocked="1";control.disabled=true}});
+  button.textContent=pendingAdSubmission?.id?"تلاش دوباره برای تکمیل":"بررسی وضعیت ثبت قبلی";
+  button.setAttribute("aria-label",pendingAdSubmission?.id?"ادامه بارگذاری تصاویر آگهی ثبت‌شده":"بررسی وضعیت ارسال قبلی");
+ }else{
+  form.querySelectorAll("[data-pending-locked]").forEach(control=>{control.disabled=false;delete control.dataset.pendingLocked});
+  button.setAttribute("aria-label",postStep===2?"ثبت نهایی آگهی برای بررسی":"رفتن به مرحله بعد");
+ }
+}
+async function openPostForm(){
+ if(pendingSubmissionRestorePromise)await pendingSubmissionRestorePromise;
+ postStep=pendingAdSubmission?2:0;updatePostWizard();
+ const started=$("#postStartedAt"),trap=$("#form")?.elements.company_site;
+ if(!pendingAdSubmission&&started)started.value=new Date().toISOString();
+ if(trap)trap.value="";
+ if(pendingAdSubmission&&pendingAdSubmission.ownerId===currentSubmissionOwner()&&!photos.length&&(pendingAdSubmission.photoBlobs||[]).length){
+  photos=pendingAdSubmission.photoBlobs.map(blob=>({blob,url:URL.createObjectURL(blob)}));renderPreviews();
+ }
+ setPendingAdSubmissionUI(Boolean(pendingAdSubmission));
+ const modal=$("#formModal");modal.classList.add("show");modal.setAttribute("aria-hidden","false");
+ if(pendingSubmissionRestoreError)showAppToast("بازیابی نیازمند بررسی",String(pendingSubmissionRestoreError.message||pendingSubmissionRestoreError),"warning");
+ $("#submitAd").disabled=Boolean(pendingAdSubmission&&pendingAdSubmission.ownerId!==currentSubmissionOwner());
+}
 async function submitAd(e){
- e.preventDefault();
- if(postStep<2){changePostStep(1);return;}
- if(!validatePostStep())return;
- const form=e.currentTarget,button=$("#submitAd");
- if(button.disabled)return;
+ e.preventDefault();if(postStep<2){changePostStep(1);return}
+ const form=e.currentTarget,button=$("#submitAd");if(button.disabled)return;
+ if(!pendingAdSubmission&&!validatePostStep())return;
  let submission=pendingAdSubmission;
+ if(submission&&submission.ownerId!==currentSubmissionOwner()){alert("برای ادامه این ثبت باید با همان حساب قبلی وارد شوید.");return}
  if(!submission){
-  const d=Object.fromEntries(new FormData(form));
-  d.title=d.title.trim();d.seller=d.seller.trim();d.phone=digits(d.phone).replace(/[\s-]/g,"");
+  const d=Object.fromEntries(new FormData(form));d.title=d.title.trim();d.seller=d.seller.trim();d.phone=digits(d.phone).replace(/[\s-]/g,"");
   if(d.title.length<3||d.seller.length<2||!/^09\d{9}$/.test(d.phone)){alert("عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.");return}
-  const price=digits(d.price).replace(/\D/g,"");
-  if(d.price.trim()&&(!price||Number(price)>999999999999)){alert("قیمت واردشده معتبر نیست.");return}
-  const details={};
-  for(const f of FIELDS[d.category]||[]){const v=form.elements[f[0]]?.value?.trim();if(v)details[f[1]]=v}
+  const price=digits(d.price).replace(/\D/g,"");if(d.price.trim()&&(!price||Number(price)>999999999999)){alert("قیمت واردشده معتبر نیست.");return}
+  const details={};for(const f of FIELDS[d.category]||[]){const v=form.elements[f[0]]?.value?.trim();if(v)details[f[1]]=v}
   const payload={p_title:d.title,p_category:d.category,p_price:price?String(Number(price)):"توافقی",p_area:(d.area||"مرودشت").trim().slice(0,80),p_description:formatAdText(d.description||"").slice(0,700),p_seller:d.seller,p_phone:d.phone,p_icon:(C.find(x=>x[0]===d.category)||["","📦"])[1],p_details:details,p_website:d.company_site||"",p_form_started_at:d.form_started_at||null};
+  submission={key:crypto.randomUUID(),id:null,ownerId:currentSubmissionOwner(),photoBlobs:photos.map(p=>p.blob),uploadedPaths:[],nextPhoto:0,createdAt:Date.now(),status:"creating",payload};
+  try{await savePendingSubmissionRecord(submission)}
+  catch(err){alert("برای جلوگیری از ثبت تکراری، ابتدا فضای بازیابی مرورگر باید آماده باشد. هیچ آگهی‌ای ارسال نشد. "+String(err.message||err).slice(0,160));return}
   button.disabled=true;button.textContent="در حال ثبت آگهی…";
   try{
-   const id=await sb("rpc/submit_ad_guarded",{method:"POST",body:JSON.stringify(payload)});
-   submission={id,photoBlobs:photos.map(p=>p.blob),uploadedPaths:[],nextPhoto:0};
-   pendingAdSubmission=submission;
-   setPendingAdSubmissionUI(true);
+   const id=await sb("rpc/submit_ad_guarded",{method:"POST",body:JSON.stringify({...payload,p_idempotency_key:submission.key})});
+   submission.id=id;submission.status="uploading";submission.payload=null;pendingAdSubmission=submission;
+   await savePendingSubmissionRecord(submission);setPendingAdSubmissionUI(true);
   }catch(err){
-   console.error(err);
-   const message=String(err.message||err);
-   if(message.includes("AD_RATE_LIMITED"))alert("برای جلوگیری از ثبت آگهی‌های انبوه، تعداد ثبت‌ها موقتاً محدود شده است. کمی بعد دوباره تلاش کن.");
-   else if(message.includes("AD_SUBMISSION_REJECTED"))alert("فرم به‌درستی تکمیل نشد. صفحه ثبت آگهی را دوباره باز کن و پس از تکمیل اطلاعات ارسال کن.");
-   else alert("ثبت آگهی انجام نشد: "+message.slice(0,250));
-   button.disabled=false;button.textContent=postStep===2?"ثبت نهایی آگهی برای بررسی":"ادامه به مرحله بعد";return;
+   console.error(err);const message=String(err.message||err);
+   if(message.includes("AD_RATE_LIMITED")||message.includes("AD_SUBMISSION_REJECTED")){
+    await deletePendingSubmissionRecord().catch(()=>{});pendingAdSubmission=null;
+    if(message.includes("AD_RATE_LIMITED"))alert("برای جلوگیری از ثبت آگهی‌های انبوه، تعداد ثبت‌ها موقتاً محدود شده است. کمی بعد دوباره تلاش کن.");
+    else alert("فرم به‌درستی تکمیل نشد. اطلاعات را بررسی کن و دوباره ارسال کن.");
+    button.disabled=false;button.textContent="ثبت نهایی آگهی برای بررسی";return;
+   }
+   let recovered=null;try{recovered=await lookupPendingSubmission(submission.key)}catch(_){}
+   if(recovered){submission.id=recovered;submission.status="uploading";submission.payload=null;pendingAdSubmission=submission;await savePendingSubmissionRecord(submission).catch(()=>{});setPendingAdSubmissionUI(true)}
+   else{submission.status="unknown";pendingAdSubmission=submission;setPendingAdSubmissionUI(true);await savePendingSubmissionRecord(submission).catch(()=>{});setPhotoStatus("پاسخ سرور دریافت نشد؛ کلید امن ثبت ذخیره شده است. برای ادامه، وضعیت را بررسی کن.")}
+   button.disabled=false;button.textContent=recovered?"تلاش دوباره برای تکمیل":"بررسی وضعیت ثبت قبلی";
+   if(!recovered)alert("نتیجه ارسال هنوز قطعی نیست. آگهی را دوباره از ابتدا ثبت نکن؛ دکمه «بررسی وضعیت ثبت قبلی» را بزن.\n"+message.slice(0,160));
+   return;
   }
  }else{
-  button.disabled=true;button.textContent="در حال تکمیل ثبت قبلی…";
+  button.disabled=true;button.textContent="در حال بررسی و تکمیل ثبت قبلی…";
+  if(!submission.id){
+   let id=null;try{id=await lookupPendingSubmission(submission.key)}
+   catch(err){button.disabled=false;button.textContent="بررسی وضعیت ثبت قبلی";alert("اتصال برای بررسی نتیجه برقرار نشد. پس از اتصال دوباره تلاش کن.");return}
+   if(!id&&submission.payload){
+    try{id=await sb("rpc/submit_ad_guarded",{method:"POST",body:JSON.stringify({...submission.payload,p_idempotency_key:submission.key})})}
+    catch(err){button.disabled=false;button.textContent="بررسی وضعیت ثبت قبلی";alert("ثبت قبلی هنوز قابل تأیید نیست. همان کلید امن حفظ شده؛ دوباره بررسی کن. "+String(err.message||err).slice(0,140));return}
+   }
+   if(!id){button.disabled=false;button.textContent="بررسی وضعیت ثبت قبلی";setPhotoStatus("هنوز سابقه‌ای با این شناسه از سرور دریافت نشده است. برای جلوگیری از ثبت تکراری، ثبت جدید آغاز نشد.");return}
+   submission.id=id;submission.status="uploading";submission.payload=null;await savePendingSubmissionRecord(submission);setPendingAdSubmissionUI(true);
+  }
  }
  try{
   while(submission.nextPhoto<submission.photoBlobs.length){
@@ -226,35 +329,38 @@ async function submitAd(e){
    setPhotoStatus("در حال بارگذاری تصویر "+(index+1).toLocaleString("fa-IR")+" از "+submission.photoBlobs.length.toLocaleString("fa-IR")+"…",Math.round(index/submission.photoBlobs.length*100));
    const r=await fetch(SB_URL+"/storage/v1/object/ad-images/"+path,{method:"POST",headers:{...headers,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"image/webp","x-upsert":"false"},body:blob});
    if(!r.ok)throw Error("بارگذاری تصویر "+(index+1)+" ناموفق بود.");
-   submission.uploadedPaths.push(path);submission.nextPhoto++;setPhotoStatus("بارگذاری "+submission.nextPhoto.toLocaleString("fa-IR")+" از "+submission.photoBlobs.length.toLocaleString("fa-IR")+" تصویر تکمیل شد.",Math.round(submission.nextPhoto/submission.photoBlobs.length*100));
+   submission.uploadedPaths.push(path);submission.nextPhoto++;await savePendingSubmissionRecord(submission);
+   setPhotoStatus("بارگذاری "+submission.nextPhoto.toLocaleString("fa-IR")+" از "+submission.photoBlobs.length.toLocaleString("fa-IR")+" تصویر تکمیل شد.",Math.round(submission.nextPhoto/submission.photoBlobs.length*100));
   }
   if(submission.uploadedPaths.length)await sb("rpc/attach_ad_images",{method:"POST",body:JSON.stringify({p_ad_id:submission.id,p_paths:submission.uploadedPaths})});
-  pendingAdSubmission=null;
-  setPendingAdSubmissionUI(false);
-  setPhotoStatus("");
+  await deletePendingSubmissionRecord();
+  pendingAdSubmission=null;setPendingAdSubmissionUI(false);setPhotoStatus("");
   form.reset();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];renderPreviews();renderFields();postStep=0;updatePostWizard();
   $("#formModal").classList.remove("show");$("#formModal").setAttribute("aria-hidden","true");
   alert("آگهی با موفقیت ثبت شد و پس از تأیید مدیر منتشر می‌شود.");
  }catch(err){
   console.error(err);
-  if(pendingAdSubmission){
-   setPendingAdSubmissionUI(true);
-   setPhotoStatus("بارگذاری متوقف شد؛ "+submission.nextPhoto.toLocaleString("fa-IR")+" از "+submission.photoBlobs.length.toLocaleString("fa-IR")+" تصویر بارگذاری شده. برای ادامه همان ثبت، دکمه تلاش دوباره را بزن.",Math.round(submission.nextPhoto/Math.max(1,submission.photoBlobs.length)*100));
-   button.textContent="تلاش دوباره برای تکمیل";
-   alert("آگهی ثبت شده است؛ فقط تکمیل بارگذاری تصاویر باقی مانده. برای جلوگیری از ثبت آگهی تکراری، فرم را دوباره از ابتدا ارسال نکن؛ همین دکمه را بزن تا ادامه بارگذاری همان آگهی انجام شود.\n"+String(err.message||err).slice(0,180));
-  }else alert("ثبت آگهی کامل نشد: "+String(err.message||err).slice(0,250));
+  if(pendingAdSubmission){setPendingAdSubmissionUI(true);setPhotoStatus("بارگذاری متوقف شد؛ "+submission.nextPhoto.toLocaleString("fa-IR")+" از "+submission.photoBlobs.length.toLocaleString("fa-IR")+" تصویر بارگذاری شده. پیشرفت در این دستگاه ذخیره شد.",Math.round(submission.nextPhoto/Math.max(1,submission.photoBlobs.length)*100));button.textContent="تلاش دوباره برای تکمیل";alert("آگهی ثبت شده است؛ فقط تکمیل تصاویر باقی مانده. برای ادامه همان آگهی، همین دکمه را بزن.\n"+String(err.message||err).slice(0,180))}
+  else alert("ثبت آگهی کامل نشد: "+String(err.message||err).slice(0,250));
  }finally{
-  button.disabled=false;
-  if(!pendingAdSubmission){setPendingAdSubmissionUI(false);button.textContent=postStep===2?"ثبت نهایی آگهی برای بررسی":"ادامه به مرحله بعد";}
+  button.disabled=false;if(!pendingAdSubmission){setPendingAdSubmissionUI(false);button.textContent=postStep===2?"ثبت نهایی آگهی برای بررسی":"ادامه به مرحله بعد"}
  }
 }
+$("#discardPendingSubmission")?.addEventListener("click",async()=>{
+ if(!pendingAdSubmission)return;
+ const ok=confirm("این کار فقط اطلاعات بازیابی ذخیره‌شده روی همین دستگاه را پاک می‌کند. اگر آگهی قبلی در سرور ثبت شده باشد، ثبت دوباره می‌تواند آگهی تکراری بسازد. ابتدا بخش «آگهی‌های من» را بررسی کن. آیا مطمئنی؟");
+ if(!ok)return;
+ try{await deletePendingSubmissionRecord()}catch(err){alert("پاک‌سازی انجام نشد: "+String(err.message||err));return}
+ photos.forEach(p=>{if(p.url)URL.revokeObjectURL(p.url)});photos=[];pendingAdSubmission=null;pendingSubmissionRestoreError=null;
+ setPendingAdSubmissionUI(false);setPhotoStatus("");renderPreviews();$("#form").reset();renderFields();postStep=0;updatePostWizard();
+});
 $("#cats").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(b){active=b.dataset.cat;categories();render()}});$("#category").addEventListener("change",renderFields);$("#dynamicFields").addEventListener("change",e=>{if(e.target.name==="brand")updateVehicleModelOptions($("#dynamicFields"))});$("#editDynamicFields")?.addEventListener("change",e=>{if(e.target.name==="brand")updateVehicleModelOptions($("#editDynamicFields"))});
 $("#editCategory")?.addEventListener("change",e=>{const before=editCurrentAd?.category;$("#editDynamicFields").innerHTML=(FIELDS[e.target.value]||[]).map(fieldMarkup).join("");updateVehicleModelOptions($("#editDynamicFields"));if(before&&before!==e.target.value)showAppToast("دسته‌بندی تغییر کرد","مشخصات دسته قبلی جایگزین می‌شوند؛ فیلدهای جدید را تکمیل کنید.","info");if(editCurrentAd)editCurrentAd.category=e.target.value});
 $("#editAdForm")?.elements.title?.addEventListener("input",updateEditCounters);
 $("#editAdForm")?.elements.description?.addEventListener("input",updateEditCounters);
 $("#editPhotos")?.addEventListener("change",async e=>{if(!session?.access_token){showAppToast("ورود لازم است","برای افزودن تصویر ابتدا وارد حساب شوید.","error");e.target.value="";return}const files=[...e.target.files],remaining=5-editImagePaths.length-editNewPhotos.length;if(files.length>remaining){showAppToast("تعداد تصاویر بیش از حد مجاز است","فقط "+remaining+" تصویر دیگر می‌توانید اضافه کنید.","error");e.target.value="";return}for(const file of files){if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>8*1024*1024){showAppToast("فایل تصویر پذیرفته نشد","فقط JPG، PNG یا WEBP تا حجم ۸ مگابایت مجاز است.","error");continue}try{const blob=await compress(file);editNewPhotos.push({blob,url:URL.createObjectURL(blob),path:null})}catch(err){showAppToast("پردازش تصویر ناموفق بود",err.message,"error")}}renderEditPhotoManager();e.target.value=""});
 $("#editNewPreviews")?.addEventListener("click",e=>{const b=e.target.closest("[data-remove-edit-photo]");if(!b)return;const photo=editNewPhotos.splice(Number(b.dataset.removeEditPhoto),1)[0];if(photo?.url)URL.revokeObjectURL(photo.url);renderEditPhotoManager()});
-$("#form").addEventListener("submit",submitAd);$("#photos").addEventListener("change",async e=>{if(!session?.access_token){alert("برای بارگذاری تصویر ابتدا وارد حساب کاربری شوید.");e.target.value="";$("#accountModal").classList.add("show");return}const files=[...e.target.files];if(photos.length+files.length>5){alert("حداکثر ۵ تصویر انتخاب کنید.");e.target.value="";return}let accepted=0;for(let i=0;i<files.length;i++){const f=files[i];setPhotoStatus("در حال آماده‌سازی تصویر "+(i+1).toLocaleString("fa-IR")+" از "+files.length.toLocaleString("fa-IR")+"…",Math.round(i/files.length*100));if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>8*1024*1024){alert("فقط JPG، PNG یا WEBP تا حجم ۸ مگابایت پذیرفته می‌شود.");continue}try{const blob=await compress(f);photos.push({blob,url:URL.createObjectURL(blob)});accepted++}catch(err){alert(err.message)}}renderPreviews();setPhotoStatus(accepted?accepted.toLocaleString("fa-IR")+" تصویر آماده بارگذاری است.":photos.length?photos.length.toLocaleString("fa-IR")+" تصویر در فهرست باقی مانده.":"تصویر معتبری آماده نشد.");e.target.value=""});$("#previews").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){const p=photos.splice(Number(b.dataset.remove),1)[0];URL.revokeObjectURL(p.url);renderPreviews()}});$("#ads").addEventListener("click",e=>{if(e.target.closest("a"))return;const cmp=e.target.closest("[data-compare]");if(cmp){e.stopPropagation();toggleCompare(cmp.dataset.compare);return}const fav=e.target.closest("[data-fav]");if(fav){const id=fav.dataset.fav;favorites.has(id)?favorites.delete(id):favorites.add(id);if(favorites.has(id))window.__trackAnalyticsEvent?.("favorite",id,{action_label:"افزودن به علاقه‌مندی"});localStorage.setItem("nm_favorites",JSON.stringify([...favorites]));render();return}const card=e.target.closest("[data-id]");if(card){const a=ads.find(x=>x.id===card.dataset.id);if(a)showDetails(a)}});$("#search").onclick=render;$("#q").oninput=render;$("#refresh").onclick=loadAds;$("#recentFilter")&&( $("#recentFilter").textContent="◷ بازدیدهای اخیر ("+recentIds.length.toLocaleString("fa-IR")+")");$("#compareOpen")?.addEventListener("click",openCompare);$("#compareClear")?.addEventListener("click",()=>{compareIds=[];localStorage.removeItem("nm_compare");render()});$("#compareContent")?.addEventListener("click",e=>{const b=e.target.closest("[data-compare-remove]");if(b){toggleCompare(b.dataset.compareRemove);openCompare()}});$("#new").onclick=openPostForm;$("#submitAd").addEventListener("click",e=>{if(postStep<2){e.preventDefault();changePostStep(1)}});$("#postBack").addEventListener("click",()=>changePostStep(-1));$("#postDescription").addEventListener("input",e=>$("#descriptionCount").textContent=e.target.value.length.toLocaleString("fa-IR"));$("#favoriteFilter").onclick=()=>{favoritesOnly=!favoritesOnly;recentOnly=false;$("#recentFilter")?.classList.remove("active");$("#favoriteFilter").classList.toggle("active",favoritesOnly);render()};$("#recentFilter")?.addEventListener("click",()=>{recentOnly=!recentOnly;favoritesOnly=false;$("#favoriteFilter").classList.remove("active");$("#recentFilter").classList.toggle("active",recentOnly);render()});["minPrice","maxPrice","areaFilter"].forEach(id=>$("#"+id).addEventListener("input",render));document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{if(b.dataset.close==="formModal"){closePostForm();return}const modal=$("#"+b.dataset.close);modal?.classList.remove("show");modal?.setAttribute("aria-hidden","true")});document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{sort=b.dataset.sort;document.querySelectorAll("[data-sort]").forEach(x=>x.classList.toggle("active",x===b));render()});$("#formModal").addEventListener("click",e=>{if(e.target.id==="formModal")closePostForm()});addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#install").hidden=false});$("#install").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null}};if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=105").catch(()=>{}));const initialCategory=new URLSearchParams(location.search).get("category");if(C.some(([name])=>name===initialCategory))active=initialCategory;categories();renderFields();loadAds().then(()=>{const deep=new URLSearchParams(location.search).get("ad");if(!deep)return;const a=ads.find(x=>String(x.id)===deep);if(a)showDetails(a)});
+$("#form").addEventListener("submit",submitAd);$("#photos").addEventListener("change",async e=>{if(!session?.access_token){alert("برای بارگذاری تصویر ابتدا وارد حساب کاربری شوید.");e.target.value="";$("#accountModal").classList.add("show");return}const files=[...e.target.files];if(photos.length+files.length>5){alert("حداکثر ۵ تصویر انتخاب کنید.");e.target.value="";return}let accepted=0;for(let i=0;i<files.length;i++){const f=files[i];setPhotoStatus("در حال آماده‌سازی تصویر "+(i+1).toLocaleString("fa-IR")+" از "+files.length.toLocaleString("fa-IR")+"…",Math.round(i/files.length*100));if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>8*1024*1024){alert("فقط JPG، PNG یا WEBP تا حجم ۸ مگابایت پذیرفته می‌شود.");continue}try{const blob=await compress(f);photos.push({blob,url:URL.createObjectURL(blob)});accepted++}catch(err){alert(err.message)}}renderPreviews();setPhotoStatus(accepted?accepted.toLocaleString("fa-IR")+" تصویر آماده بارگذاری است.":photos.length?photos.length.toLocaleString("fa-IR")+" تصویر در فهرست باقی مانده.":"تصویر معتبری آماده نشد.");e.target.value=""});$("#previews").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){const p=photos.splice(Number(b.dataset.remove),1)[0];URL.revokeObjectURL(p.url);renderPreviews()}});$("#ads").addEventListener("click",e=>{if(e.target.closest("a"))return;const cmp=e.target.closest("[data-compare]");if(cmp){e.stopPropagation();toggleCompare(cmp.dataset.compare);return}const fav=e.target.closest("[data-fav]");if(fav){const id=fav.dataset.fav;favorites.has(id)?favorites.delete(id):favorites.add(id);if(favorites.has(id))window.__trackAnalyticsEvent?.("favorite",id,{action_label:"افزودن به علاقه‌مندی"});localStorage.setItem("nm_favorites",JSON.stringify([...favorites]));render();return}const card=e.target.closest("[data-id]");if(card){const a=ads.find(x=>x.id===card.dataset.id);if(a)showDetails(a)}});$("#search").onclick=render;$("#q").oninput=render;$("#refresh").onclick=loadAds;$("#recentFilter")&&( $("#recentFilter").textContent="◷ بازدیدهای اخیر ("+recentIds.length.toLocaleString("fa-IR")+")");$("#compareOpen")?.addEventListener("click",openCompare);$("#compareClear")?.addEventListener("click",()=>{compareIds=[];localStorage.removeItem("nm_compare");render()});$("#compareContent")?.addEventListener("click",e=>{const b=e.target.closest("[data-compare-remove]");if(b){toggleCompare(b.dataset.compareRemove);openCompare()}});$("#new").onclick=openPostForm;$("#submitAd").addEventListener("click",e=>{if(postStep<2){e.preventDefault();changePostStep(1)}});$("#postBack").addEventListener("click",()=>changePostStep(-1));$("#postDescription").addEventListener("input",e=>$("#descriptionCount").textContent=e.target.value.length.toLocaleString("fa-IR"));$("#favoriteFilter").onclick=()=>{favoritesOnly=!favoritesOnly;recentOnly=false;$("#recentFilter")?.classList.remove("active");$("#favoriteFilter").classList.toggle("active",favoritesOnly);render()};$("#recentFilter")?.addEventListener("click",()=>{recentOnly=!recentOnly;favoritesOnly=false;$("#favoriteFilter").classList.remove("active");$("#recentFilter").classList.toggle("active",recentOnly);render()});["minPrice","maxPrice","areaFilter"].forEach(id=>$("#"+id).addEventListener("input",render));document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{if(b.dataset.close==="formModal"){closePostForm();return}const modal=$("#"+b.dataset.close);modal?.classList.remove("show");modal?.setAttribute("aria-hidden","true")});document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{sort=b.dataset.sort;document.querySelectorAll("[data-sort]").forEach(x=>x.classList.toggle("active",x===b));render()});$("#formModal").addEventListener("click",e=>{if(e.target.id==="formModal")closePostForm()});addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#install").hidden=false});$("#install").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null}};if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=106").catch(()=>{}));const initialCategory=new URLSearchParams(location.search).get("category");if(C.some(([name])=>name===initialCategory))active=initialCategory;categories();renderFields();loadAds().then(()=>{const deep=new URLSearchParams(location.search).get("ad");if(!deep)return;const a=ads.find(x=>String(x.id)===deep);if(a)showDetails(a)});
 
 $("#accountButton").onclick=()=>{$("#accountModal").classList.add("show");$("#accountModal").setAttribute("aria-hidden","false");updateAccountUI()};
 $("#myAdsButton").onclick=showMyAds;
@@ -724,7 +830,8 @@ if(pushParams.get("openMessages")==="1"){
    render();document.querySelector("#ads")?.scrollIntoView({behavior:"smooth",block:"start"});
   }else if(action==="post")openPostForm();
   else if(action==="messages")loadConversations();
-  else if(action==="account"){const modal=$("#accountModal");if(modal){modal.classList.add("show");modal.setAttribute("aria-hidden","false");updateAccountUI();}}
+  else if(action==="account"){const modal=$("#accountModal");if(modal){modal.classList.add("show");modal.setAttribute("aria-hidden","false");updateAccountUI();
+pendingSubmissionRestorePromise=restorePendingAdSubmission();}}
  });
  const quick=$("#quickSearch");
  if(quick)quick.addEventListener("click",e=>{
