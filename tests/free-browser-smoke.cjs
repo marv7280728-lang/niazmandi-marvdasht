@@ -20,6 +20,7 @@ const adFormCss = fs.readFileSync(path.join(process.cwd(), "app.css"), "utf8");
 const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-session.js"), "utf8");
 const adminAdvancedSource = fs.readFileSync(path.join(process.cwd(), "admin-advanced.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(process.cwd(), "admin.js"), "utf8");
+assert(adminSource.includes("String(row.id)===String(a.id)&&row.status===patch.status") && adminSource.includes("هیچ تغییری در وضعیت آگهی ثبت نشد") && adminSource.includes('"Prefer":"return=representation"'), "Single-ad moderation must verify the returned database row before reporting success.");
 assert(adFormSource.includes("const APPROVED_AD_PAGE_SIZE=500;") &&
   adFormSource.includes('&offset="+offset') &&
   !adFormSource.includes('"Range":offset') &&
@@ -638,7 +639,7 @@ assert(
       "Admin login fields are missing.");
     assert(await admin.locator("#passkeyLoginBtn").count() === 1,
       "Admin passkey login control is missing.");
-    const adminListAsset = await admin.request.get(BASE + "/admin.js?v=20261230-paginated1");
+    const adminListAsset = await admin.request.get(BASE + "/admin.js?v=20261230-verifiedpublish1");
     const adminListSource = await adminListAsset.text();
     assert(adminListAsset.status() === 200 && adminListSource.includes("async function fetchAllAdminAds") && adminListSource.includes('id="loadMoreAds"'),
       "Admin moderation list pagination is not deployed.");
@@ -677,6 +678,9 @@ assert(
     }));
     const adminPageOffsets = [];
     let unexpectedAdminWrites = 0;
+    let approvalAttempts = 0;
+    let approvalChanges = 0;
+    let forceNoopApproval = false;
     await admin.route("https://mtelrdfxpwokijvbijot.supabase.co/**", async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -692,9 +696,25 @@ assert(
         });
         return;
       }
+      if (url.pathname === "/rest/v1/ads" && method === "PATCH") {
+        approvalAttempts++;
+        const id = (url.searchParams.get("id") || "").replace(/^eq\\./, "");
+        const patch = JSON.parse(request.postData() || "{}");
+        const target = syntheticAdminAds.find(ad => String(ad.id) === id);
+        if (!forceNoopApproval && target && target.status === "pending" && patch.status === "approved") {
+          target.status = "approved";
+          approvalChanges++;
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ ...target }]) });
+        } else {
+          await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+        }
+        return;
+      }
       if (url.pathname === "/rest/v1/ads" && method === "HEAD") {
         const filter = url.searchParams.get("status");
-        const count = filter === "eq.pending" ? 1200 : filter === "eq.approved" || filter === "eq.rejected" ? 0 : 1200;
+        const count = filter === "eq.pending" ? syntheticAdminAds.filter(ad => ad.status === "pending").length :
+          filter === "eq.approved" ? syntheticAdminAds.filter(ad => ad.status === "approved").length :
+          filter === "eq.rejected" ? syntheticAdminAds.filter(ad => ad.status === "rejected").length : syntheticAdminAds.length;
         await route.fulfill({ status: 200, headers: { "content-range": "0-0/" + count }, body: "" });
         return;
       }
@@ -749,9 +769,31 @@ assert(
       "Load-more did not advance the visible page to 200 of 1,200: " + expandedSummary);
     assert(await admin.locator("#cards .card").count() === 200,
       "Load-more did not render the next 100 moderation cards.");
+    admin.once("dialog", dialog => dialog.accept());
+    await admin.locator("#cards .card").first().locator('[data-act="approve"]').click();
+    await admin.waitForFunction(() => {
+      const number = value => Number((value || "").replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[^0-9]/g, ""));
+      return number(document.querySelector("#nPending")?.textContent) === 1199 &&
+        number(document.querySelector("#nApproved")?.textContent) === 1;
+    }, null, { timeout: 10000 });
+    assert(approvalAttempts === 1 && approvalChanges === 1 && syntheticAdminAds[0].status === "approved",
+      "Admin did not verify and reflect the successful single-ad approval.");
+    report.push("Single-ad approval: mocked database returned the changed row; admin verified it, showed success, and refreshed pending/approved KPIs.");
+
+    forceNoopApproval = true;
+    await admin.locator("#toast").evaluate(el => el.classList.remove("show"));
+    admin.once("dialog", dialog => dialog.accept());
+    await admin.locator("#cards .card").first().locator('[data-act="approve"]').click();
+    await admin.locator("#error:not(.hidden)").waitFor({ state: "visible", timeout: 10000 });
+    assert((await admin.locator("#error").innerText()).includes("هیچ تغییری در وضعیت آگهی ثبت نشد"),
+      "A no-op approval must display a clear error instead of claiming success.");
+    assert(!(await admin.locator("#toast").evaluate(el => el.classList.contains("show"))),
+      "A no-op approval must not display a success toast.");
+    assert(approvalAttempts === 2 && approvalChanges === 1,
+      "The no-op approval test unexpectedly changed synthetic data.");
     assert(unexpectedAdminWrites === 0,
-      "Synthetic admin pagination test unexpectedly attempted a write: " + unexpectedAdminWrites);
-    report.push("Admin pagination: synthetic admin session loaded all 1,200 mocked ads in three 500-row pages; KPIs used the full set; UI rendered 100 cards initially and 200 after load-more; no database writes were allowed.");
+      "Synthetic admin pagination test unexpectedly attempted an unmocked write: " + unexpectedAdminWrites);
+    report.push("No-op approval: empty database response produced a visible error and no success toast; all database traffic remained mocked.");
 
 
     assert(errors.length === 0, "Uncaught browser errors: " + errors.join(" | "));
