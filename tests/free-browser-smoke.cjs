@@ -123,6 +123,8 @@ assert(
     const suggestionSeed = (await desktop.locator("#ads .ad h3").first().innerText()).trim();
     await desktop.locator("#q").fill(suggestionSeed);
     await desktop.locator("#searchSuggestions [data-search-ad]").first().waitFor({ state: "visible", timeout: 5000 });
+    assert((await desktop.locator("#q").evaluate(el => el.oninput?.toString() || "")).includes("renderSearchSuggestions"),
+      "Fuzzy-search integration replaced the live-suggestion input handler.");
     assert(await desktop.locator("#q").getAttribute("role") === "combobox" &&
       await desktop.locator("#q").getAttribute("aria-expanded") === "true" &&
       await desktop.locator("#searchSuggestions [role='option']").count() > 0,
