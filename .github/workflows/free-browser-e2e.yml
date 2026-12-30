@@ -19,6 +19,7 @@ on:
       - "supabase/functions/webpush/**"
       - "supabase/migrations/20261229_web_push_notifications.sql"
       - "admin.js"
+      - "admin-passkey.js"
       - "admin.css"
       - "post-premium.js"
       - "post-premium.css"
