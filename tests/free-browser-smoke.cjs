@@ -744,8 +744,9 @@ assert(
     assert(await admin.locator("#cards .card").count() === 100,
       "Admin should render only the first 100 cards for responsiveness.");
     await admin.locator("#loadMoreAds").click();
-    assert((await admin.locator("#summary").innerText()).includes("۲۰۰ از ۱۲۰۰"),
-      "Load-more did not advance the visible page to 200 of 1,200.");
+    const expandedSummary = await admin.locator("#summary").innerText();
+    assert(normalizeFaNumber(expandedSummary).includes("۲۰۰ از ۱۲۰۰"),
+      "Load-more did not advance the visible page to 200 of 1,200: " + expandedSummary);
     assert(await admin.locator("#cards .card").count() === 200,
       "Load-more did not render the next 100 moderation cards.");
     assert(unexpectedAdminWrites === 0,
