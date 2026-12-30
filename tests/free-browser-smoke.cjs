@@ -590,6 +590,11 @@ assert(
       "Admin login fields are missing.");
     assert(await admin.locator("#passkeyLoginBtn").count() === 1,
       "Admin passkey login control is missing.");
+    const sessionTimerAsset = await admin.request.get(BASE + "/admin-session.js?v=20261230-idle15m3");
+    const sessionTimerSource = await sessionTimerAsset.text();
+    assert(sessionTimerAsset.status() === 200 && sessionTimerSource.includes("function formatCountdown(remaining)") &&
+      sessionTimerSource.includes("node.textContent = formatCountdown(remaining)"),
+      "Admin session timer formatter was not deployed.");
     const passkeyAsset = await admin.request.get(BASE + "/admin-passkey.js?v=20261230-passkey1");
     assert(passkeyAsset.status() === 200 && (await passkeyAsset.text()).includes("signInWithPasskey"),
       "Admin passkey module was not deployed or does not expose passkey sign-in.");
