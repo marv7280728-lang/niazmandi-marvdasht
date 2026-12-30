@@ -270,7 +270,7 @@ assert(
         { id: "filter-tara-auto", title: "تارا اتوماتیک مدل ۱۴۰۱", category: "خودرو و موتور", price: "۱۳۰۰۰۰۰۰۰۰", area: "مرودشت", description: "خودرو سالم", seller: "آزمایشی", icon: "🚗", source: "local", status: "approved", created_at: "2026-12-28T10:00:00Z", published_at: "2026-12-28T10:00:00Z", details: { "برند خودرو": "ایران‌خودرو", "مدل خودرو": "تارا", "گیربکس": "اتوماتیک" }, image_paths: [] }
       ]) })
     );
-    await filterPage.addInitScript(() => localStorage.setItem("nm_saved_searches", JSON.stringify([{ name: "تارای من", q: "تارا", category: "خودرو و موتور", min: "", max: "", area: "", filters: {}, sort: "new", favoritesOnly: false, recentOnly: false, localAdsOnly: false, seenAdIds: ["filter-tara-manual"], newAdIds: [] }])));
+    await filterPage.addInitScript(() => { if (!localStorage.getItem("nm_saved_searches")) localStorage.setItem("nm_saved_searches", JSON.stringify([{ name: "تارای من", q: "تارا", category: "خودرو و موتور", min: "", max: "", area: "", filters: {}, sort: "new", favoritesOnly: false, recentOnly: false, localAdsOnly: false, seenAdIds: ["filter-tara-manual"], newAdIds: [] }])); });
     await filterPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await filterPage.waitForFunction(() => {
       const text = document.querySelector("#connection")?.textContent || "";
