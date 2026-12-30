@@ -662,9 +662,11 @@ async function showMyAds(){
   host.innerHTML='<div class="mine-error"><span>!</span><b>دریافت آگهی‌ها انجام نشد</b><p>'+esc(err.message)+'</p><small>اگر این خطا مربوط به ستون‌ها یا مجوزهاست، مهاجرت حساب کاربری در Supabase باید بررسی شود.</small><button type="button" data-reload-myads>تلاش دوباره</button></div>';
  }
 }
-let editNewPhotos=[],editImagePaths=[],editRemovedPaths=[],editImageOrderChanged=false,editCurrentAd=null,editAdDirty=false;
+let editNewPhotos=[],editImagePaths=[],editRemovedPaths=[],editImageOrderChanged=false,editCurrentAd=null,editAdDirty=false,editReturnFocus=null;
 function clearEditNewPhotos(){editNewPhotos.forEach(p=>{if(p.url)URL.revokeObjectURL(p.url)});editNewPhotos=[]}
-function closeEditAd(){const modal=$("#editAdModal");if(!modal?.classList.contains("show"))return true;if($("#editSaveButton")?.disabled)return false;if(editAdDirty&&!confirm("تغییرات ذخیره‌نشده‌ای داری. اگر خارج شوی، این تغییرات از بین می‌روند. از ویرایش خارج می‌شوی؟"))return false;editAdDirty=false;clearEditNewPhotos();editImagePaths=[];editRemovedPaths=[];editImageOrderChanged=false;editCurrentAd=null;modal.classList.remove("show");modal.setAttribute("aria-hidden","true");return true}
+function restoreEditFocus(){const target=editReturnFocus;editReturnFocus=null;if(target?.isConnected)target.focus({preventScroll:true})}
+function closeEditAd(){const modal=$("#editAdModal");if(!modal?.classList.contains("show"))return true;if($("#editSaveButton")?.disabled)return false;if(editAdDirty&&!confirm("تغییرات ذخیره‌نشده‌ای داری. اگر خارج شوی، این تغییرات از بین می‌روند. از ویرایش خارج می‌شوی؟"))return false;editAdDirty=false;clearEditNewPhotos();editImagePaths=[];editRemovedPaths=[];editImageOrderChanged=false;editCurrentAd=null;modal.classList.remove("show");modal.setAttribute("aria-hidden","true");restoreEditFocus();return true}
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!$("#editAdModal")?.classList.contains("show"))return;e.preventDefault();e.stopImmediatePropagation();closeEditAd()},true);
 function renderEditPhotoManager(){
  const current=$("#editCurrentPhotos"),added=$("#editNewPreviews"),hint=$("#editPhotoHint");
  current.innerHTML=editImagePaths.length?editImagePaths.map((p,i)=>'<div class="edit-photo-card"><img src="'+esc(photoUrl(p))+'" alt="'+(i===0?'تصویر اصلی آگهی':'تصویر '+(i+1)+' آگهی')+'"><button type="button" class="edit-remove-photo" data-remove-current-edit-photo="'+i+'" aria-label="حذف تصویر '+(i+1)+' از آگهی" title="حذف تصویر">×</button><div class="edit-photo-order"><button type="button" data-move-current-edit-photo="'+i+'" data-move-direction="-1" '+(i===0?'disabled':'')+' aria-label="انتقال تصویر '+(i+1)+' به جایگاه قبلی" title="انتقال به جایگاه قبلی">↑</button><button type="button" data-move-current-edit-photo="'+i+'" data-move-direction="1" '+(i===editImagePaths.length-1?'disabled':'')+' aria-label="انتقال تصویر '+(i+1)+' به جایگاه بعدی" title="انتقال به جایگاه بعدی">↓</button></div><span>'+(i===0?'تصویر اصلی':'تصویر '+(i+1))+'</span></div>').join(""):'<div class="edit-no-photos">هنوز تصویری برای این آگهی ثبت نشده است.</div>';
@@ -674,6 +676,7 @@ function renderEditPhotoManager(){
  $("#editPhotos").disabled=total>=5;
 }
 async function openEditAd(id){
+ editReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
  try{
   if(!session?.access_token)throw Error("برای ویرایش آگهی ابتدا وارد حساب شوید.");
   const rows=await sb("ads?select=id,title,category,price,area,description,seller,phone,details,status,image_paths,source,source_sync_managed,contact_consent&owner_id=eq."+encodeURIComponent(session.user.id)+"&id=eq."+encodeURIComponent(id)+"&limit=1");
@@ -746,7 +749,7 @@ async function saveEditAd(e){
    }catch(_){storageCleanupWarning=true}
   }
   editImagePaths=paths;editRemovedPaths=[];editImageOrderChanged=false;clearEditNewPhotos();editCurrentAd=null;editAdDirty=false;
-  const modal=$("#editAdModal");modal.classList.remove("show");modal.setAttribute("aria-hidden","true");
+  const modal=$("#editAdModal");modal.classList.remove("show");modal.setAttribute("aria-hidden","true");restoreEditFocus();
   showAppToast("ویرایش آگهی ثبت شد",storageCleanupWarning?"تصاویر از آگهی برداشته شدند؛ پاک‌سازی فایل‌های ذخیره‌شده کامل نشد و نیازمند بررسی است.":"آگهی برای بررسی مجدد مدیر ارسال شد."+(removedPaths.length?" تصاویر انتخاب‌شده نیز حذف شدند.":""),"info");
   await showMyAds();await loadAds();
  }catch(err){
