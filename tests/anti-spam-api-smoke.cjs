@@ -40,6 +40,7 @@ const base = {
     ...base,
     p_website: "filled-by-automated-bot",
     p_form_started_at: new Date(Date.now() - 5000).toISOString(),
+    p_idempotency_key: crypto.randomUUID(),
   });
   assert(!honeypot.response.ok, "Honeypot request unexpectedly succeeded.");
   assert(honeypot.body.includes("AD_SUBMISSION_REJECTED"), "Honeypot rejection was not returned by the live RPC.");
@@ -48,6 +49,7 @@ const base = {
     ...base,
     p_website: "",
     p_form_started_at: new Date().toISOString(),
+    p_idempotency_key: crypto.randomUUID(),
   });
   assert(!tooFast.response.ok, "Too-fast submission unexpectedly succeeded.");
   assert(tooFast.body.includes("AD_SUBMISSION_REJECTED"), "Minimum-time rejection was not returned by the live RPC.");
