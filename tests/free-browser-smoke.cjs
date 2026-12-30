@@ -569,14 +569,14 @@ assert(
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=125"),
-      "Live site is not running the updated Service Worker v121: " + accountAndWorker.activeScript);
+    assert(accountAndWorker.activeScript.includes("sw.js?v=127"),
+      "Live site is not running the updated Service Worker v127: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV116 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV99 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.cacheV127 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV127 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v121 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v121 is active and its shell references only available assets.");
+      "Live account center or Service Worker v127 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v127 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
