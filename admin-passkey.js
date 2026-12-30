@@ -21,16 +21,34 @@ const loginError = $("#loginError");
 // Restore the authenticated admin session after a full page reload and keep
 // the dashboard token synchronized when Supabase refreshes the access token.
 client.auth.onAuthStateChange((event, session) => {
-  if (event !== "INITIAL_SESSION" && event !== "TOKEN_REFRESHED") return;
-  if (!session) return;
-  const role = session.user?.app_metadata?.role;
-  if (role === "admin") {
+  // INITIAL_SESSION is handled by the explicit getSession() call below. This
+  // listener only keeps the dashboard token current after automatic refresh.
+  if (event !== "TOKEN_REFRESHED" || !session) return;
+  if (session.user?.app_metadata?.role === "admin") {
     window.dispatchEvent(new CustomEvent("admin:session-restored", { detail: { session } }));
-    return;
+  } else {
+    queueMicrotask(() => client.auth.signOut({ scope: "local" }).catch(() => {}));
   }
-  // Never restore a non-admin session into the management dashboard.
-  queueMicrotask(() => client.auth.signOut({ scope: "local" }).catch(() => {}));
 });
+
+// Do not depend on the timing of Supabase's INITIAL_SESSION notification.
+// Read the persisted session directly after registering the auth listener.
+async function restorePersistedAdminSession() {
+  try {
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    const session = data?.session;
+    if (!session) return;
+    if (session.user?.app_metadata?.role === "admin") {
+      window.dispatchEvent(new CustomEvent("admin:session-restored", { detail: { session } }));
+    } else {
+      await client.auth.signOut({ scope: "local" });
+    }
+  } catch (error) {
+    console.warn("Persisted admin session could not be restored:", error);
+  }
+}
+void restorePersistedAdminSession();
 
 function showLoginError(message) {
   if (!loginError) return;
