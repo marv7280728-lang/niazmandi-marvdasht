@@ -158,11 +158,11 @@ jobs:
           grep -q 'function closePostForm' app.js
           grep -q 'function closeNavigationOverlays' app.js
           grep -q 'if(!closeNavigationOverlays())return;' app.js
-grep -q 'function closeEditAd' app.js
-grep -q 'if(editAdDirty&&!confirm(' app.js
-grep -q 'if($("#editSaveButton")?.disabled)return false' app.js
-grep -q 'editImageOrderChanged=true;editAdDirty=true' app.js
-grep -q 'data-close==="editAdModal"' app.js
+          grep -q 'function closeEditAd' app.js
+          grep -q 'if(editAdDirty&&!confirm(' app.js
+          grep -q 'if($("#editSaveButton")?.disabled)return false' app.js
+          grep -q 'editImageOrderChanged=true;editAdDirty=true' app.js
+          grep -q 'data-close==="editAdModal"' app.js
           grep -q 'action==="favorites"' app.js
           grep -q 'aria-current' index.html
           grep -q 'z-index:130;left:50%;right:auto' app.css
@@ -212,7 +212,7 @@ grep -q 'data-close==="editAdModal"' app.js
           test -s supabase/migrations/20261229_audit_image_upload_and_category_icon_fix.sql
 grep -q 'create or replace function public.can_upload_ad_image' supabase/migrations/20261229_audit_image_upload_and_category_icon_fix.sql
 grep -q 'create or replace function public.attach_ad_images' supabase/migrations/20261229_audit_image_upload_and_category_icon_fix.sql
-grep -q 'function closeEditAd' app.js
+          grep -q 'function closeEditAd' app.js
 grep -q 'editAdDirty' app.js
 grep -q 'تغییرات ذخیره‌نشده‌ای داری' app.js
       - name: Validate anti-spam and bootstrap artifacts
