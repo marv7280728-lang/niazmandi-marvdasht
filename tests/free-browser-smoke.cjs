@@ -45,8 +45,8 @@ assert(
     const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
     const shellHtml = await homeResponse.text();
-    assert(shellHtml.includes("app.css?v=20261230-photoorder2") &&
-      shellHtml.includes("app.js?v=20261230-photoorder2"),
+    assert(shellHtml.includes("app.css?v=20261230-searchsuggest1") &&
+      shellHtml.includes("app.js?v=20261230-searchsuggest1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     const canonical = await desktop.locator('link[rel="canonical"]').getAttribute("href");
     assert(canonical === BASE + "/", "Homepage canonical does not match GitHub Pages primary URL: " + canonical);
@@ -58,7 +58,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v114"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v115"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -120,7 +120,23 @@ assert(
     assert(await desktop.locator("#ads .empty").count() === 1, "No-results state did not render.");
     await desktop.locator("#q").fill("");
     await desktop.waitForFunction(() => document.querySelectorAll("#ads .ad").length > 0);
-    report.push("Search: no-results and reset states passed.");
+    const suggestionSeed = (await desktop.locator("#ads .ad h3").first().innerText()).trim();
+    await desktop.locator("#q").fill(suggestionSeed);
+    await desktop.locator("#searchSuggestions [data-search-ad]").first().waitFor({ state: "visible", timeout: 5000 });
+    assert(await desktop.locator("#q").getAttribute("role") === "combobox" &&
+      await desktop.locator("#q").getAttribute("aria-expanded") === "true" &&
+      await desktop.locator("#searchSuggestions [role='option']").count() > 0,
+      "Live search suggestions are missing or not exposed as an accessible combobox/listbox.");
+    await desktop.locator("#q").press("ArrowDown");
+    assert(await desktop.evaluate(() => document.activeElement?.classList.contains("search-suggestion")),
+      "ArrowDown did not move keyboard focus to the first search suggestion.");
+    await desktop.keyboard.press("Enter");
+    await desktop.locator("#detailModal.show").waitFor({ state: "visible", timeout: 5000 });
+    assert((await desktop.locator("#detail").innerText()).includes(suggestionSeed.slice(0, 20)),
+      "Selecting a search suggestion did not open the matching listing.");
+    await desktop.locator("#detailModal .close").click();
+    await desktop.locator("#detailModal.show").waitFor({ state: "hidden" });
+    report.push("Search: no-results/reset, live relevant-ad suggestions, accessible keyboard navigation and opening the selected listing passed.");
 
     await desktop.locator('#bottomNav [data-nav="post"]').click();
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
@@ -392,7 +408,7 @@ assert(
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
-    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-photoorder2");
+    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-searchsuggest1");
     const appCssText = await appCss.text();
     assert(appCssText.includes(".app-toast-host") && appCssText.includes("width:max-content") && appCssText.includes(".app-toast-device"), "Compact notification switch or device-specific success toast styles are missing.");
     report.push("Notification UX: compact switch and custom toast styles passed.");
@@ -408,9 +424,9 @@ assert(
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=114", { cache: "no-store" }),
+        fetch("./sw.js?v=115", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
-        fetch("./app.css?v=20261230-photoorder2", { cache: "no-store" })
+        fetch("./app.css?v=20261230-searchsuggest1", { cache: "no-store" })
       ]);
       const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
@@ -419,23 +435,23 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV114: worker.includes("niazmandi-marvdasht-v114"),
+        cacheV115: worker.includes("niazmandi-marvdasht-v115"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV99: app.includes('sw.js?v=114'),
+        appRegistersV99: app.includes('sw.js?v=115'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=114"),
-      "Live site is not running the updated Service Worker v114: " + accountAndWorker.activeScript);
+    assert(accountAndWorker.activeScript.includes("sw.js?v=115"),
+      "Live site is not running the updated Service Worker v115: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV114 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.cacheV115 && accountAndWorker.noMissingAccountCss &&
       accountAndWorker.appRegistersV99 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
       "Live account center or Service Worker v107 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v114 is active and its shell references only available assets.");
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v115 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
