@@ -124,16 +124,18 @@ assert(
 
     await desktop.locator('#bottomNav [data-nav="post"]').click();
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
-    await desktop.locator('#bottomNav [data-nav="home"]').click();
+    await desktop.locator("#formModal .close").click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
+    await desktop.locator('#bottomNav [data-nav="home"]').click();
     assert(await desktop.locator('#bottomNav [data-nav="home"]').getAttribute("aria-current") === "page",
       "Home navigation did not become current after closing the ad form.");
     report.push("Navigation: Home closes the ad form and returns to the home feed.");
 
     await desktop.locator('#bottomNav [data-nav="post"]').click();
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
-    await desktop.locator('#bottomNav [data-nav="favorites"]').click();
+    await desktop.locator("#formModal .close").click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
+    await desktop.locator('#bottomNav [data-nav="favorites"]').click();
     assert(await desktop.locator('#bottomNav [data-nav="favorites"]').getAttribute("aria-current") === "page" &&
       await desktop.locator("#favoriteFilter").evaluate(el => el.classList.contains("active")),
       "Favorites navigation did not close the ad form and activate the saved-ads filter.");
@@ -141,8 +143,9 @@ assert(
 
     await desktop.locator('#bottomNav [data-nav="post"]').click();
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
-    await desktop.locator('#bottomNav [data-nav="messages"]').click();
+    await desktop.locator("#formModal .close").click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
+    await desktop.locator('#bottomNav [data-nav="messages"]').click();
     await desktop.locator("#accountModal.show").waitFor({ state: "visible" });
     assert(await desktop.locator('#bottomNav [data-nav="messages"]').getAttribute("aria-current") === "page",
       "Messages navigation did not switch away from the ad form.");
@@ -217,7 +220,8 @@ assert(
       const topElement = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       return {
         formOpen: document.querySelector("#formModal").classList.contains("show"),
-        navHidden: getComputedStyle(nav).display === "none",
+        navZ: Number(getComputedStyle(nav).zIndex),
+        formZ: Number(getComputedStyle(document.querySelector("#formModal")).zIndex),
         buttonReceivesPointer: topElement === button || button.contains(topElement),
         actionPosition: getComputedStyle(document.querySelector(".post-wizard-actions")).position
       };
@@ -225,8 +229,8 @@ assert(
     assert(mobileContinueRect && mobileContinueRect.y >= 0 &&
       mobileContinueRect.y + mobileContinueRect.height <= 844,
       "Mobile continue action is outside the visible viewport after scrolling to it: " + JSON.stringify(mobileContinueRect));
-    assert(mobileLayering.formOpen && mobileLayering.navHidden,
-      "Bottom navigation must be hidden while the listing form is open: " + JSON.stringify(mobileLayering));
+    assert(mobileLayering.formOpen && mobileLayering.formZ > mobileLayering.navZ,
+      "Listing form must layer above the bottom navigation while open: " + JSON.stringify(mobileLayering));
     assert(mobileLayering.buttonReceivesPointer && mobileLayering.actionPosition === "static",
       "Listing continue action must be directly clickable at the end of the active step: " + JSON.stringify(mobileLayering));
     await mobilePostPage.locator('#form [name="title"]').fill("آگهی آزمایشی موبایل");
@@ -234,7 +238,7 @@ assert(
     await mobilePostPage.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
     assert(await mobilePostPage.locator("#postStepCount").innerText() === "مرحله ۲ از ۳",
       "Mobile continue action did not advance to the details step.");
-    report.push("Mobile ad form: continue action appears at the former tip location, navigation is hidden to prevent overlap, and the button advances to step two.");
+    report.push("Mobile ad form: modal layers above navigation, continue action is clickable at the end of the active step, and advances to step two.");
     await mobilePostPage.close();
 
     // Authenticated My Ads UI regression test with a mocked owner-scoped Supabase response.
