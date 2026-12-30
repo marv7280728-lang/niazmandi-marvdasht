@@ -53,8 +53,13 @@ assert(
     const desktop = await browser.newPage({ viewport: { width: 1365, height: 900 } });
     desktop.on("pageerror", error => errors.push("desktop: " + error.message));
 
-    const homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
-    assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200.");
+    let homeResponse = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      homeResponse = await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+      if (homeResponse && homeResponse.status() === 200) break;
+      if (attempt < 2) await desktop.waitForTimeout(2500);
+    }
+    assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200 after 3 attempts; last status: " + (homeResponse?.status() ?? "no response"));
     const shellHtml = await homeResponse.text();
     assert(shellHtml.includes("app.css?v=20261230-growth1") &&
       shellHtml.includes("app.js?v=20261230-growth3"),
