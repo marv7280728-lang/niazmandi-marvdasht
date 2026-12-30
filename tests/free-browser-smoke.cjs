@@ -399,7 +399,7 @@ assert(
       return route.fulfill({ status: 200, contentType: "application/json",
         headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "{}" });
     });
-    await ownerPage.route("https://mtelrdfxpwokijvbijot.supabase.co/rest/v1/rpc/edit_own_ad", async route => {
+    await ownerPage.route("https://mtelrdfxpwokijvbijot.supabase.co/rest/v1/rpc/edit_own_ad_with_contact_consent", async route => {
       editPayloads.push(JSON.parse(route.request().postData() || "{}"));
       return route.fulfill({ status: 200, contentType: "application/json",
         headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "true" });
@@ -432,6 +432,8 @@ assert(
       "Edit form did not submit the updated listing payload.");
     assert(editPayloads[0].p_phone === "09123456789" && editPayloads[0].p_details["مدل خودرو"] === "تارا",
       "Edit form did not preserve required contact or category-specific fields.");
+    assert(editPayloads[0].p_contact_consent === false,
+      "Native listings must not inherit Divar phone-display consent.");
     assert(attachedImageSets.length === 1 && attachedImageSets[0].p_paths.length === 1 &&
       attachedImageSets[0].p_paths[0] === ownerAds[0].image_paths[1],
       "Reordered cover image was not persisted in the listing image path order.");
