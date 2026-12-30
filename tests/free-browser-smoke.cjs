@@ -734,9 +734,11 @@ assert(
     const normalizeFaNumber = value => value.replace(/[٬,]/g, "");
     assert(normalizeFaNumber(await admin.locator("#summary").innerText()).includes("۱۰۰ از ۱۲۰۰"),
       "Synthetic authenticated admin did not load the complete 1,200-ad result set: " + await admin.locator("#summary").innerText());
-    assert(normalizeFaNumber(await admin.locator("#nTotal").innerText()).includes("۱۲۰۰") &&
-      normalizeFaNumber(await admin.locator("#nPending").innerText()).includes("۱۲۰۰"),
-      "Admin KPIs did not use the full paginated result set.");
+    const parseFaNumber = value => Number(value.replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/[^0-9]/g, ""));
+    const totalKpiText = await admin.locator("#nTotal").innerText();
+    const pendingKpiText = await admin.locator("#nPending").innerText();
+    assert(parseFaNumber(totalKpiText) === 1200 && parseFaNumber(pendingKpiText) === 1200,
+      "Admin KPIs did not use the full paginated result set: total=" + totalKpiText + ", pending=" + pendingKpiText);
     assert(JSON.stringify(adminPageOffsets) === JSON.stringify([0, 500, 1000]),
       "Admin did not request all pages in 500-row chunks: " + JSON.stringify(adminPageOffsets));
     assert(await admin.locator("#cards .card").count() === 100,
