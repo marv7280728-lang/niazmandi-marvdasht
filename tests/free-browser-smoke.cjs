@@ -216,6 +216,7 @@ assert(
     assert(mobileContinueRect && mobileContinueRect.y >= 0 &&
       mobileContinueRect.y + mobileContinueRect.height <= 844,
       "Mobile continue action is outside the visible viewport: " + JSON.stringify(mobileContinueRect));
+    await mobilePostPage.locator('#form [name="title"]').fill("آگهی آزمایشی موبایل");
     await mobileContinue.click();
     await mobilePostPage.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
     assert(await mobilePostPage.locator("#postStepCount").innerText() === "مرحله ۲ از ۳",
