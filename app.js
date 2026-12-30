@@ -229,10 +229,7 @@ const APPROVED_AD_PAGE_SIZE=500;
 async function fetchAllApprovedAds(){
  const all=[];
  for(let offset=0;;offset+=APPROVED_AD_PAGE_SIZE){
-  const end=offset+APPROVED_AD_PAGE_SIZE-1;
-  const page=await sb("ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit="+APPROVED_AD_PAGE_SIZE,{
-   headers:{"Authorization":"Bearer "+SB_KEY,"Range":offset+"-"+end,"Range-Unit":"items"}
-  });
+  const page=await sb("ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit="+APPROVED_AD_PAGE_SIZE+"&offset="+offset);
   if(!Array.isArray(page))throw Error("پاسخ فهرست آگهی‌ها معتبر نیست.");
   all.push(...page);
   if(page.length<APPROVED_AD_PAGE_SIZE)break;
