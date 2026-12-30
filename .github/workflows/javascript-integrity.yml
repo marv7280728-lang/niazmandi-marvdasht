@@ -98,7 +98,11 @@ jobs:
           grep -q 'id="editCurrentPhotos"' index.html
           grep -q 'id="editPhotos"' index.html
           grep -q 'function renderEditPhotoManager' app.js
+          grep -q 'data-remove-current-edit-photo' app.js
+          grep -q 'data-remove-current-edit-photo' tests/free-browser-smoke.cjs
           grep -q 'function updateEditCounters' app.js
+          test -s supabase/migrations/20261230070000_owner_ad_image_removal.sql
+          grep -q 'Ad owners can delete own images' supabase/migrations/20261230070000_owner_ad_image_removal.sql
           grep -q 'edit-ad-sheet' app.css
           grep -q 'اعلان پیام‌های تازه فعال شد' app.js
           grep -q 'width:max-content' app.css
