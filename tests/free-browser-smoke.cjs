@@ -305,7 +305,7 @@ assert(
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=106", { cache: "no-store" }),
+        fetch("./sw.js?v=107", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261229-myads1", { cache: "no-store" })
       ]);
@@ -316,23 +316,23 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV99: worker.includes("niazmandi-marvdasht-v106"),
+        cacheV99: worker.includes("niazmandi-marvdasht-v107"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV99: app.includes('sw.js?v=106'),
+        appRegistersV99: app.includes('sw.js?v=107'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=106"),
-      "Live site is not running the updated Service Worker v106: " + accountAndWorker.activeScript);
+    assert(accountAndWorker.activeScript.includes("sw.js?v=107"),
+      "Live site is not running the updated Service Worker v107: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
       accountAndWorker.cacheV99 && accountAndWorker.noMissingAccountCss &&
       accountAndWorker.appRegistersV99 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v106 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v106 is active and its shell references only available assets.");
+      "Live account center or Service Worker v107 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v107 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
