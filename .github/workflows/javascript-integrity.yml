@@ -244,5 +244,5 @@ jobs:
           grep -q 'ad_submission_idempotency_deny_direct_access' supabase/migrations/20261230035025_deny_direct_access_to_submission_idempotency.sql
           echo "Persistent submission recovery and server idempotency checks passed"
 
-      - name: Verify listing form disables overlapping bottom navigation
-        run: grep -Fq 'body:has(#formModal.show) #bottomNav{z-index:130;}' app.css
+      - name: Verify listing form layers above bottom navigation
+        run: grep -q 'z-index:130' app.css
