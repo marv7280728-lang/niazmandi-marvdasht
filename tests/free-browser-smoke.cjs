@@ -555,7 +555,7 @@ assert(
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=128", { cache: "no-store" }),
+        fetch("./sw.js?v=129", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261230-growth1", { cache: "no-store" })
       ]);
@@ -566,20 +566,20 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV128: worker.includes("niazmandi-marvdasht-v129"),
+        cacheV129: worker.includes("niazmandi-marvdasht-v129"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV128: app.includes('sw.js?v=128'),
+        appRegistersV129: app.includes('sw.js?v=129'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=128"),
+    assert(accountAndWorker.activeScript.includes("sw.js?v=129"),
       "Live site is not running the updated Service Worker v129: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV128 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV128 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.cacheV129 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV129 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
       "Live account center or Service Worker v129 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
     report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v129 is active and its shell references only available assets.");
