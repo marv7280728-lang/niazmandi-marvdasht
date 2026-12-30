@@ -5,8 +5,8 @@ const SUPABASE_KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4";
 const client = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
     experimental: { passkey: true },
-    persistSession: false,
-    autoRefreshToken: false,
+    persistSession: true,
+    autoRefreshToken: true,
     detectSessionInUrl: false
   }
 });
@@ -17,6 +17,20 @@ const registerButton = $("#registerPasskeyBtn");
 const managePanel = $("#passkeyManage");
 const manageStatus = $("#passkeyManageStatus");
 const loginError = $("#loginError");
+
+// Restore the authenticated admin session after a full page reload and keep
+// the dashboard token synchronized when Supabase refreshes the access token.
+client.auth.onAuthStateChange((event, session) => {
+  if (event !== "INITIAL_SESSION" && event !== "TOKEN_REFRESHED") return;
+  if (!session) return;
+  const role = session.user?.app_metadata?.role;
+  if (role === "admin") {
+    window.dispatchEvent(new CustomEvent("admin:session-restored", { detail: { session } }));
+    return;
+  }
+  // Never restore a non-admin session into the management dashboard.
+  queueMicrotask(() => client.auth.signOut({ scope: "local" }).catch(() => {}));
+});
 
 function showLoginError(message) {
   if (!loginError) return;
