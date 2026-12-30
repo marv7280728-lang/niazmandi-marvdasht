@@ -129,7 +129,7 @@
     clearInterval(tickHandle);
     tickHandle = null;
     hideWarning();
-    if (reason === "local" && !handlingRemoteLogout) {
+    if (reason !== "remote" && !handlingRemoteLogout) {
       broadcast({ type: "logout" });
     }
     const logoutButton = $("#logout");
@@ -176,7 +176,7 @@
     broadcast({ type: "activity" });
   });
 
-  window.addEventListener("admin:logout", () => {
+  $("#logout")?.addEventListener("click", () => {\n    if (active && !handlingRemoteLogout) broadcast({ type: "logout" });\n  }, true);\n\n  window.addEventListener("admin:logout", () => {
     active = false;
     clearInterval(tickHandle);
     tickHandle = null;
