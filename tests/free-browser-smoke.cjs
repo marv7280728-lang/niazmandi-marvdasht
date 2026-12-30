@@ -305,7 +305,7 @@ assert(
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=105", { cache: "no-store" }),
+        fetch("./sw.js?v=106", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261229-myads1", { cache: "no-store" })
       ]);
@@ -319,13 +319,13 @@ assert(
         cacheV99: worker.includes("niazmandi-marvdasht-v106"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV99: app.includes('sw.js?v=105'),
+        appRegistersV99: app.includes('sw.js?v=106'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=105"),
+    assert(accountAndWorker.activeScript.includes("sw.js?v=106"),
       "Live site is not running the updated Service Worker v106: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
       accountAndWorker.cacheV99 && accountAndWorker.noMissingAccountCss &&
@@ -342,6 +342,48 @@ assert(
     await mobile.locator("#accountModal.show").waitFor({ state: "hidden" });
     await mobile.screenshot({ path: path.join(artifacts, "homepage-mobile.png"), fullPage: false });
     report.push("Mobile: no horizontal overflow; bottom navigation visible.");
+
+    const recovery = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    recovery.on("pageerror", error => errors.push("recovery: " + error.message));
+    const recoveryResponse = await recovery.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert(recoveryResponse && recoveryResponse.status() === 200, "Recovery test page did not return HTTP 200.");
+    await recovery.locator("#bottomNav [data-nav='post']").waitFor({ state: "visible", timeout: 15000 });
+    const seeded = await recovery.evaluate(async () => {
+      if (typeof window.savePendingSubmissionRecord !== "function") return false;
+      await window.savePendingSubmissionRecord({
+        key: "f12a8b3e-94bd-4f0b-8ad3-62c1e57c3d71",
+        id: "d2e8c8d7-ef15-4c4f-a4f5-4d6c8c9e1a31",
+        ownerId: null,
+        photoBlobs: [],
+        uploadedPaths: [],
+        nextPhoto: 0,
+        createdAt: Date.now(),
+        status: "uploading"
+      });
+      return true;
+    });
+    assert(seeded, "IndexedDB pending submission could not be saved.");
+    await recovery.reload({ waitUntil: "domcontentloaded" });
+    await recovery.locator("#bottomNav [data-nav='post']").click();
+    await recovery.locator("#pendingAdSubmissionNotice").waitFor({ state: "visible", timeout: 10000 });
+    assert((await recovery.locator("#submitAd").innerText()).includes("تلاش دوباره"),
+      "Recovered submission did not restore the resume action.");
+    const recoveryLocks = await recovery.locator("#form").evaluate(form => ({
+      titleDisabled: !!form.elements.title?.disabled,
+      phoneDisabled: !!form.elements.phone?.disabled,
+      submitEnabled: !form.querySelector("#submitAd")?.disabled,
+      discardEnabled: !form.querySelector("#discardPendingSubmission")?.disabled
+    }));
+    assert(recoveryLocks.titleDisabled && recoveryLocks.phoneDisabled &&
+      recoveryLocks.submitEnabled && recoveryLocks.discardEnabled,
+      "Recovered submission did not lock the original fields safely: " + JSON.stringify(recoveryLocks));
+    recovery.once("dialog", dialog => dialog.accept());
+    await recovery.locator("#discardPendingSubmission").click();
+    await recovery.locator("#pendingAdSubmissionNotice").waitFor({ state: "hidden", timeout: 5000 });
+    const recoveryCleared = await recovery.locator("#form").evaluate(form => !form.elements.title.disabled && !form.elements.phone.disabled);
+    assert(recoveryCleared, "Clearing the test recovery record did not unlock the form.");
+    report.push("Persistent recovery: IndexedDB state survived a page reload, restored the same pending ad, locked fields, and cleared only after confirmation.");
+    await recovery.close();
 
     const admin = await browser.newPage({ viewport: { width: 1365, height: 900 } });
     admin.on("pageerror", error => errors.push("admin: " + error.message));
