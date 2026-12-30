@@ -275,6 +275,7 @@ assert(
       const text = document.querySelector("#connection")?.textContent || "";
       return !text.includes("در حال اتصال") && !text.includes("در حال دریافت");
     }, { timeout: 30000 });
+    await filterPage.locator(".advanced summary").click();
     await filterPage.locator("#cats .cat").filter({ hasText: "خودرو و موتور" }).click();
     const transmission = filterPage.locator('[data-cat-filter="transmission"]');
     await transmission.waitFor({ state: "visible" });
