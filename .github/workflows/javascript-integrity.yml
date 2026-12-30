@@ -149,6 +149,12 @@ jobs:
           grep -q 'class="nav-icon"' index.html
           grep -q 'aria-hidden="true"' index.html
           grep -q 'sw.js?v=107' app.js
+          grep -q 'class="deal-safety"' app.js
+          grep -q 'پیش از پرداخت یا بیعانه' app.js
+          grep -q 'هویت آگهی‌دهنده و مالکیت یا مدارک' app.js
+          grep -q 'رمز یک‌بارمصرف، اطلاعات بانکی' app.js
+          grep -q 'واسطه پرداخت یا تضمین‌کننده معامله نیست' app.js
+          grep -q '.deal-safety summary' app.css
           if grep -q '"./account.css"' sw.js; then echo 'Service worker shell references a missing account.css'; exit 1; fi
           grep -q 'آگهی‌های مختص نیازمندی‌های مرودشت' index.html
           grep -q 'localAdsOnly' app.js
