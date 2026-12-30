@@ -360,6 +360,7 @@ $("#editAdForm")?.elements.title?.addEventListener("input",updateEditCounters);
 $("#editAdForm")?.elements.description?.addEventListener("input",updateEditCounters);
 $("#editPhotos")?.addEventListener("change",async e=>{if(!session?.access_token){showAppToast("ورود لازم است","برای افزودن تصویر ابتدا وارد حساب شوید.","error");e.target.value="";return}const files=[...e.target.files],remaining=5-editImagePaths.length-editNewPhotos.length;if(files.length>remaining){showAppToast("تعداد تصاویر بیش از حد مجاز است","فقط "+remaining+" تصویر دیگر می‌توانید اضافه کنید.","error");e.target.value="";return}for(const file of files){if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>8*1024*1024){showAppToast("فایل تصویر پذیرفته نشد","فقط JPG، PNG یا WEBP تا حجم ۸ مگابایت مجاز است.","error");continue}try{const blob=await compress(file);editNewPhotos.push({blob,url:URL.createObjectURL(blob),path:null})}catch(err){showAppToast("پردازش تصویر ناموفق بود",err.message,"error")}}renderEditPhotoManager();e.target.value=""});
 $("#editNewPreviews")?.addEventListener("click",e=>{const b=e.target.closest("[data-remove-edit-photo]");if(!b)return;const photo=editNewPhotos.splice(Number(b.dataset.removeEditPhoto),1)[0];if(photo?.url)URL.revokeObjectURL(photo.url);renderEditPhotoManager()});
+ $("#editCurrentPhotos")?.addEventListener("click",e=>{const b=e.target.closest("[data-remove-current-edit-photo]");if(!b)return;const index=Number(b.dataset.removeCurrentEditPhoto);if(!Number.isInteger(index)||index<0||index>=editImagePaths.length)return;const [path]=editImagePaths.splice(index,1);if(path)editRemovedPaths.push(path);renderEditPhotoManager()});
 $("#form").addEventListener("submit",submitAd);$("#photos").addEventListener("change",async e=>{if(!session?.access_token){alert("برای بارگذاری تصویر ابتدا وارد حساب کاربری شوید.");e.target.value="";$("#accountModal").classList.add("show");return}const files=[...e.target.files];if(photos.length+files.length>5){alert("حداکثر ۵ تصویر انتخاب کنید.");e.target.value="";return}let accepted=0;for(let i=0;i<files.length;i++){const f=files[i];setPhotoStatus("در حال آماده‌سازی تصویر "+(i+1).toLocaleString("fa-IR")+" از "+files.length.toLocaleString("fa-IR")+"…",Math.round(i/files.length*100));if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>8*1024*1024){alert("فقط JPG، PNG یا WEBP تا حجم ۸ مگابایت پذیرفته می‌شود.");continue}try{const blob=await compress(f);photos.push({blob,url:URL.createObjectURL(blob)});accepted++}catch(err){alert(err.message)}}renderPreviews();setPhotoStatus(accepted?accepted.toLocaleString("fa-IR")+" تصویر آماده بارگذاری است.":photos.length?photos.length.toLocaleString("fa-IR")+" تصویر در فهرست باقی مانده.":"تصویر معتبری آماده نشد.");e.target.value=""});$("#previews").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){const p=photos.splice(Number(b.dataset.remove),1)[0];URL.revokeObjectURL(p.url);renderPreviews()}});$("#ads").addEventListener("click",e=>{if(e.target.closest("a"))return;const cmp=e.target.closest("[data-compare]");if(cmp){e.stopPropagation();toggleCompare(cmp.dataset.compare);return}const fav=e.target.closest("[data-fav]");if(fav){const id=fav.dataset.fav;favorites.has(id)?favorites.delete(id):favorites.add(id);if(favorites.has(id))window.__trackAnalyticsEvent?.("favorite",id,{action_label:"افزودن به علاقه‌مندی"});localStorage.setItem("nm_favorites",JSON.stringify([...favorites]));render();return}const card=e.target.closest("[data-id]");if(card){const a=ads.find(x=>x.id===card.dataset.id);if(a)showDetails(a)}});$("#search").onclick=render;$("#q").oninput=render;$("#refresh").onclick=loadAds;$("#recentFilter")&&( $("#recentFilter").textContent="◷ بازدیدهای اخیر ("+recentIds.length.toLocaleString("fa-IR")+")");$("#compareOpen")?.addEventListener("click",openCompare);$("#compareClear")?.addEventListener("click",()=>{compareIds=[];localStorage.removeItem("nm_compare");render()});$("#compareContent")?.addEventListener("click",e=>{const b=e.target.closest("[data-compare-remove]");if(b){toggleCompare(b.dataset.compareRemove);openCompare()}});$("#new").onclick=openPostForm;$("#submitAd").addEventListener("click",e=>{if(postStep<2){e.preventDefault();changePostStep(1)}});$("#postBack").addEventListener("click",()=>changePostStep(-1));$("#postDescription").addEventListener("input",e=>$("#descriptionCount").textContent=e.target.value.length.toLocaleString("fa-IR"));$("#favoriteFilter").onclick=()=>{favoritesOnly=!favoritesOnly;recentOnly=false;$("#recentFilter")?.classList.remove("active");$("#favoriteFilter").classList.toggle("active",favoritesOnly);render()};$("#recentFilter")?.addEventListener("click",()=>{recentOnly=!recentOnly;favoritesOnly=false;$("#favoriteFilter").classList.remove("active");$("#recentFilter").classList.toggle("active",recentOnly);render()});["minPrice","maxPrice","areaFilter"].forEach(id=>$("#"+id).addEventListener("input",render));document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{if(b.dataset.close==="formModal"){closePostForm();return}const modal=$("#"+b.dataset.close);modal?.classList.remove("show");modal?.setAttribute("aria-hidden","true")});document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{sort=b.dataset.sort;document.querySelectorAll("[data-sort]").forEach(x=>x.classList.toggle("active",x===b));render()});$("#formModal").addEventListener("click",e=>{if(e.target.id==="formModal")closePostForm()});addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#install").hidden=false});$("#install").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null}};if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=107").catch(()=>{}));const initialCategory=new URLSearchParams(location.search).get("category");if(C.some(([name])=>name===initialCategory))active=initialCategory;categories();renderFields();loadAds().then(()=>{const deep=new URLSearchParams(location.search).get("ad");if(!deep)return;const a=ads.find(x=>String(x.id)===deep);if(a)showDetails(a)});
 
 $("#accountButton").onclick=()=>{$("#accountModal").classList.add("show");$("#accountModal").setAttribute("aria-hidden","false");updateAccountUI()};
@@ -520,14 +521,14 @@ async function showMyAds(){
   host.innerHTML='<div class="mine-error"><span>!</span><b>دریافت آگهی‌ها انجام نشد</b><p>'+esc(err.message)+'</p><small>اگر این خطا مربوط به ستون‌ها یا مجوزهاست، مهاجرت حساب کاربری در Supabase باید بررسی شود.</small><button type="button" data-reload-myads>تلاش دوباره</button></div>';
  }
 }
-let editNewPhotos=[],editImagePaths=[],editCurrentAd=null;
+let editNewPhotos=[],editImagePaths=[],editRemovedPaths=[],editCurrentAd=null;
 function clearEditNewPhotos(){editNewPhotos.forEach(p=>{if(p.url)URL.revokeObjectURL(p.url)});editNewPhotos=[]}
 function renderEditPhotoManager(){
  const current=$("#editCurrentPhotos"),added=$("#editNewPreviews"),hint=$("#editPhotoHint");
- current.innerHTML=editImagePaths.length?editImagePaths.map((p,i)=>'<div class="edit-photo-card"><img src="'+esc(photoUrl(p))+'" alt="تصویر فعلی '+(i+1)+'"><span>تصویر '+(i+1)+'</span></div>').join(""):'<div class="edit-no-photos">هنوز تصویری برای این آگهی ثبت نشده است.</div>';
+ current.innerHTML=editImagePaths.length?editImagePaths.map((p,i)=>'<div class="edit-photo-card"><img src="'+esc(photoUrl(p))+'" alt="تصویر فعلی '+(i+1)+'"><button type="button" class="edit-remove-photo" data-remove-current-edit-photo="'+i+'" aria-label="حذف تصویر فعلی '+(i+1)+' از آگهی" title="حذف تصویر از آگهی">×</button><span>تصویر '+(i+1)+'</span></div>').join(""):'<div class="edit-no-photos">هنوز تصویری برای این آگهی ثبت نشده است.</div>';
  added.innerHTML=editNewPhotos.map((p,i)=>'<div class="edit-photo-card edit-photo-new"><img src="'+esc(p.url)+'" alt="تصویر جدید '+(i+1)+'"><button type="button" data-remove-edit-photo="'+i+'" aria-label="حذف تصویر انتخاب‌شده">×</button><span>تصویر جدید</span></div>').join("");
  const total=editImagePaths.length+editNewPhotos.length;
- hint.textContent=total+' از ۵ تصویر · تصاویر فعلی حفظ می‌شوند و عکس‌های تازه به آن‌ها اضافه خواهند شد.';
+ hint.textContent=total+' از ۵ تصویر · '+(editRemovedPaths.length?'حذف '+editRemovedPaths.length+' تصویر پس از ذخیره اعمال می‌شود.':'تصاویر انتخابی پس از ذخیره به‌روزرسانی می‌شوند.');
  $("#editPhotos").disabled=total>=5;
 }
 async function openEditAd(id){
@@ -536,7 +537,7 @@ async function openEditAd(id){
   const rows=await sb("ads?select=id,title,category,price,area,description,seller,phone,details,status,image_paths&owner_id=eq."+encodeURIComponent(session.user.id)+"&id=eq."+encodeURIComponent(id)+"&limit=1");
   const a=rows[0];if(!a)throw Error("آگهی متعلق به حساب شما نیست.");
   if(a.status==="sold")throw Error("آگهی فروخته‌شده قابل ویرایش نیست.");
-  const f=$("#editAdForm");f.reset();clearEditNewPhotos();editCurrentAd=a;editImagePaths=safeImages(a);
+  const f=$("#editAdForm");f.reset();clearEditNewPhotos();editRemovedPaths=[];editCurrentAd=a;editImagePaths=safeImages(a);
   ["id","title","category","price","area","description","seller","phone"].forEach(k=>{if(f.elements[k])f.elements[k].value=a[k]??""});
   $("#editCategory").innerHTML=C.map(x=>'<option value="'+esc(x[0])+'" '+(x[0]===a.category?"selected":"")+'>'+esc(x[0])+'</option>').join("");
   const vals=a.details&&typeof a.details==="object"?a.details:{},fields=FIELDS[a.category]||[];
@@ -594,10 +595,17 @@ async function saveEditAd(e){
    }
    if(!paths.includes(photo.path))paths.push(photo.path);
   }
-  if(editNewPhotos.length)await sb("rpc/attach_ad_images",{method:"POST",body:JSON.stringify({p_ad_id:d.id,p_paths:paths})});
-  editImagePaths=paths;clearEditNewPhotos();editCurrentAd=null;
+  if(editNewPhotos.length||editRemovedPaths.length)await sb("rpc/attach_ad_images",{method:"POST",body:JSON.stringify({p_ad_id:d.id,p_paths:paths})});
+  const removedPaths=[...editRemovedPaths];let storageCleanupWarning=false;
+  if(removedPaths.length){
+   try{
+    const response=await fetch(SB_URL+"/storage/v1/object/ad-images",{method:"DELETE",headers:{...headers,"Authorization":"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({prefixes:removedPaths})});
+    if(!response.ok)storageCleanupWarning=true;
+   }catch(_){storageCleanupWarning=true}
+  }
+  editImagePaths=paths;editRemovedPaths=[];clearEditNewPhotos();editCurrentAd=null;
   const modal=$("#editAdModal");modal.classList.remove("show");modal.setAttribute("aria-hidden","true");
-  showAppToast("ویرایش آگهی ثبت شد","آگهی برای بررسی مجدد مدیر ارسال شد.","info");
+  showAppToast("ویرایش آگهی ثبت شد",storageCleanupWarning?"تصاویر از آگهی برداشته شدند؛ پاک‌سازی فایل‌های ذخیره‌شده کامل نشد و نیازمند بررسی است.":"آگهی برای بررسی مجدد مدیر ارسال شد."+(removedPaths.length?" تصاویر انتخاب‌شده نیز حذف شدند.":""),"info");
   await showMyAds();await loadAds();
  }catch(err){
   showAppToast(textSaved?"اطلاعات ذخیره شد؛ تصاویر باقی مانده‌اند":"ذخیره ویرایش انجام نشد",err.message||"لطفاً دوباره تلاش کنید.","error");
