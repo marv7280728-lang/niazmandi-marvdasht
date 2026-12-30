@@ -677,3 +677,8 @@ main{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 
 /* Compact transaction-safety guidance in ad details. */
 .deal-safety{margin:14px 0 4px;padding:0 13px;border:1px solid #dce9e2;border-radius:14px;background:#f6faf7;color:#315b45}.deal-safety summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-size:12px;font-weight:800}.deal-safety summary::-webkit-details-marker{display:none}.deal-safety summary:after{content:"＋";margin-inline-start:auto;color:#438361;font-size:16px}.deal-safety[open] summary:after{content:"−"}.deal-safety ul{margin:0;padding:0 19px 0 0;font-size:11px;line-height:2.05;color:#405b4b}.deal-safety p{margin:7px 0 12px;padding-top:8px;border-top:1px solid #e1ebe4;font-size:10px;line-height:1.8;color:#64766b}
+
+/* Keep the listing action bar visibly above the persistent bottom navigation. */
+#formModal.show .post-wizard-actions{bottom:calc(88px + env(safe-area-inset-bottom));}
+body:has(#formModal.show) #bottomNav{z-index:160;}
+@media(min-width:700px){#formModal.show .post-wizard-actions{bottom:100px;}}
