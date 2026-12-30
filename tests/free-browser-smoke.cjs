@@ -731,10 +731,11 @@ assert(
     });
     await admin.locator("#dashboard").waitFor({ state: "visible", timeout: 15000 });
     await admin.locator("#summary").waitFor({ state: "visible" });
-    assert((await admin.locator("#summary").innerText()).includes("۱۰۰ از ۱۲۰۰"),
+    const normalizeFaNumber = value => value.replace(/[٬,]/g, "");
+    assert(normalizeFaNumber(await admin.locator("#summary").innerText()).includes("۱۰۰ از ۱۲۰۰"),
       "Synthetic authenticated admin did not load the complete 1,200-ad result set: " + await admin.locator("#summary").innerText());
-    assert((await admin.locator("#nTotal").innerText()).includes("۱۲۰۰") &&
-      (await admin.locator("#nPending").innerText()).includes("۱۲۰۰"),
+    assert(normalizeFaNumber(await admin.locator("#nTotal").innerText()).includes("۱۲۰۰") &&
+      normalizeFaNumber(await admin.locator("#nPending").innerText()).includes("۱۲۰۰"),
       "Admin KPIs did not use the full paginated result set.");
     assert(JSON.stringify(adminPageOffsets) === JSON.stringify([0, 500, 1000]),
       "Admin did not request all pages in 500-row chunks: " + JSON.stringify(adminPageOffsets));
