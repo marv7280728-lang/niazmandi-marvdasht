@@ -201,8 +201,8 @@ jobs:
           grep -q 'id="submitAd" aria-label="ادامه به مرحله بعد"' index.html
           grep -q 'aria-modal="true" aria-labelledby="postFormTitle"' index.html
           grep -q 'post-wizard-actions{position:sticky;bottom:0' app.css
-          grep -q 'if(postStep<2){changePostStep(1);return;}' app.js
-          grep -q 'if(!validatePostStep())return;' app.js
+          grep -q 'if(postStep<2){changePostStep(1);return}' app.js
+          grep -q 'if(!pendingAdSubmission&&!validatePostStep())return;' app.js
           grep -q 'id="postBack"' index.html
           grep -q 'id="submitAd"' index.html
           grep -q 'function changePostStep' app.js
