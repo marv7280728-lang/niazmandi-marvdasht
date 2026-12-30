@@ -177,6 +177,9 @@ jobs:
           grep -q 'id="editDivarConsent"' index.html
           grep -q 'owner_reconfirmed_permission' supabase/migrations/20261230115451_owner_phone_consent_recheck.sql
           grep -q 'private.edit_own_ad_with_contact_consent' supabase/migrations/20261230115608_private_owner_ad_edit_helper.sql
+          test -s supabase/migrations/20261230120015_rate_limit_owner_divar_submission.sql
+          grep -q 'private.consume_ad_submission_rate_limit' supabase/migrations/20261230120015_rate_limit_owner_divar_submission.sql
+          grep -q 'auth.uid() is null' supabase/migrations/20261230120015_rate_limit_owner_divar_submission.sql
           grep -q 'PersianMarketplaceText?.formatAdText' discovery.js
           grep -q 'cleanup_skipped_reason' supabase/functions/divar-marvdasht-sync/index.ts
           grep -q 'no-store' _headers
