@@ -4,6 +4,7 @@ const SUPABASE_URL = "https://mtelrdfxpwokijvbijot.supabase.co";
 const SUPABASE_KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4";
 const client = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
+    experimental: { passkey: true },
     persistSession: false,
     autoRefreshToken: false,
     detectSessionInUrl: false
