@@ -164,7 +164,32 @@ assert(
     await brand.selectOption({ label: "ایران‌خودرو" });
     assert(await model.isEnabled(), "Vehicle model selector did not enable after brand selection.");
     assert(await model.locator("option").count() > 2, "Vehicle models did not populate.");
-    report.push("Ad form: category picker and dependent vehicle brand/model selectors passed.");
+    const postProgress = desktop.locator(".post-progress-track");
+    assert(await postProgress.getAttribute("role") === "progressbar" &&
+      await postProgress.getAttribute("aria-valuenow") === "1",
+      "Ad wizard progress is not exposed accessibly to assistive technology.");
+    await desktop.locator('#form [name="title"]').fill("تست مسیر ثبت آگهی");
+    await desktop.locator("#submitAd").click();
+    await desktop.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
+    assert(await postProgress.getAttribute("aria-valuenow") === "2",
+      "Ad wizard progress did not advance to step two.");
+    await desktop.locator("#submitAd").click();
+    await desktop.waitForFunction(() => document.querySelector('[data-post-step="2"]')?.hidden === false);
+    assert(await postProgress.getAttribute("aria-valuenow") === "3" &&
+      await desktop.locator("#submitAd").isVisible(),
+      "Final review step or submit action is not visible.");
+    const stickyAction = await desktop.locator(".post-wizard-actions").evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, viewport: innerHeight, position: getComputedStyle(el).position };
+    });
+    assert(stickyAction.position === "sticky" && stickyAction.top >= 0 &&
+      stickyAction.bottom <= stickyAction.viewport + 1,
+      "Ad wizard action bar is not visible within the viewport: " + JSON.stringify(stickyAction));
+    await desktop.locator("#postBack").click();
+    await desktop.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
+    assert(await postProgress.getAttribute("aria-valuenow") === "2",
+      "Ad wizard back action did not restore the correct progress.");
+    report.push("Ad form: category-dependent fields, three-step navigation, accessible progress and sticky submit action passed.");
 
     await desktop.locator("#formModal .close").click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
