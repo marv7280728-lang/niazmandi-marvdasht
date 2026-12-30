@@ -62,7 +62,7 @@ jobs:
         run: |
           for attempt in $(seq 1 36); do
             if curl -fsS "$BASE_URL/" | grep -q '20261230-offset2' &&
-               curl -fsS "$BASE_URL/sw.js" | grep -q 'niazmandi-marvdasht-v125'; then
+               curl -fsS "$BASE_URL/sw.js" | grep -q 'niazmandi-marvdasht-v126'; then
               echo "The deployed site now serves the native seller acquisition update."
               exit 0
             fi
