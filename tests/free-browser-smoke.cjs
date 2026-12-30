@@ -79,7 +79,7 @@ assert(
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200 after 3 attempts; last status: " + (homeResponse?.status() ?? "no response"));
     const shellHtml = await homeResponse.text();
     assert(shellHtml.includes("app.css?v=20261230-growth1") &&
-      shellHtml.includes("app.js?v=20261230-growth4"),
+      shellHtml.includes("app.js?v=20261230-offset1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -93,7 +93,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v124"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v125"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
