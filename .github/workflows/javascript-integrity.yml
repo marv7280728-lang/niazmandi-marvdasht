@@ -154,7 +154,7 @@ jobs:
           ! grep -q 'translateY(-8px)' app.css
           grep -q 'class="nav-icon"' index.html
           grep -q 'aria-hidden="true"' index.html
-          grep -q 'sw.js?v=115' app.js
+          grep -q 'sw.js?v=117' app.js
           grep -q 'class="deal-safety"' app.js
           grep -q 'پیش از پرداخت یا بیعانه' app.js
           grep -q 'هویت آگهی‌دهنده و مالکیت یا مدارک' app.js
@@ -252,6 +252,10 @@ jobs:
 
       - name: Verify accessible live search suggestions
         run: |
+          grep -q 'id="savedSearchName"' index.html
+          grep -q 'sort,favoritesOnly,recentOnly,localAdsOnly' app.js
+          grep -q 'renderCategoryFilters();render();' app.js
+          grep -q 'Saved search regression' tests/free-browser-smoke.cjs
           grep -q 'function renderSearchSuggestions' app.js
           grep -q 'data-search-ad' app.js
           grep -q 'id="searchSuggestions"' index.html
