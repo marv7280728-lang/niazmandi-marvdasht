@@ -654,6 +654,102 @@ assert(
     await admin.screenshot({ path: path.join(artifacts, "admin-login.png"), fullPage: false });
     report.push("Admin: login page loads; dashboard remains hidden before authentication.");
 
+    const syntheticAdminAds = Array.from({ length: 1200 }, (_, index) => ({
+      id: "ci-admin-ad-" + String(index + 1).padStart(4, "0"),
+      title: "آگهی آزمایشی پنل " + String(index + 1).padStart(4, "0"),
+      category: "خرید و فروش",
+      price: "توافقی",
+      area: "مرودشت",
+      description: "داده ساختگی برای آزمون صفحه‌بندی؛ هیچ داده واقعی تغییر نمی‌کند.",
+      seller: "آزمون خودکار",
+      phone: null,
+      icon: "🧪",
+      status: "pending",
+      created_at: new Date(Date.now() - index * 1000).toISOString(),
+      details: {},
+      image_paths: [],
+      source: "native",
+      external_id: null,
+      source_url: null,
+      contact_consent: false,
+      contact_consent_at: null,
+      contact_consent_source: null
+    }));
+    const adminPageOffsets = [];
+    let unexpectedAdminWrites = 0;
+    await admin.route("https://mtelrdfxpwokijvbijot.supabase.co/**", async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const method = request.method();
+      if (url.pathname === "/rest/v1/ads" && method === "GET" && url.searchParams.has("offset")) {
+        const offset = Number(url.searchParams.get("offset") || 0);
+        const limit = Number(url.searchParams.get("limit") || 500);
+        adminPageOffsets.push(offset);
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(syntheticAdminAds.slice(offset, offset + limit))
+        });
+        return;
+      }
+      if (url.pathname === "/rest/v1/ads" && method === "HEAD") {
+        const filter = url.searchParams.get("status");
+        const count = filter === "eq.pending" ? 1200 : filter === "eq.approved" || filter === "eq.rejected" ? 0 : 1200;
+        await route.fulfill({ status: 200, headers: { "content-range": "0-0/" + count }, body: "" });
+        return;
+      }
+      if (url.pathname === "/rest/v1/ads" && method === "GET") {
+        const limit = Number(url.searchParams.get("limit") || 1000);
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(syntheticAdminAds.slice(0, limit)) });
+        return;
+      }
+      if (method !== "GET" && method !== "HEAD") unexpectedAdminWrites++;
+      if (url.pathname.endsWith("/functions/v1/divar-marvdasht-sync")) {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ found: false }) });
+        return;
+      }
+      if (url.pathname.endsWith("/rest/v1/rpc/admin_analytics")) {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ totals: {}, series: [], top_ads: [], categories: [] }) });
+        return;
+      }
+      if (url.pathname.endsWith("/rest/v1/rpc/admin_analytics_detail")) {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ totals: {}, sessions: [], events: [], pages: [], actions: [] }) });
+        return;
+      }
+      if (url.pathname.endsWith("/rest/v1/rpc/admin_analytics_top_ad_times")) {
+        await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    });
+    await admin.waitForFunction(() => typeof window.__adminAcceptPasskeySession === "function", null, { timeout: 10000 });
+    await admin.evaluate(async () => {
+      await window.__adminAcceptPasskeySession({
+        access_token: "eyJhbGciOiJub25lIn0.eyJhcHBfbWV0YWRhdGEiOnsicm9sZSI6ImFkbWluIn19.synthetic-ci-signature",
+        user: { email: "synthetic-admin@example.invalid" }
+      });
+    });
+    await admin.locator("#dashboard").waitFor({ state: "visible", timeout: 15000 });
+    await admin.locator("#summary").waitFor({ state: "visible" });
+    assert((await admin.locator("#summary").innerText()).includes("۱۰۰ از ۱۲۰۰"),
+      "Synthetic authenticated admin did not load the complete 1,200-ad result set: " + await admin.locator("#summary").innerText());
+    assert((await admin.locator("#nTotal").innerText()).includes("۱۲۰۰") &&
+      (await admin.locator("#nPending").innerText()).includes("۱۲۰۰"),
+      "Admin KPIs did not use the full paginated result set.");
+    assert(JSON.stringify(adminPageOffsets) === JSON.stringify([0, 500, 1000]),
+      "Admin did not request all pages in 500-row chunks: " + JSON.stringify(adminPageOffsets));
+    assert(await admin.locator("#cards .card").count() === 100,
+      "Admin should render only the first 100 cards for responsiveness.");
+    await admin.locator("#loadMoreAds").click();
+    assert((await admin.locator("#summary").innerText()).includes("۲۰۰ از ۱۲۰۰"),
+      "Load-more did not advance the visible page to 200 of 1,200.");
+    assert(await admin.locator("#cards .card").count() === 200,
+      "Load-more did not render the next 100 moderation cards.");
+    assert(unexpectedAdminWrites === 0,
+      "Synthetic admin pagination test unexpectedly attempted a write: " + unexpectedAdminWrites);
+    report.push("Admin pagination: synthetic admin session loaded all 1,200 mocked ads in three 500-row pages; KPIs used the full set; UI rendered 100 cards initially and 200 after load-more; no database writes were allowed.");
+
+
     assert(errors.length === 0, "Uncaught browser errors: " + errors.join(" | "));
     report.push("Uncaught JavaScript page errors: none.");
     fs.writeFileSync(path.join(artifacts, "report.txt"), report.join("\n") + "\n", "utf8");
