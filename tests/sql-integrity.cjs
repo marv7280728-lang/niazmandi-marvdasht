@@ -93,7 +93,7 @@ assert(campaignAnalyticsMigration.includes("native_post_cta_click") &&
   "Native seller acquisition analytics events must be allowed by the database migration.");
 
 const divarUrlRegexMigration = fs.readFileSync(
-  path.join(process.cwd(), "supabase/migrations/20261230161000_fix_divar_url_regex.sql"),
+  path.join(process.cwd(), "supabase/migrations/20261230155256_fix_divar_url_regex.sql"),
   "utf8"
 );
 const correctDivarDot = "divar" + slash + ".ir";
