@@ -858,7 +858,7 @@ $("#categoryFilterFields")?.addEventListener("change",e=>{const k=e.target.datas
 $("#saveSearch")?.addEventListener("click",saveCurrentSearch);
 $("#clearBrowseFilters")?.addEventListener("click",clearBrowseFilters);
 $("#savedSearchSelect")?.addEventListener("change",e=>applySavedSearch(e.target.value));
-$("#savedSearchNotice")?.addEventListener("click",()=>{const details=$("#savedSearchNotice").closest("details");if(details)details.open=true;$("#savedSearchSelect")?.focus()});
+$("#savedSearchNotice")?.addEventListener("click",()=>{const details=$(".advanced");if(details)details.open=true;$("#savedSearchSelect")?.focus()});
 $("#deleteSavedSearch")?.addEventListener("click",()=>{const i=$("#savedSearchSelect").value;if(i==="")return;savedSearches.splice(Number(i),1);localStorage.setItem("nm_saved_searches",JSON.stringify(savedSearches));savedSearchRefresh()});
 $("#cats")?.addEventListener("click",()=>{categoryFilterValues={};renderCategoryFilters();render()});
 
