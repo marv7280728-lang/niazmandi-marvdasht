@@ -189,12 +189,39 @@ assert(
     await desktop.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
     assert(await postProgress.getAttribute("aria-valuenow") === "2",
       "Ad wizard back action did not restore the correct progress.");
+    assert(await desktop.locator("#postContinueTop").isVisible(),
+      "The ad form's always-visible continue action is missing.");
+    await desktop.locator('#form [name="title"]').fill("آگهی آزمایشی");
+    await desktop.locator("#postContinueTop").click();
+    await desktop.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
+    assert(await desktop.locator("#postStepCount").innerText() === "مرحله ۲ از ۳",
+      "Top continue action did not advance the ad form.");
+    await desktop.locator("#postBack").click();
+    await desktop.waitForFunction(() => document.querySelector('[data-post-step="0"]')?.hidden === false);
+    report.push("Ad form: always-visible top continue action advances and back navigation restores step one.");
     report.push("Ad form: category-dependent fields, three-step navigation, accessible progress and sticky submit action passed.");
 
     await desktop.locator("#formModal .close").click();
     await desktop.locator("#formModal.show").waitFor({ state: "hidden" });
     await desktop.screenshot({ path: path.join(artifacts, "homepage-desktop.png"), fullPage: false });
     report.push("Desktop screenshot captured.");
+
+    const mobilePostPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    mobilePostPage.on("pageerror", error => errors.push("mobile-post: " + error.message));
+    await mobilePostPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await mobilePostPage.locator('#bottomNav [data-nav="post"]').click();
+    await mobilePostPage.locator("#formModal.show").waitFor({ state: "visible" });
+    const mobileContinue = mobilePostPage.locator("#postContinueTop");
+    const mobileContinueRect = await mobileContinue.boundingBox();
+    assert(mobileContinueRect && mobileContinueRect.y >= 0 &&
+      mobileContinueRect.y + mobileContinueRect.height <= 844,
+      "Mobile continue action is outside the visible viewport: " + JSON.stringify(mobileContinueRect));
+    await mobileContinue.click();
+    await mobilePostPage.waitForFunction(() => document.querySelector('[data-post-step="1"]')?.hidden === false);
+    assert(await mobilePostPage.locator("#postStepCount").innerText() === "مرحله ۲ از ۳",
+      "Mobile continue action did not advance to the details step.");
+    report.push("Mobile ad form: continue action is visible without scrolling and advances to step two.");
+    await mobilePostPage.close();
 
     // Authenticated My Ads UI regression test with a mocked owner-scoped Supabase response.
     const ownerPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
