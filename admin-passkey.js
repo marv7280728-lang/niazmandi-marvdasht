@@ -107,19 +107,15 @@ loginButton?.addEventListener("click", async () => {
   }
 });
 
-window.addEventListener("admin:password-session", async (event) => {
-  const { access_token, refresh_token } = event.detail || {};
-  if (!access_token || !refresh_token) return;
-  try {
-    const { error } = await client.auth.setSession({ access_token, refresh_token });
-    if (error) throw error;
-    if (managePanel) managePanel.classList.remove("hidden");
-    if (manageStatus) manageStatus.textContent = "این گوشی را یک‌بار ثبت کنید تا دفعات بعد با اثر انگشت وارد شوید.";
-  } catch (error) {
-    if (manageStatus) manageStatus.textContent = "برای ثبت Passkey دوباره با ایمیل و گذرواژه وارد شوید.";
-    console.warn("Passkey enrollment session could not be initialized:", error);
-  }
-});
+window.__adminPersistPasswordSession = async ({ access_token, refresh_token }) => {
+  if (!access_token || !refresh_token) throw new Error("نشست ورود کامل نیست.");
+  const { data, error } = await client.auth.setSession({ access_token, refresh_token });
+  if (error) throw error;
+  if (!data?.session?.access_token) throw new Error("ذخیره نشست مدیر تأیید نشد.");
+  if (managePanel) managePanel.classList.remove("hidden");
+  if (manageStatus) manageStatus.textContent = "این گوشی را یک‌بار ثبت کنید تا دفعات بعد با اثر انگشت وارد شوید.";
+  return data.session;
+};
 
 registerButton?.addEventListener("click", async () => {
   if (!supported()) {
