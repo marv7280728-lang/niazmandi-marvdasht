@@ -15,6 +15,8 @@
   let tickHandle = null;
   let overlay = null;
   let handlingRemoteLogout = false;
+  let timerElement = null;
+  let timerValue = null;
 
   try {
     if ("BroadcastChannel" in window) {
@@ -51,6 +53,24 @@
     if (event.key !== "marvdasht-admin-session-event" || !event.newValue) return;
     try { receive(JSON.parse(event.newValue)); } catch (_) {}
   });
+
+  function buildTopTimer() {
+    timerElement = $("#adminSessionTimer");
+    timerValue = $("#adminSessionRemaining");
+    return !!(timerElement && timerValue);
+  }
+
+  function renderTopTimer(remaining) {
+    if (!timerElement || !timerValue) buildTopTimer();
+    if (!timerElement || !timerValue) return;
+    const seconds = Math.max(0, Math.ceil(remaining / 1000));
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    const fa = value => String(value).padStart(2, "0").replace(/\\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+    timerValue.textContent = fa(minutes) + ":" + fa(rest);
+    timerElement.classList.toggle("is-warning", seconds <= 60);
+    timerElement.classList.toggle("is-critical", seconds <= 20);
+  }
 
   function buildWarning() {
     if (overlay) return overlay;
@@ -153,6 +173,7 @@
     if (!active) return;
     const elapsed = Date.now() - lastActivity;
     const remaining = IDLE_LIMIT_MS - elapsed;
+    renderTopTimer(remaining);
     if (remaining <= 0) {
       endSession("idle");
       return;
@@ -171,15 +192,23 @@
     lastActivity = Date.now();
     lastBroadcast = 0;
     hideWarning();
+    buildTopTimer();
+    if (timerElement) timerElement.classList.remove("hidden");
+    renderTopTimer(IDLE_LIMIT_MS);
     clearInterval(tickHandle);
     tickHandle = setInterval(checkIdle, 1000);
     broadcast({ type: "activity" });
   });
 
-  $("#logout")?.addEventListener("click", () => {\n    if (active && !handlingRemoteLogout) broadcast({ type: "logout" });\n  }, true);\n\n  window.addEventListener("admin:logout", () => {
+  $("#logout")?.addEventListener("click", () => {
+    if (active && !handlingRemoteLogout) broadcast({ type: "logout" });
+  }, true);
+
+  window.addEventListener("admin:logout", () => {
     active = false;
     clearInterval(tickHandle);
     tickHandle = null;
     hideWarning();
+    if (timerElement) timerElement.classList.add("hidden");
   });
 })();
