@@ -699,3 +699,17 @@ body:has(#formModal.show) #bottomNav{z-index:130;}
 
 /* The ad-entry dialog and its action controls must sit above the fixed navigation dock. */
 #formModal.show{z-index:170!important}
+
+/* Accessible live search suggestions based only on the public listings already loaded. */
+.search-wrap{position:relative;z-index:12;max-width:980px;margin:17px auto 0}
+.search-wrap .search{max-width:none;margin:0}
+.search-suggestions{position:absolute;top:calc(100% + 7px);right:0;left:0;z-index:30;display:grid;gap:3px;padding:7px;border:1px solid #e0ebe3;border-radius:16px;background:#fff;color:#20382b;box-shadow:0 16px 38px #062d1f30;max-height:min(56vh,390px);overflow:auto}
+.search-suggestions[hidden]{display:none}
+.search-suggestion{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:10px;border:0;border-radius:11px;background:#fff;color:#263b30;text-align:right}
+.search-suggestion:hover,.search-suggestion:focus-visible{outline:2px solid #b6d9c4;outline-offset:-2px;background:#f2f8f4}
+.search-suggestion-main{display:grid;gap:3px;flex:1;min-width:0}
+.search-suggestion-main b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.search-suggestion-main small{font-size:9px;color:#77877d}
+.search-suggestion strong{flex:0 0 auto;color:#176b4c;font-size:10px}
+.search-suggestion-arrow{color:#8ba295;font-size:13px}
+@media(min-width:700px){.search-wrap{margin-top:17px}.search-suggestions{max-height:420px}}
