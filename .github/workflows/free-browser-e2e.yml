@@ -4,34 +4,41 @@ on:
   push:
     branches: [main]
     paths:
-      - "tests/free-browser-smoke.cjs"
+      - "tests/**"
       - ".github/workflows/free-browser-e2e.yml"
       - "index.html"
       - "seo/**"
       - "robots.txt"
       - "sitemap.xml"
       - "manifest.webmanifest"
+      - "_headers"
       - "sw.js"
       - "admin.html"
+      - "admin.js"
+      - "admin.css"
+      - "admin-login.js"
+      - "admin-login.css"
+      - "admin-session.js"
+      - "admin-passkey.js"
+      - "admin-advanced.js"
+      - "admin-advanced.css"
       - "app.js"
       - "app.css"
       - "messages.css"
-      - "supabase/functions/webpush/**"
-      - "supabase/migrations/20261229_web_push_notifications.sql"
-      - "admin.js"
-      - "admin-passkey.js"
-      - "admin.css"
-      - "post-premium.js"
-      - "post-premium.css"
       - "persian-text.js"
       - "discovery.js"
+      - "post-premium.js"
+      - "post-premium.css"
+      - "android/**"
+      - "supabase/migrations/**"
+      - "supabase/functions/webpush/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: free-browser-e2e-\${{ github.ref }}
+  group: free-browser-e2e-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
