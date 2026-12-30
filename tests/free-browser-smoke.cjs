@@ -93,7 +93,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v127"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v128"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -560,23 +560,23 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV127: worker.includes("niazmandi-marvdasht-v127"),
+        cacheV128: worker.includes("niazmandi-marvdasht-v128"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV127: app.includes('sw.js?v=127'),
+        appRegistersV128: app.includes('sw.js?v=127'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
     assert(accountAndWorker.activeScript.includes("sw.js?v=127"),
-      "Live site is not running the updated Service Worker v127: " + accountAndWorker.activeScript);
+      "Live site is not running the updated Service Worker v128: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV127 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV127 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.cacheV128 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV128 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v127 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v127 is active and its shell references only available assets.");
+      "Live account center or Service Worker v128 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v128 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
@@ -638,6 +638,10 @@ assert(
       "Admin login fields are missing.");
     assert(await admin.locator("#passkeyLoginBtn").count() === 1,
       "Admin passkey login control is missing.");
+    const adminListAsset = await admin.request.get(BASE + "/admin.js?v=20261230-paginated1");
+    const adminListSource = await adminListAsset.text();
+    assert(adminListAsset.status() === 200 && adminListSource.includes("async function fetchAllAdminAds") && adminListSource.includes('id="loadMoreAds"'),
+      "Admin moderation list pagination is not deployed.");
     const sessionTimerAsset = await admin.request.get(BASE + "/admin-session.js?v=20261230-idle15m3");
     const sessionTimerSource = await sessionTimerAsset.text();
     assert(sessionTimerAsset.status() === 200 && sessionTimerSource.includes("function formatCountdown(remaining)") &&
