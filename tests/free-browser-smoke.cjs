@@ -21,8 +21,8 @@ const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-sessi
 const adminAdvancedSource = fs.readFileSync(path.join(process.cwd(), "admin-advanced.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(process.cwd(), "admin.js"), "utf8");
 assert(adFormSource.includes("const APPROVED_AD_PAGE_SIZE=500;") &&
-  adFormSource.includes('"Range":offset+"-"+end') &&
-  adFormSource.includes('"Range-Unit":"items"') &&
+  adFormSource.includes('&offset="+offset') &&
+  !adFormSource.includes('"Range":offset') &&
   adFormSource.includes("const rows=await fetchAllApprovedAds();"),
   "Marketplace must load all approved ads in bounded, ordered pages rather than stopping at the first 1000 rows.");
 assert(!/status=eq\\.approved&order=created_at\\.desc&limit=1000/.test(adFormSource),
