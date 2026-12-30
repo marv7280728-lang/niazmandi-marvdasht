@@ -234,4 +234,5 @@ jobs:
           grep -q 'ad_submission_idempotency' supabase/migrations/20261230034612_ad_submission_idempotency.sql
           grep -q 'pg_advisory_xact_lock' supabase/migrations/20261230034612_ad_submission_idempotency.sql
           grep -q 'lookup_ad_submission' supabase/migrations/20261230034612_ad_submission_idempotency.sql
+          grep -q 'ad_submission_idempotency_deny_direct_access' supabase/migrations/20261230035025_deny_direct_access_to_submission_idempotency.sql
           echo "Persistent submission recovery and server idempotency checks passed"
