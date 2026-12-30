@@ -25,7 +25,7 @@ client.auth.onAuthStateChange((event, session) => {
   // listener only keeps the dashboard token current after automatic refresh.
   if (event !== "TOKEN_REFRESHED" || !session) return;
   if (session.user?.app_metadata?.role === "admin") {
-    window.dispatchEvent(new CustomEvent("admin:session-restored", { detail: { session } }));
+    window.dispatchEvent(new CustomEvent("admin:token-refreshed", { detail: { session } }));
   } else {
     queueMicrotask(() => client.auth.signOut({ scope: "local" }).catch(() => {}));
   }

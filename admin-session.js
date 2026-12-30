@@ -157,6 +157,7 @@
     if (reason !== "remote" && !handlingRemoteLogout) {
       broadcast({ type: "logout" });
     }
+    window.__adminLogoutReason = reason === "idle" ? "idle" : reason === "remote" ? "remote" : "manual";
     const logoutButton = $("#logout");
     if (logoutButton) logoutButton.click();
     const message = reason === "idle"
