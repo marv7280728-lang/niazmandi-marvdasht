@@ -62,9 +62,12 @@ jobs:
           BASE_URL: https://marv7280728-lang.github.io/niazmandi-marvdasht
         run: |
           for attempt in $(seq 1 36); do
-            if curl -fsS "$BASE_URL/" | grep -q '20261231-mobile-touch-scroll-lock2' &&
-               curl -fsS "$BASE_URL/app.css?v=20261231-mobile-touch-scroll-lock2" | grep -q '.account-modal{align-items:center;padding:16px;z-index:145}' &&
-               curl -fsS "$BASE_URL/sw.js" | grep -q 'niazmandi-marvdasht-v134'; then
+            if curl -fsS "$BASE_URL/" -o /tmp/marvdasht-index.html &&
+               grep -q '20261231-authenticated-ad-posting' /tmp/marvdasht-index.html &&
+               curl -fsS "$BASE_URL/app.css?v=20261231-authenticated-ad-posting" -o /tmp/marvdasht-app.css &&
+               grep -q '.account-modal{align-items:center;padding:16px;z-index:145}' /tmp/marvdasht-app.css &&
+               curl -fsS "$BASE_URL/sw.js" -o /tmp/marvdasht-sw.js &&
+               grep -q 'niazmandi-marvdasht-v134' /tmp/marvdasht-sw.js; then
               echo "The deployed site now serves the mobile search scroll-lock fix and current service worker."
               exit 0
             fi
