@@ -99,8 +99,8 @@ assert(
     assert(await desktop.locator("#main-content").evaluate(el => document.activeElement === el), "Activating the skip link did not move focus to main content.");
     report.push("Keyboard accessibility: first-tab skip link moves focus to main content.");
     await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
-    assert(shellHtml.includes("app.css?v=20261231-account-modal-layer1") &&
-      shellHtml.includes("app.js?v=20261231-account-modal-layer1"),
+    assert(shellHtml.includes("app.css?v=20261231-auth-choice-cards1") &&
+      shellHtml.includes("app.js?v=20261231-auth-choice-cards1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -258,6 +258,24 @@ assert(
     await desktop.locator("#accountModal.show").waitFor({ state: "visible" });
     assert(await desktop.locator('#bottomNav [data-nav="account"]').getAttribute("aria-current") === "page",
       "Account navigation did not become current.");
+    const signupCard = desktop.locator('#accountAuthChoices [data-auth-mode="signup"]');
+    const loginCard = desktop.locator('#accountAuthChoices [data-auth-mode="login"]');
+    assert(await signupCard.isVisible() && await loginCard.isVisible(),
+      "Guest account screen must present distinct signup and login choice cards.");
+    await signupCard.click();
+    assert(await desktop.locator("#accountForm").isVisible() &&
+      await desktop.locator('#accountForm input[name="mode"]').inputValue() === "signup" &&
+      await desktop.locator("#accountAuthChoices").isHidden(),
+      "Signup card did not open the dedicated free-registration form.");
+    await desktop.locator("#accountAuthBack").click();
+    assert(await signupCard.isVisible() && await loginCard.isVisible(),
+      "Back action did not restore the account choice cards.");
+    await loginCard.click();
+    assert(await desktop.locator('#accountForm input[name="mode"]').inputValue() === "login" &&
+      await desktop.locator('#accountForm input[name="password"]').getAttribute("autocomplete") === "current-password" &&
+      await desktop.locator("#accountAuthSelectedTitle").textContent() === "ورود به حساب",
+      "Login card did not open the existing-account form with login semantics.");
+    report.push("Account entry: separate signup/login cards, back navigation and mode-specific password autocomplete pass.");
     await desktop.locator('#accountModal [data-close="accountModal"]').click();
     await desktop.locator("#accountModal.show").waitFor({ state: "hidden" });
     await desktop.locator('#bottomNav [data-nav="home"]').click();
