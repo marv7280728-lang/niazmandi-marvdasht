@@ -6,6 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,6 +58,11 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import java.util.concurrent.Executors
 
 private const val API = "https://mtelrdfxpwokijvbijot.supabase.co"
@@ -131,7 +139,7 @@ private fun api(context:Context, path:String, method:String="GET", body:String?=
         if(refreshCode in 200..299){
             val obj=JSONObject(refreshed)
             bearer=obj.optString("access_token",bearer)
-            context.getSharedPreferences("native_account",0).edit().putString("session",refreshed).apply()
+            saveSession(context,refreshed)
             val retry=request(bearer)
             code=retry.first
             response=retry.second
@@ -208,10 +216,55 @@ private fun readAds(raw:String):List<Ad> {
     }
 }
 
-private fun saved(context:Context):Session? = try {
-    val o = JSONObject(context.getSharedPreferences("native_account",0).getString("session","") ?: "")
-    Session(o.getString("access_token"),o.optString("refresh_token"),o.optJSONObject("user")?.optString("email") ?: "",o.optJSONObject("user")?.optString("id") ?: "")
-} catch (_:Exception) { null }
+private const val SESSION_KEY_ALIAS = "niazmandi_native_session_v1"
+
+private fun sessionEncryptionKey():SecretKey {
+    val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+    val existing=store.getKey(SESSION_KEY_ALIAS,null)
+    if(existing is SecretKey)return existing
+    val generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore")
+    generator.init(KeyGenParameterSpec.Builder(SESSION_KEY_ALIAS,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setRandomizedEncryptionRequired(true).build())
+    return generator.generateKey()
+}
+
+private fun saveSession(context:Context,raw:String) {
+    val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.ENCRYPT_MODE,sessionEncryptionKey())
+    val encrypted=cipher.doFinal(raw.toByteArray(Charsets.UTF_8))
+    val packed=cipher.iv+encrypted
+    context.getSharedPreferences("native_account",0).edit()
+        .putString("session_enc",Base64.encodeToString(packed,Base64.NO_WRAP)).remove("session").apply()
+}
+
+private fun loadSessionJson(context:Context):String? {
+    val prefs=context.getSharedPreferences("native_account",0)
+    val encrypted=prefs.getString("session_enc",null)
+    if(!encrypted.isNullOrBlank()) {
+        val packed=Base64.decode(encrypted,Base64.NO_WRAP)
+        if(packed.size<=12)throw IllegalStateException("نشست ذخیره‌شده معتبر نیست.")
+        val iv=packed.copyOfRange(0,12)
+        val payload=packed.copyOfRange(12,packed.size)
+        val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE,sessionEncryptionKey(),GCMParameterSpec(128,iv))
+        return String(cipher.doFinal(payload),Charsets.UTF_8)
+    }
+    val legacy=prefs.getString("session",null)
+    if(!legacy.isNullOrBlank()){saveSession(context,legacy);return legacy}
+    return null
+}
+
+private fun saved(context:Context):Session? {
+    return try {
+        val raw=loadSessionJson(context) ?: return null
+        val o=JSONObject(raw)
+        Session(o.getString("access_token"),o.optString("refresh_token"),o.optJSONObject("user")?.optString("email") ?: "",o.optJSONObject("user")?.optString("id") ?: "")
+    } catch (_:Exception) {
+        context.getSharedPreferences("native_account",0).edit().remove("session").remove("session_enc").apply()
+        null
+    }
+}
 
 @Composable
 private fun Marketplace(context:Context) {
@@ -537,7 +590,7 @@ private fun Marketplace(context:Context) {
                                 val raw=api(context,"/auth/v1/"+path.removePrefix("/auth/v1/"),"POST",JSONObject().put("email",email.trim()).put("password",password).toString())
                                 val o=JSONObject(raw)
                                 if(o.has("access_token")){
-                                    context.getSharedPreferences("native_account",0).edit().putString("session",raw).apply()
+                                    saveSession(context,raw)
                                     val s=Session(o.getString("access_token"),o.optString("refresh_token"),email.trim(),o.optJSONObject("user")?.optString("id") ?: "")
                                     (context as ComponentActivity).runOnUiThread{session=s;busy=false;message="";if(pendingChatAd!=null){val target=pendingChatAd!!;pendingChatAd=null;startConversation(target)}else if(reportTarget!=null){detail=null;tab="گزارش"}}
                                 } else (context as ComponentActivity).runOnUiThread{busy=false;message="ثبت‌نام انجام شد؛ ایمیل را تأیید کنید و سپس وارد شوید."}
