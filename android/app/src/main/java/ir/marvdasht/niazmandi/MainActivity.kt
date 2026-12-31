@@ -67,7 +67,7 @@ private val Mint = Color(0xFFE4F3EF)
 private val Amber = Color(0xFFFFB65C)
 private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
-private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl))
+private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val detailsJson:String, val contactConsent:Boolean, val source:String, val sourceSyncManaged:Boolean, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl))
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String)
@@ -190,7 +190,7 @@ private fun readAds(raw:String):List<Ad> {
         val imageUrl=imageUrls.firstOrNull() ?: ""
         Ad(o.optString("id"), o.optString("title","آگهی بدون عنوان"), o.optString("category","سایر"),
             o.optString("price","توافقی"), o.optString("area","مرودشت"), o.optString("description",""),
-            o.optString("seller",""), o.optString("phone",""), details, o.optString("status","approved"),o.optString("owner_id",""),imageUrl,imageUrls)
+            o.optString("seller",""), o.optString("phone",""), details, d?.toString() ?: "{}", o.optBoolean("contact_consent",false), o.optString("source","owner"), o.optBoolean("source_sync_managed",false), o.optString("status","approved"),o.optString("owner_id",""),imageUrl,imageUrls)
     }
 }
 
@@ -230,6 +230,15 @@ private fun Marketplace(context:Context) {
     var detail by remember { mutableStateOf<Ad?>(null) }
     var soldConfirmation by remember { mutableStateOf<Ad?>(null) }
     var deleteConfirmation by remember { mutableStateOf<Ad?>(null) }
+    var editingAd by remember { mutableStateOf<Ad?>(null) }
+    var editTitle by remember { mutableStateOf("") }
+    var editPrice by remember { mutableStateOf("") }
+    var editArea by remember { mutableStateOf("مرودشت") }
+    var editSeller by remember { mutableStateOf("") }
+    var editPhone by remember { mutableStateOf("") }
+    var editDescription by remember { mutableStateOf("") }
+    var editConsent by remember { mutableStateOf(false) }
+    var editError by remember { mutableStateOf("") }
     var session by remember { mutableStateOf(saved(context)) }
     var favorites by remember { mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
     fun toggleFavorite(id:String) {
@@ -346,6 +355,39 @@ private fun Marketplace(context:Context) {
                 (context as ComponentActivity).runOnUiThread { myAds=result; myAdsLoading=false }
             } catch(e:Exception) {
                 (context as ComponentActivity).runOnUiThread { myAdsError=e.message ?: "دریافت آگهی‌ها ناموفق بود"; myAdsLoading=false }
+            }
+        }
+    }
+    fun openEditAd(ad:Ad) {
+        editingAd=ad;editTitle=ad.title;editPrice=ad.price;editArea=ad.area
+        editSeller=ad.seller;editPhone=ad.phone;editDescription=ad.description
+        editConsent=ad.contactConsent;editError="";tab="ویرایش آگهی"
+    }
+    fun saveEditedAd() {
+        val current=session ?: run { tab="حساب";message="برای ویرایش آگهی وارد حساب شوید.";return }
+        val target=editingAd ?: return
+        if(busy)return
+        if(editTitle.trim().length !in 3..70 || editSeller.trim().length !in 2..60 || !Regex("^09[0-9]{9}$").matches(editPhone.trim())) {
+            editError="عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.";return
+        }
+        val detailsObject=try{JSONObject(target.detailsJson)}catch(_:Exception){JSONObject()}
+        busy=true;editError=""
+        pool.execute {
+            try {
+                val payload=JSONObject().put("p_ad_id",target.id).put("p_title",editTitle.trim())
+                    .put("p_category",target.category).put("p_price",editPrice.trim())
+                    .put("p_area",editArea.trim()).put("p_description",editDescription.trim())
+                    .put("p_seller",editSeller.trim()).put("p_phone",editPhone.trim())
+                    .put("p_details",detailsObject).put("p_contact_consent",editConsent)
+                api(context,"/rest/v1/rpc/edit_own_ad_with_contact_consent","POST",payload.toString(),current.access)
+                (context as ComponentActivity).runOnUiThread {
+                    busy=false;editingAd=null;tab="آگهی‌های من";message="ویرایش ثبت شد و آگهی برای بررسی دوباره ارسال شد."
+                    loadMyAds();load()
+                }
+            } catch(e:Exception) {
+                (context as ComponentActivity).runOnUiThread {
+                    busy=false;editError="ذخیره ویرایش انجام نشد: "+(e.message ?: "خطای ارتباط")
+                }
             }
         }
     }
@@ -579,6 +621,44 @@ private fun Marketplace(context:Context) {
                         }
                     }
                 }
+                tab == "ویرایش آگهی" && editingAd != null -> LazyColumn(Modifier.fillMaxSize().background(Pale).padding(horizontal=18.dp),contentPadding=PaddingValues(top=14.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+                    item {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            IconButton(onClick={editingAd=null;tab="آگهی‌های من"}){Icon(Icons.Default.ArrowBack,"بازگشت")}
+                            Text("ویرایش آگهی",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green)
+                        }
+                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),color=Mint) {
+                            Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                Text("اطلاعات آگهی را اصلاح کنید",fontWeight=FontWeight.Bold,color=Dark)
+                                Text("پس از ذخیره، آگهی برای بررسی دوباره به صف مدیریت می‌رود. جزئیات تخصصی دسته‌بندی و تصاویر فعلی حفظ می‌شوند.",fontSize=11.sp,color=Ink)
+                            }
+                        }
+                        Text("دسته‌بندی فعلی: "+editingAd!!.category,fontWeight=FontWeight.Bold,color=Green,fontSize=12.sp)
+                        OutlinedTextField(editTitle,{editTitle=it},modifier=Modifier.fillMaxWidth(),label={Text("عنوان آگهی")},singleLine=true)
+                        OutlinedTextField(editPrice,{editPrice=it},modifier=Modifier.fillMaxWidth(),label={Text("قیمت به تومان")},singleLine=true)
+                        OutlinedTextField(editArea,{editArea=it},modifier=Modifier.fillMaxWidth(),label={Text("محدوده / محله")},singleLine=true)
+                        OutlinedTextField(editSeller,{editSeller=it},modifier=Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},singleLine=true)
+                        OutlinedTextField(editPhone,{editPhone=it.filter{ch->ch.isDigit() || ch=='+'}.take(13)},modifier=Modifier.fillMaxWidth(),label={Text("شماره تماس")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
+                        OutlinedTextField(editDescription,{editDescription=it},modifier=Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4,maxLines=8)
+                        if(editingAd!!.source=="divar" && !editingAd!!.sourceSyncManaged) {
+                            Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE2E9E4))) {
+                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    Text("اجازه نمایش شماره تماس",fontWeight=FontWeight.Bold,color=Dark,fontSize=13.sp)
+                                    Row(verticalAlignment=Alignment.CenterVertically) {
+                                        Checkbox(checked=editConsent,onCheckedChange={editConsent=it},colors=CheckboxDefaults.colors(checkedColor=Green))
+                                        Text("صاحب آگهی اجازه انتشار عمومی این شماره را داده است.",fontSize=11.sp,color=Ink)
+                                    }
+                                    Text("اگر شماره تغییر کرده، فقط در صورت داشتن اجازه صریح مالک این گزینه را فعال نگه دارید.",fontSize=10.sp,color=Color.Gray)
+                                }
+                            }
+                        }
+                        if(editError.isNotBlank()) Text(editError,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
+                        Button(onClick={saveEditedAd()},enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Green)) {
+                            Text(if(busy)"در حال ذخیره…" else "ذخیره و ارسال برای بررسی")
+                        }
+                        OutlinedButton(onClick={editingAd=null;tab="آگهی‌های من"},enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)) { Text("انصراف") }
+                    }
+                }
                 tab == "آگهی‌های من" -> Column(Modifier.fillMaxSize().background(Pale)) {
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }
                     when {
@@ -590,6 +670,9 @@ private fun Marketplace(context:Context) {
                                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                                     AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})
                                     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
+                                        if(ad.status in listOf("pending","rejected","approved")) {
+                                            OutlinedButton(onClick={openEditAd(ad)},enabled=!busy,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=Green)) { Text("ویرایش",fontSize=11.sp) }
+                                        }
                                         if(ad.status=="approved") {
                                             OutlinedButton(
                                                 onClick={soldConfirmation=ad},
