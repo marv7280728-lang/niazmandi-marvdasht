@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Encrypted off-site Supabase database + Storage backup."""
 from __future__ import annotations
-import datetime as dt, hashlib, json, os, pathlib, subprocess, sys, tarfile, tempfile, time
+import datetime as dt, hashlib, json, os, pathlib, subprocess, sys, tarfile, tempfile, time, re
 import urllib.error, urllib.parse, urllib.request, http.client
 
 PROJECT_REF = "mtelrdfxpwokijvbijot"
@@ -25,11 +25,19 @@ def need(name):
 
 def run(args, env, secret=None):
     p = subprocess.run(args, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    out = (p.stdout or "")
-    if secret:
-        out = out.replace(secret, "[REDACTED]")
+    out = p.stdout or ""
+    secrets = [secret, env.get("SUPABASE_SERVICE_ROLE_KEY"), env.get("GITHUB_TOKEN"),
+               env.get("LOCAL_RESTORE_DB_URL")]
+    for value in secrets:
+        if value:
+            out = out.replace(value, "[REDACTED]")
+    out = re.sub(r"postgres(?:ql)?://[^\\s\\\"']+", "[REDACTED_DATABASE_URL]", out)
     if p.returncode:
-        raise RuntimeError("Command failed (" + pathlib.Path(args[0]).name + ", exit " + str(p.returncode) + "); detailed output suppressed to protect production data and credentials")
+        patterns = re.compile(r"(error|failed|fatal|denied|permission|password|connect|refused|timeout|unknown flag|unsupported|not found|invalid)", re.I)
+        diagnostics = [line.strip() for line in out.splitlines() if patterns.search(line)]
+        safe = " | ".join(diagnostics[-8:])[:3000] or "No safe diagnostic line was available."
+        raise RuntimeError("Command failed (" + pathlib.Path(args[0]).name + ", exit " +
+                           str(p.returncode) + "). Safe diagnostics: " + safe)
     return out
 
 def api_json(url, method, headers, payload=None):
@@ -208,8 +216,12 @@ def main():
           ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"roles.sql"),"--role-only"],
           ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"schema.sql")],
           ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"data.sql"),"--data-only","--use-copy","-x","storage.buckets_vectors","-x","storage.vector_indexes"]]
-        for cmd in dump_cmds: run(cmd,env,dburl)
-        print("Database roles, schema and data dumps completed.")
+        dump_labels = ["database roles dump", "database schema dump", "database data dump"]
+        for label, cmd in zip(dump_labels, dump_cmds):
+            print("Starting " + label + ".", flush=True)
+            run(cmd, env, dburl)
+            print("Completed " + label + ".", flush=True)
+        print("Database roles, schema and data dumps completed.", flush=True)
 
         # Supabase's standard dump omits custom DDL inside managed auth/storage schemas.
         catalog_sql=r"""
