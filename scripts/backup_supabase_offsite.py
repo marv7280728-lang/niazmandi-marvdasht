@@ -30,7 +30,7 @@ def run(args, env, secret=None):
     if secret:
         out = out.replace(secret, "[REDACTED]")
     if p.returncode:
-        raise RuntimeError("Command failed (" + pathlib.Path(args[0]).name + "):\n" + out[-10000:])
+        raise RuntimeError("Command failed (" + pathlib.Path(args[0]).name + ", exit " + str(p.returncode) + "); detailed output suppressed to protect production data and credentials")
     return out
 
 def api_json(url, method, headers, payload=None):
@@ -43,7 +43,7 @@ def api_json(url, method, headers, payload=None):
                 return json.loads(raw.decode()) if raw else None
         except urllib.error.HTTPError as e:
             if e.code not in (408,425,429,500,502,503,504) or attempt == 5:
-                raise RuntimeError("Supabase API HTTP " + str(e.code) + ": " + e.read(1000).decode("utf-8","replace")) from e
+                raise RuntimeError("Supabase API returned HTTP " + str(e.code) + "; response body suppressed") from e
         except (urllib.error.URLError, TimeoutError):
             if attempt == 5:
                 raise
@@ -138,7 +138,8 @@ def main():
           ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"roles.sql"),"--role-only"],
           ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"schema.sql")],
           ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"data.sql"),"--data-only","--use-copy","-x","storage.buckets_vectors","-x","storage.vector_indexes"]]
-        for cmd in dump_cmds: print(run(cmd,env,dburl)[-1800:])
+        for cmd in dump_cmds: run(cmd,env,dburl)
+        print("Database roles, schema and data dumps completed.")
 
         # Supabase's standard dump omits custom DDL inside managed auth/storage schemas.
         catalog_sql=r"""
@@ -162,7 +163,7 @@ def main():
           "--file",str(db/"roles.sql"),"--file",str(db/"schema.sql"),
           "--command","SET session_replication_role = replica","--file",str(db/"data.sql")],
           env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-        if restore.returncode: raise RuntimeError("Local database restore test failed:\n"+(restore.stdout or "")[-10000:])
+        if restore.returncode: raise RuntimeError("Local database restore test failed; raw SQL output suppressed to prevent exposing production records in public Actions logs")
         print("Local database restore test passed.")
 
         bucket_info=api_json(base.rstrip("/")+"/storage/v1/bucket","GET",{"apikey":service,"Authorization":"Bearer "+service})
