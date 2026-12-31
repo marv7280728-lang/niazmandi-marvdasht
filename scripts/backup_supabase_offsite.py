@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Encrypted off-site Supabase database + Storage backup."""
 from __future__ import annotations
-import datetime as dt, hashlib, json, os, pathlib, shutil, subprocess, sys, tarfile, tempfile, time
+import datetime as dt, hashlib, json, os, pathlib, subprocess, sys, tarfile, tempfile, time
 import urllib.error, urllib.parse, urllib.request
 
 PROJECT_REF = "mtelrdfxpwokijvbijot"
@@ -113,7 +113,7 @@ def aws(args, env):
     return run(["aws","--endpoint-url",env["R2_ENDPOINT"],"--region","auto",*args],env)
 
 def r2_list(env):
-    raw = aws(["s3api","list-objects-v2","--bucket",env["R2_BUCKET"],"--prefix":"marvdasht/daily/","--output","json"],env)
+    raw = aws(["s3api","list-objects-v2","--bucket",env["R2_BUCKET"],"--prefix","marvdasht/daily/","--output","json"],env)
     return json.loads(raw).get("Contents",[]) or []
 
 def main():
