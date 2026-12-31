@@ -824,6 +824,9 @@ body:has(#formModal.show) #bottomNav{z-index:130;}
 
 /* Prevent background-page scroll while any modal is open; keep sheet scrolling contained. */
 html.modal-scroll-locked{overscroll-behavior:none;overflow:hidden}
-body.modal-scroll-locked{overscroll-behavior:none;overflow:hidden;touch-action:pan-y}
-.modal{overscroll-behavior:contain}
-.sheet{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;overscroll-behavior-y:contain}
+body.modal-scroll-locked{overscroll-behavior:none;overflow:hidden}
+.modal{overscroll-behavior:contain;touch-action:pan-y}
+.sheet{-webkit-overflow-scrolling:touch;overflow-y:auto;overscroll-behavior:contain;overscroll-behavior-y:contain;touch-action:pan-y}
+
+/* Mobile touch gestures must stay inside the open dialog. */
+html.modal-scroll-locked,body.modal-scroll-locked{overscroll-behavior:none}
