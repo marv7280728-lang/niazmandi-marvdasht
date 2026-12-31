@@ -69,7 +69,7 @@ jobs:
           gpg --batch --with-colons --list-keys 62EF38B3FA464C366AACDB18DF9A2C5640E91F83 > "$RUNNER_TEMP/public-key.txt"
           grep -q '^fpr:::::::::62EF38B3FA464C366AACDB18DF9A2C5640E91F83:' "$RUNNER_TEMP/public-key.txt"
 
-      - name: Verify Supabase database credentials before starting local stack
+      - name: Verify database password directly, bypassing Supavisor
         shell: bash
         run: |
           set -euo pipefail
@@ -77,27 +77,24 @@ jobs:
           import os, sys, subprocess, urllib.parse
           sys.path.insert(0, ".")
           from scripts.backup_supabase_offsite import normalize_postgres_url
-          url = normalize_postgres_url(os.environ["SUPABASE_DB_URL"])
-          parsed = urllib.parse.urlsplit(url)
-          username = urllib.parse.unquote(parsed.username or "")
-          print(f"Database target: {parsed.hostname}:{parsed.port}/{parsed.path.lstrip('/')} as {username}")
-          import time
-          result = None
-          for attempt in range(1, 7):
-              result = subprocess.run(
-                  ["psql", url, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", "SELECT current_user"],
-                  text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-              )
-              if result.returncode == 0:
-                  break
-              if attempt < 6:
-                  print(f"Database preflight attempt {attempt}/6 failed; waiting 20 seconds for Supavisor password-cache refresh.")
-                  time.sleep(20)
+          pooled = normalize_postgres_url(os.environ["SUPABASE_DB_URL"])
+          parsed = urllib.parse.urlsplit(pooled)
+          direct = parsed._replace(
+              netloc="postgres:" + (parsed.password or "") + "@db.mtelrdfxpwokijvbijot.supabase.co:5432",
+              query="sslmode=require"
+          )
+          direct_url = urllib.parse.urlunsplit(direct)
+          print("Testing the saved database password against the direct database endpoint (not the pooler).")
+          result = subprocess.run(
+              ["psql", direct_url, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", "SELECT current_user, current_database()"],
+              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+          )
           if result.returncode:
-              print("Database authentication preflight failed after bounded retries. Verify the exact database password and Session Pooler connection string in SUPABASE_DB_URL.")
-              print("\n".join(result.stderr.splitlines()[-5:]))
+              print("Direct database verification failed. This is separate from Supavisor; check whether the runner can reach the project's IPv6 direct endpoint and whether the saved password is current.")
+              print("\\n".join(result.stderr.splitlines()[-6:]))
               raise SystemExit(1)
-          print("Database authentication passed; server role: " + result.stdout.strip())
+          print("Direct database authentication passed: " + result.stdout.strip())
+          print("The password is valid; any remaining Session Pooler failure should be escalated to Supabase with this direct-connection evidence.")
           PY
 
       - name: Start isolated local Supabase database for restore test
