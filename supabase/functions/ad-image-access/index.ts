@@ -56,7 +56,8 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const adById = new Map(ads.map((ad: {id:string;owner_id:string|null;status:string;image_paths:unknown}) => [ad.id, ad]));
+    type AdImageAccessRow = {id:string;owner_id:string|null;status:string;image_paths:unknown};
+    const adById = new Map<string,AdImageAccessRow>(ads.map((ad: AdImageAccessRow) => [ad.id, ad] as const));
     const authorizedPaths = parsed.filter((entry: {path:string;match:RegExpMatchArray|null}) => {
       const ad = adById.get(entry.match![1]) as {owner_id:string|null;status:string;image_paths:unknown}|undefined;
       return !!ad && Array.isArray(ad.image_paths) && ad.image_paths.includes(entry.path) &&
