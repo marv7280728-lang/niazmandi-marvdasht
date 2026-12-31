@@ -17,6 +17,35 @@ def sha256_file(path):
             h.update(chunk)
     return h.hexdigest()
 
+def dump_managed_schema_sections(dburl, env, db_dir):
+    """Dump live auth/storage schema in ordered PostgreSQL sections."""
+    parsed = urllib.parse.urlsplit(dburl)
+    remote_env = env.copy()
+    remote_env["PGPASSWORD"] = urllib.parse.unquote(parsed.password or "")
+    remote_env["PGSSLMODE"] = "require"
+    host = parsed.hostname
+    port = parsed.port or 5432
+    username = urllib.parse.unquote(parsed.username or "")
+    database = parsed.path.lstrip("/") or "postgres"
+    for section in ("pre-data", "post-data"):
+        target = db_dir / ("managed-schema-" + section + ".sql")
+        command = [
+            "docker", "exec", "-e", "PGPASSWORD", "-e", "PGSSLMODE",
+            "marvdasht-restore-db", "pg_dump",
+            "-h", host, "-p", str(port), "-U", username, "-d", database,
+            "--schema=auth", "--schema=storage", "--schema-only",
+            "--section=" + section, "--no-owner", "--no-acl"
+        ]
+        with target.open("wb") as output:
+            result = subprocess.run(command, env=remote_env, stdout=output, stderr=subprocess.PIPE)
+        if result.returncode:
+            diagnostic = (result.stderr or b"").decode("utf-8", "replace")
+            safe = " | ".join(diagnostic.splitlines()[-5:])[:1500]
+            raise RuntimeError("Managed " + section + " schema dump failed: " + safe)
+        if target.stat().st_size == 0:
+            raise RuntimeError("Managed " + section + " schema dump was empty")
+        print("Completed managed auth/storage " + section + " dump.", flush=True)
+
 def need(name):
     value = os.environ.get(name, "").strip()
     if not value:
@@ -235,14 +264,14 @@ def main():
         dump_cmds=[
           ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"roles.sql"),"--role-only"],
           ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"schema.sql")],
-          ["supabase","db","dump",f"--db-url={dburl}","--schema=auth,storage","-f",str(db/"managed-schema.sql")],
           ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"data.sql"),"--data-only","--use-copy","-x","storage.buckets_vectors","-x","storage.vector_indexes"]]
-        dump_labels = ["database roles dump", "database schema dump", "managed auth/storage schema dump", "database data dump"]
+        dump_labels = ["database roles dump", "database schema dump", "database data dump"]
         for label, cmd in zip(dump_labels, dump_cmds):
             print("Starting " + label + ".", flush=True)
             run(cmd, env, dburl)
             print("Completed " + label + ".", flush=True)
         print("Database roles, schema and data dumps completed.", flush=True)
+        dump_managed_schema_sections(dburl, env, db)
 
         # Supabase's standard dump omits custom DDL inside managed auth/storage schemas.
         catalog_sql=r"""
@@ -265,11 +294,12 @@ def main():
         # only inside this disposable restore-test database.
         restore_stages=[
           ("roles", db/"roles.sql"),
-          ("managed auth/storage schema", db/"managed-schema.sql"),
+          ("managed auth/storage pre-data", db/"managed-schema-pre-data.sql"),
           ("schema", db/"schema.sql"),
+          ("managed auth/storage post-data", db/"managed-schema-post-data.sql"),
         ]
         for stage_name, sql_path in restore_stages:
-            if stage_name == "managed auth/storage schema":
+            if stage_name == "managed auth/storage pre-data":
                 drop = subprocess.run([
                     "docker", "exec", "-e", "PGPASSWORD=postgres", "marvdasht-restore-db",
                     "psql", "-U", "supabase_admin", "-d", "postgres", "-X",
@@ -356,7 +386,7 @@ def main():
         (stage/"storage-manifest.json").write_text(json.dumps({"bucket":BUCKET,"object_count":len(manifest),
           "total_bytes":total,"objects":manifest},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         meta={"project_ref":PROJECT_REF,"created_at_utc":now.isoformat(),
-          "database_dump_files":["database/roles.sql","database/schema.sql","database/managed-schema.sql","database/data.sql","database/managed-schema-supplement.json"],
+          "database_dump_files":["database/roles.sql","database/schema.sql","database/managed-schema-pre-data.sql","database/managed-schema-post-data.sql","database/data.sql","database/managed-schema-supplement.json"],
           "storage_bucket":BUCKET,"storage_object_count":len(manifest),"storage_bytes":total,
           "retention_successful_snapshots":RETENTION,"encryption":"GPG public-key encryption; private key remains offline"}
         (stage/"backup-meta.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
