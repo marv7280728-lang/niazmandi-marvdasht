@@ -234,6 +234,9 @@ jobs:
           test -s tests/anti-spam-api-smoke.cjs
           test -s tests/analytics-pre-request-smoke.cjs
           test -s tests/rls-access-smoke.cjs
+          test -s tests/private-image-access-smoke.cjs
+          test -s supabase/functions/ad-image-access/index.ts
+          test -s supabase/migrations/20261231200000_private_ad_image_access.sql
           test -s supabase/migrations/20261231170000_hide_analytics_pre_request_hook.sql
           test -s supabase/config.toml
           grep -q 'AD_RATE_LIMITED' supabase/migrations/20261229_free_ad_submission_antispam.sql
@@ -244,6 +247,8 @@ jobs:
         run: node tests/analytics-pre-request-smoke.cjs
       - name: Live Supabase anonymous RLS access integration
         run: node tests/rls-access-smoke.cjs
+      - name: Live Supabase private ad-image access integration
+        run: node tests/private-image-access-smoke.cjs
       - name: Set up Deno for Edge Function validation
         uses: denoland/setup-deno@v2
         with:
