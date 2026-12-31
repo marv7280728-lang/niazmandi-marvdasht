@@ -3,6 +3,16 @@ name: Backup tooling static validation
 # Keep restore tooling covered whenever its manifest/config handling changes.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/backup_supabase_offsite.py"
+      - "scripts/restore_supabase_database.sh"
+      - "scripts/restore_supabase_storage.py"
+      - "backup/backup-public-key.asc"
+      - ".github/workflows/supabase-offsite-backup.yml"
+      - ".github/workflows/backup-code-validation.yml"
+      - "docs/backup-and-restore.md"
   pull_request:
     branches: [main]
     paths:
@@ -63,6 +73,14 @@ jobs:
           set -e
           test "$status" -ne 0
           grep -q 'live production project' <<< "$output"
+      - name: Verify encrypted GitHub Releases destination
+        run: |
+          set -euo pipefail
+          ! grep -Eq 'R2_|aws s3|awscli' scripts/backup_supabase_offsite.py .github/workflows/supabase-offsite-backup.yml
+          grep -q 'github_readback_verified' scripts/backup_supabase_offsite.py
+          grep -q 'contents: write' .github/workflows/supabase-offsite-backup.yml
+          grep -q 'GITHUB_TOKEN: \${{ github.token }}' .github/workflows/supabase-offsite-backup.yml
+          grep -q '2 GiB' scripts/backup_supabase_offsite.py
       - name: Ensure backup workflow cannot run on untrusted PR code
         run: |
           ! grep -Eq '^[[:space:]]*(pull_request|push):' .github/workflows/supabase-offsite-backup.yml
