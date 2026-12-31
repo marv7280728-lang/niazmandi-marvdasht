@@ -234,6 +234,9 @@ jobs:
           test -s tests/anti-spam-api-smoke.cjs
           test -s tests/analytics-pre-request-smoke.cjs
           test -s tests/rls-access-smoke.cjs
+          test -s supabase/migrations/20261231_authenticated_ad_posting.sql
+          grep -q "require_authenticated_ad_owner" supabase/migrations/20261231_authenticated_ad_posting.sql
+          grep -q "from public, anon" supabase/migrations/20261231_authenticated_ad_posting.sql
           test -s tests/private-image-access-smoke.cjs
           test -s supabase/functions/ad-image-access/index.ts
           test -s supabase/migrations/20261231200000_private_ad_image_access.sql
