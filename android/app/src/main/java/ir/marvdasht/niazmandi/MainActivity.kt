@@ -477,8 +477,14 @@ private fun Marketplace(context:Context) {
                     }
                     Text("حساب و فعالیت‌ها",fontSize=17.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
                     listOf("آگهی‌های من","پیام‌ها","علاقه‌مندی‌ها").forEach { label ->
-                        Surface(Modifier.fillMaxWidth().clickable { when(label){"آگهی‌های من"->{tab=label;loadMyAds()};"پیام‌ها"->{tab=label;loadConversations()};else->tab="علاقه‌مندی"} },shape=RoundedCornerShape(16.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE7ECE7))) {
-                            Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) { Text(label,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink);Text("←",color=Green,fontSize=18.sp) }
+                        Surface(Modifier.fillMaxWidth().clickable { when(label){"آگهی‌های من"->{tab=label;loadMyAds()};"پیام‌ها"->{tab=label;loadConversations()};else->tab="علاقه‌مندی"} },shape=RoundedCornerShape(17.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE7ECE7))) {
+                            Row(Modifier.padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.size(42.dp).background(Mint,RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center) {
+                                    Text(when(label){"آگهی‌های من"->"📋";"پیام‌ها"->"💬";else->"♥"},fontSize=19.sp)
+                                }
+                                Text(label,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink,fontSize=13.sp)
+                                Text("‹",color=Green,fontSize=25.sp)
+                            }
                         }
                     }
                     Spacer(Modifier.weight(1f))
