@@ -5,7 +5,7 @@ Automated daily backup for Supabase project `mtelrdfxpwokijvbijot`.
 ## What is protected
 
 - PostgreSQL custom roles, schema and table data through `pg_dump` / `pg_dumpall` tools inside a PostgreSQL image matching the live Supabase version. The data dump includes sensitive account records such as `auth.users`; it is encrypted before upload.
-- Every object in Storage bucket `ad-images`, including nested paths. Each image is size-checked and SHA-256 hashed. If another Storage bucket is added, the workflow fails closed instead of silently omitting it; extend the backup/restore implementation before relying on it.
+- Every object in the **private** Storage bucket `ad-images`, including nested paths. Each image is size-checked and SHA-256 hashed. The backup refuses to run if the bucket is accidentally made public; the bucket's private/public setting is preserved in the encrypted archive and restored as part of bucket configuration. If another Storage bucket is added, the workflow fails closed instead of silently omitting it; extend the backup/restore implementation before relying on it.
 - Bucket configuration plus custom RLS policies and non-internal triggers in managed `auth` / `storage` schemas as a recovery supplement.
 - A manifest containing project ref, timestamp, object count, byte totals and per-object checksums.
 
@@ -22,6 +22,7 @@ The workflow restores the database dumps into an isolated temporary PostgreSQL c
 
 ## Security
 
+- The production `ad-images` bucket is private. Public visitors receive short-lived signed URLs only for images linked to approved ads; the owner and authenticated administrators can view linked images for moderation. Direct public object URLs are blocked. The Edge Function validates the ad status, ownership/admin claim and exact image-path membership before issuing a one-hour signed URL.
 - Workflow triggers are the daily schedule, manual dispatch, and a narrowly scoped push to `main` when the backup script or its workflow changes. There is no pull-request trigger, so untrusted pull requests do not receive production secrets.
 - The workflow has only `contents: write` permission, required to create and rotate backup releases. Checkout credentials are not persisted.
 - Supabase `service_role` is required to list and download Storage objects because the current bucket does not grant anonymous SELECT on `storage.objects`. It is a powerful project-wide credential; keep it only in GitHub Actions secrets.
