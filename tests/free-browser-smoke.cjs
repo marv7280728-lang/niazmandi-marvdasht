@@ -99,8 +99,8 @@ assert(
     assert(await desktop.locator("#main-content").evaluate(el => document.activeElement === el), "Activating the skip link did not move focus to main content.");
     report.push("Keyboard accessibility: first-tab skip link moves focus to main content.");
     await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
-    assert(shellHtml.includes("app.css?v=20261231-account-vivid2") &&
-      shellHtml.includes("app.js?v=20261231-account-vivid2"),
+    assert(shellHtml.includes("app.css?v=20261231-modal-scroll-lock1") &&
+      shellHtml.includes("app.js?v=20261231-modal-scroll-lock1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -912,6 +912,29 @@ assert(
     await authPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await authPage.locator('#bottomNav [data-nav="account"]').click();
     await authPage.locator("#accountModal.show").waitFor({ state: "visible" });
+    await authPage.evaluate(() => {
+      const filler=document.createElement("div");
+      filler.dataset.scrollLockTestFiller="1";
+      filler.style.height="1200px";
+      document.querySelector("#accountModal .account-sheet").append(filler);
+    });
+    const pageScrollBeforeModalWheel=await authPage.evaluate(()=>window.scrollY);
+    assert(await authPage.locator("body").evaluate(el=>getComputedStyle(el).position)==="fixed",
+      "Opening an account modal did not lock the background document.");
+    await authPage.mouse.move(12,28);
+    await authPage.mouse.wheel(0,520);
+    await authPage.waitForTimeout(120);
+    assert(await authPage.evaluate(()=>window.scrollY)===pageScrollBeforeModalWheel,
+      "Wheel scrolling over the modal backdrop moved the background page.");
+    const accountSheet=authPage.locator("#accountModal .account-sheet");
+    await authPage.mouse.move(190,620);
+    await authPage.mouse.wheel(0,520);
+    await authPage.waitForTimeout(120);
+    assert(await accountSheet.evaluate(el=>el.scrollTop)>0 &&
+      await authPage.evaluate(()=>window.scrollY)===pageScrollBeforeModalWheel,
+      "The account sheet must scroll independently while the background remains fixed.");
+    report.push("Modal scroll isolation: background page remains fixed on backdrop gestures while the account sheet scrolls independently.");
+    await authPage.evaluate(()=>document.querySelector("[data-scroll-lock-test-filler]")?.remove());
     await authPage.locator('#accountAuthChoices [data-auth-mode="signup"]').click();
     assert(await authPage.locator("#accountAuthChoices").isHidden() &&
       await authPage.locator("#accountForm").isVisible() &&
