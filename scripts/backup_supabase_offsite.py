@@ -541,6 +541,8 @@ def main():
         if not isinstance(bucket_info,list): raise RuntimeError("Could not read Storage bucket configuration")
         selected=[b for b in bucket_info if b.get("id")==BUCKET or b.get("name")==BUCKET]
         if not selected: raise RuntimeError("Required ad-images bucket was not found")
+        if selected[0].get("public") is not False:
+            raise RuntimeError("ad-images bucket must remain private; refusing a public-image backup state")
         unexpected=[str(b.get("id") or b.get("name") or "unknown") for b in bucket_info
                     if b.get("id")!=BUCKET and b.get("name")!=BUCKET]
         if unexpected:
@@ -596,7 +598,7 @@ def main():
         prune_backup_releases(token,tag)
         result={"status":"success","release_url":release.get("html_url"),"tag":tag,
           "asset_name":asset_name,"encrypted_bytes":size,"sha256":digest,"server_digest":server_digest,
-          "storage_bucket":BUCKET,"storage_objects":len(manifest),"storage_bytes":total,
+          "storage_bucket":BUCKET,"storage_bucket_public":False,"storage_objects":len(manifest),"storage_bytes":total,
           "storage_megabytes":round(total/1_000_000,2),"retention":RETENTION,
           "database_restore_test":"passed","github_readback_verified":True}
         print(json.dumps(result,ensure_ascii=False))
