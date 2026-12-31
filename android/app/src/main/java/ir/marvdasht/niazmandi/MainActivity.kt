@@ -397,11 +397,38 @@ private fun Marketplace(context:Context) {
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")};Text("پیام‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green);Spacer(Modifier.weight(1f));IconButton(onClick={loadConversations()}){Icon(Icons.Default.Refresh,"بروزرسانی")}}
                     when{chatBusy->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)};chatError.isNotBlank()->BlankState(chatError,"تلاش دوباره"){loadConversations()};conversations.isEmpty()->BlankState("هنوز گفت‌وگویی ندارید.","بازگشت به آگهی‌ها"){tab="خانه"};else->LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(conversations,key={it.id}){conversation->Card(Modifier.fillMaxWidth().clickable{loadMessages(conversation)},colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(15.dp)){Text(conversation.title,fontWeight=FontWeight.Bold,color=Dark);Text("گفت‌وگو با "+conversation.peer,fontSize=12.sp,color=Color.Gray)}}}}}
                 }
-                tab == "گفتگو" && selectedConversation != null -> Column(Modifier.fillMaxSize().background(Pale)) {
-                    Row(Modifier.fillMaxWidth().background(Color.White).padding(10.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={tab="پیام‌ها";loadConversations()}){Icon(Icons.Default.ArrowBack,"بازگشت")};Column{Text(selectedConversation!!.peer,fontWeight=FontWeight.Bold,color=Green);Text(selectedConversation!!.title,fontSize=11.sp,color=Color.Gray,maxLines=1)};Spacer(Modifier.weight(1f));IconButton(onClick={loadMessages(selectedConversation!!)}){Icon(Icons.Default.Refresh,"بروزرسانی پیام‌ها")}}
-                    if(chatBusy && messages.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)} else LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(messages,key={it.id}){msg->Row(Modifier.fillMaxWidth(),horizontalArrangement=if(msg.senderId==session?.userId)Arrangement.End else Arrangement.Start){Surface(color=if(msg.senderId==session?.userId)Color(0xFFDDF2E6) else Color.White,shape=RoundedCornerShape(14.dp)){Text(msg.body,Modifier.widthIn(max=290.dp).padding(12.dp),color=Dark)}}}}
-                    if(chatError.isNotBlank())Text(chatError,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=12.dp))
-                    Row(Modifier.fillMaxWidth().background(Color.White).padding(8.dp),verticalAlignment=Alignment.CenterVertically){OutlinedTextField(chatBody,{chatBody=it},Modifier.weight(1f),placeholder={Text("پیام خود را بنویسید…")},maxLines=4);IconButton(onClick={sendMessage()},enabled=!chatBusy && chatBody.isNotBlank()){Icon(Icons.Default.Send,"ارسال",tint=Green)}}
+                tab == "گفتگو" && selectedConversation != null -> Column(Modifier.fillMaxSize().background(Color(0xFFF0F5F2))) {
+                    Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=10.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(onClick={tab="پیام‌ها";loadConversations()}) { Icon(Icons.Default.ArrowBack,"بازگشت") }
+                        Box(Modifier.size(40.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center) { Icon(Icons.Default.AccountCircle,null,tint=Green,modifier=Modifier.size(25.dp)) }
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(selectedConversation!!.peer,fontWeight=FontWeight.ExtraBold,color=Dark,fontSize=14.sp)
+                            Text(selectedConversation!!.title,fontSize=10.sp,color=Color.Gray,maxLines=1)
+                        }
+                        IconButton(onClick={loadMessages(selectedConversation!!)}) { Icon(Icons.Default.Refresh,"بروزرسانی پیام‌ها",tint=Green) }
+                    }
+                    if(chatBusy && messages.isEmpty()) {
+                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=Green) }
+                    } else {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=13.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                            items(messages,key={it.id}) { msg ->
+                                val mine=msg.senderId==session?.userId
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.Start else Arrangement.End) {
+                                    Surface(color=if(mine)Color(0xFFDDF3E9) else Color.White,shape=RoundedCornerShape(16.dp),shadowElevation=1.dp) {
+                                        Text(msg.body,Modifier.widthIn(max=290.dp).padding(horizontal=14.dp,vertical=11.dp),color=Dark,fontSize=13.sp,lineHeight=20.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if(chatError.isNotBlank()) Text(chatError,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=12.dp))
+                    Surface(color=Color.White,shadowElevation=8.dp) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(chatBody,{chatBody=it},Modifier.weight(1f),placeholder={Text("پیام خود را بنویسید…",fontSize=12.sp)},maxLines=4,shape=RoundedCornerShape(22.dp))
+                            IconButton(onClick={sendMessage()},enabled=!chatBusy && chatBody.isNotBlank(),modifier=Modifier.size(46.dp).background(if(chatBody.isNotBlank())Green else Mint,CircleShape)) { Icon(Icons.Default.Send,"ارسال",tint=if(chatBody.isNotBlank())Color.White else Green) }
+                        }
+                    }
                 }
                 tab == "آگهی‌های من" -> Column(Modifier.fillMaxSize().background(Pale)) {
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }
