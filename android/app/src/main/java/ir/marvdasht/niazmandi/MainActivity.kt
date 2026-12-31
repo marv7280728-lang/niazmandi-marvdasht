@@ -1,117 +1,309 @@
 package ir.marvdasht.niazmandi
 
-import android.annotation.SuppressLint
-import android.app.Activity
+import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.view.View
-import android.webkit.CookieManager
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.FrameLayout
-import android.widget.ProgressBar
-import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
-class MainActivity : Activity() {
-    private lateinit var webView: WebView
-    private lateinit var progress: ProgressBar
-    private val homeUrl = "https://marv7280728-lang.github.io/niazmandi-marvdasht/"
-    private val trustedHost = "marv7280728-lang.github.io"
+private const val API = "https://mtelrdfxpwokijvbijot.supabase.co"
+private const val KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4"
+private val Green = Color(0xFF126B50)
+private val Pale = Color(0xFFF3F7F4)
+private val Dark = Color(0xFF17372C)
+private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
-    /*
-     * Read-only marker bridge. The web app uses its presence only to identify
-     * the native APK and expose the native-only admin shortcut.
-     * Divar contact reveal/capture and batch extraction are intentionally absent.
-     */
-    private inner class NativeBridge {
-        @JavascriptInterface
-        fun isNativeApp(): Boolean = true
-    }
+private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String)
+private data class Session(val access:String, val refresh:String, val email:String)
 
-    @SuppressLint("SetJavaScriptEnabled")
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(14, 89, 68)
-        window.navigationBarColor = Color.rgb(14, 89, 68)
+        window.statusBarColor = android.graphics.Color.rgb(14,89,68)
+        window.navigationBarColor = android.graphics.Color.rgb(14,89,68)
+        setContent { Marketplace(this) }
+    }
+}
 
-        val root = FrameLayout(this)
-        webView = WebView(this)
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-        progress.max = 100
-        progress.progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(18, 107, 80))
-        progress.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, dp(3)
-        )
-        root.addView(webView, FrameLayout.LayoutParams(-1, -1))
-        root.addView(progress)
-        setContentView(root)
+private fun api(path:String, method:String="GET", body:String?=null, token:String?=null):String {
+    val c = URL(API + path).openConnection() as HttpURLConnection
+    c.requestMethod = method
+    c.connectTimeout = 15000
+    c.readTimeout = 20000
+    c.setRequestProperty("apikey", KEY)
+    c.setRequestProperty("Authorization", "Bearer " + (token ?: KEY))
+    c.setRequestProperty("Content-Type", "application/json")
+    if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) } }
+    val code = c.responseCode
+    val stream = if (code in 200..299) c.inputStream else c.errorStream
+    val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+    c.disconnect()
+    if (code !in 200..299) throw IllegalStateException("خطای " + code + ": " + text.take(200))
+    return text
+}
 
-        CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
+private fun readAds(raw:String):List<Ad> {
+    val a = JSONArray(raw)
+    return (0 until a.length()).map { i ->
+        val o = a.getJSONObject(i)
+        val d = o.optJSONObject("details")
+        val details = if (d == null) "" else d.keys().asSequence().mapNotNull { k ->
+            val v = d.optString(k, "")
+            if (v.isBlank() || v == "null") null else k + ": " + v
+        }.joinToString(" • ")
+        Ad(o.optString("id"), o.optString("title","آگهی بدون عنوان"), o.optString("category","سایر"),
+            o.optString("price","توافقی"), o.optString("area","مرودشت"), o.optString("description",""),
+            o.optString("seller",""), o.optString("phone",""), details)
+    }
+}
 
-        webView.settings.javaScriptEnabled = true
-        webView.settings.domStorageEnabled = true
-        webView.settings.databaseEnabled = true
-        webView.settings.allowFileAccess = false
-        webView.settings.allowContentAccess = false
-        webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        webView.settings.setSupportMultipleWindows(false)
-        webView.settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+private fun saved(context:Context):Session? = try {
+    val o = JSONObject(context.getSharedPreferences("native_account",0).getString("session","") ?: "")
+    Session(o.getString("access_token"),o.optString("refresh_token"),o.optJSONObject("user")?.optString("email") ?: "")
+} catch (_:Exception) { null }
 
-        // This bridge exposes only the harmless isNativeApp() marker.
-        webView.addJavascriptInterface(NativeBridge(), "AndroidBridge")
+@Composable
+private fun Marketplace(context:Context) {
+    val pool = remember { Executors.newSingleThreadExecutor() }
+    var ads by remember { mutableStateOf<List<Ad>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("همه") }
+    var tab by remember { mutableStateOf("خانه") }
+    var detail by remember { mutableStateOf<Ad?>(null) }
+    var session by remember { mutableStateOf(saved(context)) }
+    var favorites by remember { mutableStateOf(setOf<String>()) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var authMode by remember { mutableStateOf("ورود") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var area by remember { mutableStateOf("مرودشت") }
+    var seller by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
 
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                return routeUrl(request.url)
+    fun load() {
+        loading = true; error = ""
+        pool.execute {
+            try {
+                val result = readAds(api("/rest/v1/ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit=200"))
+                (context as ComponentActivity).runOnUiThread { ads = result; loading = false }
+            } catch (e:Exception) {
+                (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false }
             }
         }
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView, newProgress: Int) {
-                progress.progress = newProgress
-                progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
+    }
+    LaunchedEffect(Unit) { load() }
+    val visible = ads.filter { a ->
+        (category == "همه" || a.category == category) &&
+        (query.isBlank() || (a.title + " " + a.description + " " + a.area + " " + a.details).contains(query.trim(),true)) &&
+        (tab != "علاقه‌مندی" || favorites.contains(a.id))
+    }
+
+    MaterialTheme(colorScheme = lightColorScheme(primary=Green, background=Pale, surface=Color.White, onSurface=Dark)) {
+        Surface(Modifier.fillMaxSize(), color=Pale) {
+            when {
+                detail != null -> DetailPage(detail!!, { detail=null }, {
+                    favorites = if (favorites.contains(detail!!.id)) favorites-detail!!.id else favorites+detail!!.id
+                })
+                tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.Center) {
+                    Text("حساب کاربری", fontSize=25.sp, fontWeight=FontWeight.ExtraBold, color=Green)
+                    Text("برای ثبت آگهی وارد حساب شوید.", color=Color.Gray)
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("ایمیل")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("گذرواژه")},singleLine=true,visualTransformation=PasswordVisualTransformation())
+                    if(message.isNotBlank()) Text(message,color=MaterialTheme.colorScheme.error)
+                    Button(onClick={
+                        if(email.isBlank() || password.length<8){message="ایمیل و گذرواژه معتبر را وارد کنید.";return@Button}
+                        busy=true;message=""
+                        pool.execute {
+                            try {
+                                val path=if(authMode=="ثبت‌نام") "/auth/v1/signup" else "/auth/v1/token?grant_type=password"
+                                val raw=api(path,"POST",JSONObject().put("email",email.trim()).put("password",password).toString())
+                                val o=JSONObject(raw)
+                                if(o.has("access_token")){
+                                    context.getSharedPreferences("native_account",0).edit().putString("session",raw).apply()
+                                    val s=Session(o.getString("access_token"),o.optString("refresh_token"),email.trim())
+                                    (context as ComponentActivity).runOnUiThread{session=s;busy=false;message=""}
+                                } else (context as ComponentActivity).runOnUiThread{busy=false;message="ثبت‌نام انجام شد؛ ایمیل را تأیید کنید و سپس وارد شوید."}
+                            } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=e.message ?: "ورود ناموفق بود"}}
+                        }
+                    },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال انجام…" else authMode)}
+                    TextButton(onClick={authMode=if(authMode=="ورود")"ثبت‌نام" else "ورود"}){Text(if(authMode=="ورود")"ساخت حساب جدید" else "بازگشت به ورود")}
+                }
+                tab == "حساب" -> Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.AccountCircle,null,tint=Green,modifier=Modifier.size(70.dp))
+                    Text("حساب کاربری",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Green)
+                    Text(session!!.email,color=Color.Gray)
+                    Button(onClick={context.getSharedPreferences("native_account",0).edit().clear().apply();session=null}){Text("خروج از حساب")}
+                }
+                tab == "ثبت آگهی" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text("برای ثبت آگهی، ابتدا وارد حساب شوید.",fontWeight=FontWeight.Bold)
+                    Button(onClick={tab="حساب"}){Text("ورود یا ثبت‌نام")}
+                }
+                tab == "ثبت آگهی" -> LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    item { Text("ثبت آگهی رایگان",fontSize=24.sp,fontWeight=FontWeight.ExtraBold,color=Green) }
+                    item { OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")}) }
+                    item { Text("دسته‌بندی") }
+                    item { CategoryChips(category,{category=it}) }
+                    item { OutlinedTextField(price,{price=it},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number)) }
+                    item { OutlinedTextField(area,{area=it},Modifier.fillMaxWidth(),label={Text("محدوده")}) }
+                    item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")}) }
+                    item { OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone)) }
+                    item { OutlinedTextField(description,{description=it},Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4) }
+                    item { Text("آگهی پس از تأیید مدیر منتشر می‌شود.",fontSize=12.sp,color=Color.Gray) }
+                    if(message.isNotBlank()) item { Text(message,color=Green) }
+                    item { Button(onClick={
+                        if(title.trim().length<3 || seller.trim().length<2 || !phone.matches(Regex("09[0-9]{9}"))){message="عنوان، نام و شماره موبایل معتبر را کامل کنید.";return@Button}
+                        busy=true;message=""
+                        pool.execute {
+                            try {
+                                val p=JSONObject().put("p_title",title.trim()).put("p_category",category)
+                                    .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
+                                    .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
+                                    .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon","📦")
+                                    .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",JSONObject.NULL)
+                                    .put("p_idempotency_key",java.util.UUID.randomUUID().toString())
+                                api("/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
+                                (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی برای بررسی مدیر ارسال شد.";title="";price="";description="";load()}
+                            } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=e.message ?: "ثبت آگهی ناموفق بود"}}
+                        }
+                    },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال ارسال…" else "ارسال برای بررسی")}
+                    }
+                }
+                else -> Scaffold(
+                    topBar={Column(Modifier.background(Color.White).padding(horizontal=16.dp,vertical=10.dp)){
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Column(Modifier.weight(1f)){Text("نیازمندی‌های مرودشت",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Green);Text("بازار آگهی‌های محلی",fontSize=11.sp,color=Color.Gray)}
+                            IconButton(onClick={load()}){Icon(Icons.Default.Refresh,"بروزرسانی",tint=Green)}
+                        }
+                        OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("جست‌وجوی آگهی‌ها…")},leadingIcon={Icon(Icons.Default.Search,null)},shape=RoundedCornerShape(15.dp))
+                    }},
+                    bottomBar={NavigationBar(containerColor=Color.White){
+                        listOf(Triple("خانه",Icons.Default.Home,"خانه"),Triple("علاقه‌مندی",Icons.Default.Favorite,"علاقه‌مندی"),Triple("ثبت آگهی",Icons.Default.AddCircle,"ثبت آگهی"),Triple("حساب",Icons.Default.AccountCircle,"حساب")).forEach{(label,icon,key)->
+                            NavigationBarItem(selected=tab==key,onClick={tab=key},icon={Icon(icon,null)},label={Text(label,fontSize=10.sp)})
+                        }
+                    }}
+                ){ padding ->
+                    Column(Modifier.padding(padding)){
+                        CategoryChips(category,{category=it})
+                        when {
+                            loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}
+                            error.isNotBlank() -> BlankState(error,"تلاش دوباره"){load()}
+                            visible.isEmpty() -> BlankState("آگهی‌ای پیدا نشد","پاک‌کردن فیلترها"){query="";category="همه";tab="خانه"}
+                            else -> LazyColumn(contentPadding=PaddingValues(horizontal=13.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                                item{Text(visible.size.toString()+" آگهی منتشرشده",color=Color.Gray,fontSize=12.sp)}
+                                items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{favorites=if(favorites.contains(ad.id))favorites-ad.id else favorites+ad.id})}
+                            }
+                        }
+                    }
+                }
             }
         }
-
-        if (savedInstanceState == null) webView.loadUrl(homeUrl)
-        else webView.restoreState(savedInstanceState)
     }
+}
 
-    private fun routeUrl(uri: Uri): Boolean {
-        val scheme = uri.scheme ?: return true
-        if (scheme == "https" && uri.host == trustedHost) return false
-        return try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-            true
-        } catch (_: Exception) {
-            Toast.makeText(this, "امکان بازکردن این پیوند وجود ندارد", Toast.LENGTH_SHORT).show()
-            true
+@Composable
+private fun CategoryChips(selected:String,onSelect:(String)->Unit){
+    LazyRow(contentPadding=PaddingValues(horizontal=12.dp,vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        items(Cats){c->FilterChip(selected==c,{onSelect(c)},label={Text(c,fontSize=11.sp)})}
+    }
+}
+
+@Composable
+private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
+    Card(Modifier.fillMaxWidth().clickable{onOpen()},shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(1.dp)){
+        Column(Modifier.padding(14.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Text(ad.category,color=Green,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.background(Color(0xFFEAF4EE),RoundedCornerShape(8.dp)).padding(horizontal=8.dp,vertical=5.dp))
+                Spacer(Modifier.weight(1f))
+                Text(ad.area.ifBlank{"مرودشت"},color=Color.Gray,fontSize=11.sp)
+                IconButton(onClick=onFavorite,modifier=Modifier.size(34.dp)){Icon(Icons.Default.Favorite,null,tint=if(favorite)Color(0xFFE34D68) else Color.LightGray)}
+            }
+            Text(ad.title,fontSize=17.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Spacer(Modifier.height(7.dp))
+            Text(if(ad.price.isBlank() || ad.price=="توافقی")"توافقی" else ad.price+" تومان",color=Green,fontWeight=FontWeight.ExtraBold)
+            Text("جزئیات و اطلاعات آگهی ←",fontSize=11.sp,color=Color.Gray,modifier=Modifier.padding(top=6.dp))
         }
     }
+}
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        webView.saveState(outState)
-        super.onSaveInstanceState(outState)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
-        else super.onBackPressed()
-    }
-
-    override fun onDestroy() {
-        if (::webView.isInitialized) {
-            webView.stopLoading()
-            webView.destroy()
+@Composable
+private fun DetailPage(ad:Ad,onBack:()->Unit,onFavorite:()->Unit){
+    val ctx= LocalContext.current
+    Column(Modifier.fillMaxSize().background(Pale)){
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+            IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"بازگشت")}
+            Text("جزئیات آگهی",fontSize=18.sp,fontWeight=FontWeight.Bold,color=Green)
         }
-        super.onDestroy()
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            item{
+                Card(shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
+                    Column(Modifier.padding(17.dp)){
+                        Text(ad.category,color=Green,fontWeight=FontWeight.Bold)
+                        Text(ad.title,fontSize=22.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                        Text(if(ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=18.sp,color=Green,fontWeight=FontWeight.Bold)
+                        Text("محدوده: "+ad.area,color=Color.Gray)
+                        HorizontalDivider(Modifier.padding(vertical=10.dp))
+                        Text(ad.description.ifBlank{"توضیحی ثبت نشده است."},lineHeight=24.sp)
+                        if(ad.details.isNotBlank())Text(ad.details,modifier=Modifier.padding(top=10.dp),lineHeight=22.sp)
+                        if(ad.seller.isNotBlank())Text("آگهی‌دهنده: "+ad.seller,color=Color.Gray,modifier=Modifier.padding(top=10.dp))
+                    }
+                }
+            }
+            item{
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Button(onClick=onFavorite,modifier=Modifier.weight(1f)){Icon(Icons.Default.Favorite,null);Text(" نشان کردن")}
+                    if(ad.phone.matches(Regex("09[0-9]{9}")))OutlinedButton(onClick={ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+ad.phone)))},modifier=Modifier.weight(1f)){Text("تماس")}
+                }
+            }
+            item{Text("پیش از پرداخت یا بیعانه، کالا و مدارک را حضوری بررسی کنید. رمز یک‌بارمصرف و اطلاعات بانکی را در اختیار دیگران نگذارید.",color=Color.Gray,fontSize=12.sp,lineHeight=20.sp)}
+        }
+    }
+}
+
+@Composable
+private fun BlankState(text:String,action:String,onAction:()->Unit){
+    Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center){
+        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(text,color=Dark,fontWeight=FontWeight.Bold);Spacer(Modifier.height(10.dp));OutlinedButton(onClick=onAction){Text(action)}}
     }
 }
