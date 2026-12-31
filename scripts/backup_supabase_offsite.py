@@ -276,7 +276,11 @@ def main():
                 diagnostic=(restore.stderr or b"").decode("utf-8","replace")
                 first=next((line for line in diagnostic.splitlines() if "ERROR:" in line),
                   "PostgreSQL reported an unspecified restore error")
-                first=re.sub(r'"[^"]*"','"[identifier]"',first)
+                missing_role=re.search(r'role "([^"]+)" does not exist',first,re.I)
+                if missing_role:
+                    first="PostgreSQL restore references missing role: "+missing_role.group(1)
+                else:
+                    first=re.sub(r'"[^"]*"','"[identifier]"',first)
                 first=re.sub(r"'[^']*'","'[value]'",first)
                 first=re.sub(r"\\b[0-9]{4,}\\b","[number]",first)
                 first=re.sub(r"\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b","[uuid]",first)
@@ -298,7 +302,11 @@ def main():
             diagnostic=(restore.stderr or b"").decode("utf-8","replace")
             first=next((line for line in diagnostic.splitlines() if "ERROR:" in line),
               "PostgreSQL reported an unspecified restore error")
-            first=re.sub(r'"[^"]*"','"[identifier]"',first)
+            missing_role=re.search(r'role "([^"]+)" does not exist',first,re.I)
+            if missing_role:
+                first="PostgreSQL restore references missing role: "+missing_role.group(1)
+            else:
+                first=re.sub(r'"[^"]*"','"[identifier]"',first)
             first=re.sub(r"'[^']*'","'[value]'",first)
             first=re.sub(r"\\b[0-9]{4,}\\b","[number]",first)
             first=re.sub(r"\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b","[uuid]",first)
