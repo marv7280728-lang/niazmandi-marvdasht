@@ -359,6 +359,12 @@ async function openPostForm(){
 }
 async function submitAd(e){
  e.preventDefault();if(postStep<2){changePostStep(1);return}
+ if(!session?.access_token){
+  $("#formModal").classList.remove("show");$("#formModal").setAttribute("aria-hidden","true");
+  $("#accountModal").classList.add("show");$("#accountModal").setAttribute("aria-hidden","false");
+  showAppToast("برای ثبت آگهی حساب لازم است","برای ارسال آگهی، ابتدا حساب رایگان بسازید یا وارد حساب خود شوید.","info");
+  return;
+ }
  const form=e.currentTarget,button=$("#submitAd");if(button.disabled)return;
  if(!pendingAdSubmission&&!validatePostStep())return;
  let submission=pendingAdSubmission;
