@@ -76,18 +76,18 @@ import java.util.concurrent.Executors
 
 private const val API = "https://mtelrdfxpwokijvbijot.supabase.co"
 private const val KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4"
-private val Green = Color(0xFFB08D57)
-private val GoldLight = Color(0xFFF1DFC0)
-private val GoldDeep = Color(0xFF6B4E2E)
+private val GoldPrimary = Color(0xFFD4AF37)
+private val GoldLight = Color(0xFFFFF1C2)
+private val GoldDeep = Color(0xFF8B5E14)
 private val SurfaceBlack = Color(0xFF111111)
 private val SurfaceRaised = Color(0xFF191919)
-private val BorderGold = Color(0xFF4A3A19)
+private val BorderGold = Color(0xFF6B4D1A)
 private val Pale = Color(0xFF080808)
 private val Dark = Color(0xFFF5F0E3)
 private val Ink = Color(0xFFD2CCBD)
-private val Mint = Color(0xFF201B10)
-private val Amber = Color(0xFFA77A36)
-private val GoldMetal = Brush.horizontalGradient(listOf(Color(0xFF604321), Color(0xFFB58A4A), Color(0xFFF2D9A6), Color(0xFFB58A4A), Color(0xFF6A4A25)))
+private val Mint = Color(0xFF211807)
+private val Amber = Color(0xFFB8860B)
+private val GoldMetal = Brush.horizontalGradient(colorStops = arrayOf(0.00f to Color(0xFF70430B), 0.16f to Color(0xFFB8860B), 0.34f to Color(0xFFE6C65A), 0.48f to Color(0xFFFFF4C2), 0.58f to Color(0xFFD4AF37), 0.78f to Color(0xFFB8860B), 1.00f to Color(0xFF6E4B12)))
 private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
 private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val detailsJson:String, val contactConsent:Boolean, val source:String, val sourceSyncManaged:Boolean, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl), val imagePaths:List<String> = emptyList(), val imageUrlMap:Map<String,String> = emptyMap())
@@ -654,7 +654,7 @@ private fun Marketplace(context:Context) {
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary=Green, onPrimary=Color(0xFF090909), secondary=GoldLight, background=Pale, surface=SurfaceBlack, onSurface=Dark, onBackground=Dark), shapes=Shapes(small=RoundedCornerShape(11.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(22.dp))) {
+    MaterialTheme(colorScheme = darkColorScheme(primary=GoldPrimary, onPrimary=Color(0xFF090909), secondary=GoldLight, background=Pale, surface=SurfaceBlack, onSurface=Dark, onBackground=Dark), shapes=Shapes(small=RoundedCornerShape(11.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(22.dp))) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Surface(Modifier.fillMaxSize(), color=Pale) {
             if(soldConfirmation!=null) {
@@ -668,7 +668,7 @@ private fun Marketplace(context:Context) {
                             if(message.isNotBlank()) Text(message,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
                         }
                     },
-                    confirmButton={TextButton(onClick={markMineSold(target)},enabled=!busy){Text(if(busy)"در حال ثبت…" else "بله، فروخته شد",color=Green)}},
+                    confirmButton={TextButton(onClick={markMineSold(target)},enabled=!busy){Text(if(busy)"در حال ثبت…" else "بله، فروخته شد",color=GoldPrimary)}},
                     dismissButton={TextButton(onClick={soldConfirmation=null},enabled=!busy){Text("انصراف")}}
                 )
             }
@@ -794,15 +794,15 @@ private fun Marketplace(context:Context) {
                     }
                     Text("چه مشکلی مشاهده کردی؟",fontWeight=FontWeight.ExtraBold,color=Dark,fontSize=15.sp)
                     listOf("اطلاعات نادرست","آگهی تکراری","کلاهبرداری یا مورد مشکوک","محتوای نامناسب","سایر").forEach { reason ->
-                        Surface(Modifier.fillMaxWidth().clickable{reportReason=reason},shape=RoundedCornerShape(13.dp),color=SurfaceRaised,border=BorderStroke(1.dp,if(reportReason==reason)Green else BorderGold)) {
+                        Surface(Modifier.fillMaxWidth().clickable{reportReason=reason},shape=RoundedCornerShape(13.dp),color=SurfaceRaised,border=BorderStroke(1.dp,if(reportReason==reason)GoldPrimary else BorderGold)) {
                             Row(Modifier.padding(horizontal=12.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
-                                RadioButton(selected=reportReason==reason,onClick={reportReason=reason},colors=RadioButtonDefaults.colors(selectedColor=Green))
+                                RadioButton(selected=reportReason==reason,onClick={reportReason=reason},colors=RadioButtonDefaults.colors(selectedColor=GoldPrimary))
                                 Text(reason,color=Dark,modifier=Modifier.padding(start=7.dp),fontSize=13.sp,fontWeight=if(reportReason==reason)FontWeight.Bold else FontWeight.Normal)
                             }
                         }
                     }
                     OutlinedTextField(reportDescription,{reportDescription=it.take(500)},Modifier.fillMaxWidth(),label={Text("توضیحات بیشتر (اختیاری)")},minLines=3,maxLines=5,shape=RoundedCornerShape(14.dp))
-                    Surface(color=Mint,shape=RoundedCornerShape(13.dp)) { Text("گزارش شما محرمانه است و فقط برای بررسی مدیر ارسال می‌شود.",Modifier.padding(12.dp),fontSize=11.sp,color=Green) }
+                    Surface(color=Mint,shape=RoundedCornerShape(13.dp)) { Text("گزارش شما محرمانه است و فقط برای بررسی مدیر ارسال می‌شود.",Modifier.padding(12.dp),fontSize=11.sp,color=GoldPrimary) }
                     if(chatError.isNotBlank()) Text(chatError,color=MaterialTheme.colorScheme.error)
                     Spacer(Modifier.weight(1f))
                     Button(onClick={
@@ -822,22 +822,22 @@ private fun Marketplace(context:Context) {
                     Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(horizontal=14.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
                         IconButton(onClick={tab="حساب"}) { Icon(Icons.Default.ArrowBack,"بازگشت") }
                         Column(Modifier.weight(1f)) { Text("گفت‌وگوهای من",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Dark);Text("ارتباط مستقیم با آگهی‌دهنده‌ها",fontSize=11.sp,color=Color(0xFFAAA28F)) }
-                        IconButton(onClick={loadConversations()}) { Icon(Icons.Default.Refresh,"بروزرسانی",tint=Green) }
+                        IconButton(onClick={loadConversations()}) { Icon(Icons.Default.Refresh,"بروزرسانی",tint=GoldPrimary) }
                     }
                     when {
-                        chatBusy -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=Green) }
+                        chatBusy -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=GoldPrimary) }
                         chatError.isNotBlank() -> BlankState(chatError,"تلاش دوباره") { loadConversations() }
                         conversations.isEmpty() -> BlankState("هنوز گفت‌وگویی ندارید.","دیدن آگهی‌ها") { tab="خانه" }
                         else -> LazyColumn(contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                             items(conversations,key={it.id}) { conversation ->
                                 Surface(Modifier.fillMaxWidth().clickable{loadMessages(conversation)},shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
                                     Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                                        Box(Modifier.size(48.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center) { Icon(Icons.Default.AccountCircle,null,tint=Green,modifier=Modifier.size(28.dp)) }
+                                        Box(Modifier.size(48.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center) { Icon(Icons.Default.AccountCircle,null,tint=GoldPrimary,modifier=Modifier.size(28.dp)) }
                                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                             Text(conversation.title,fontWeight=FontWeight.Bold,color=Dark,fontSize=13.sp,maxLines=1)
                                             Text("گفت‌وگو با "+conversation.peer,fontSize=11.sp,color=Color(0xFFAAA28F))
                                         }
-                                        Text("‹",fontSize=25.sp,color=Green)
+                                        Text("‹",fontSize=25.sp,color=GoldPrimary)
                                     }
                                 }
                             }
@@ -847,16 +847,16 @@ private fun Marketplace(context:Context) {
                 tab == "گفتگو" && selectedConversation != null -> Column(Modifier.fillMaxSize().background(Color(0xFF0C0C0C))) {
                     Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(horizontal=10.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
                         IconButton(onClick={tab="پیام‌ها";loadConversations()}) { Icon(Icons.Default.ArrowBack,"بازگشت") }
-                        Box(Modifier.size(40.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center) { Icon(Icons.Default.AccountCircle,null,tint=Green,modifier=Modifier.size(25.dp)) }
+                        Box(Modifier.size(40.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center) { Icon(Icons.Default.AccountCircle,null,tint=GoldPrimary,modifier=Modifier.size(25.dp)) }
                         Spacer(Modifier.width(9.dp))
                         Column(Modifier.weight(1f)) {
                             Text(selectedConversation!!.peer,fontWeight=FontWeight.ExtraBold,color=Dark,fontSize=14.sp)
                             Text(selectedConversation!!.title,fontSize=10.sp,color=Color(0xFFAAA28F),maxLines=1)
                         }
-                        IconButton(onClick={loadMessages(selectedConversation!!)}) { Icon(Icons.Default.Refresh,"بروزرسانی پیام‌ها",tint=Green) }
+                        IconButton(onClick={loadMessages(selectedConversation!!)}) { Icon(Icons.Default.Refresh,"بروزرسانی پیام‌ها",tint=GoldPrimary) }
                     }
                     if(chatBusy && messages.isEmpty()) {
-                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=Green) }
+                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=GoldPrimary) }
                     } else {
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=13.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                             items(messages,key={it.id}) { msg ->
@@ -873,7 +873,7 @@ private fun Marketplace(context:Context) {
                     Surface(color=SurfaceBlack,shadowElevation=8.dp) {
                         Row(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(chatBody,{chatBody=it},Modifier.weight(1f),placeholder={Text("پیام خود را بنویسید…",fontSize=12.sp)},maxLines=4,shape=RoundedCornerShape(22.dp))
-                            IconButton(onClick={sendMessage()},enabled=!chatBusy && chatBody.isNotBlank(),modifier=Modifier.size(46.dp).background(if(chatBody.isNotBlank())Green else Mint,CircleShape)) { Icon(Icons.Default.Send,"ارسال",tint=if(chatBody.isNotBlank())Color.White else Green) }
+                            IconButton(onClick={sendMessage()},enabled=!chatBusy && chatBody.isNotBlank(),modifier=Modifier.size(46.dp).background(if(chatBody.isNotBlank())GoldPrimary else Mint,CircleShape)) { Icon(Icons.Default.Send,"ارسال",tint=if(chatBody.isNotBlank())Color.White else GoldPrimary) }
                         }
                     }
                 }
@@ -881,7 +881,7 @@ private fun Marketplace(context:Context) {
                     item {
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             IconButton(onClick={editingAd=null;tab="آگهی‌های من"}){Icon(Icons.Default.ArrowBack,"بازگشت")}
-                            Text("ویرایش آگهی",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green)
+                            Text("ویرایش آگهی",fontSize=20.sp,fontWeight=FontWeight.Bold,color=GoldPrimary)
                         }
                         Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),color=Mint) {
                             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -889,7 +889,7 @@ private fun Marketplace(context:Context) {
                                 Text("پس از ذخیره، آگهی برای بررسی دوباره به صف مدیریت می‌رود. جزئیات تخصصی دسته‌بندی و تصاویر فعلی حفظ می‌شوند.",fontSize=11.sp,color=Ink)
                             }
                         }
-                        Text("دسته‌بندی فعلی: "+editingAd!!.category,fontWeight=FontWeight.Bold,color=Green,fontSize=12.sp)
+                        Text("دسته‌بندی فعلی: "+editingAd!!.category,fontWeight=FontWeight.Bold,color=GoldPrimary,fontSize=12.sp)
                         OutlinedTextField(editTitle,{editTitle=it},modifier=Modifier.fillMaxWidth(),label={Text("عنوان آگهی")},singleLine=true)
                         OutlinedTextField(editPrice,{editPrice=it},modifier=Modifier.fillMaxWidth(),label={Text("قیمت به تومان")},singleLine=true)
                         OutlinedTextField(editArea,{editArea=it},modifier=Modifier.fillMaxWidth(),label={Text("محدوده / محله")},singleLine=true)
@@ -920,7 +920,7 @@ private fun Marketplace(context:Context) {
                                     }
                                 }
                                 OutlinedButton(onClick={editPhotoPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth(),enabled=!busy && editImagePaths.size+editNewPhotoUris.size<5,shape=RoundedCornerShape(12.dp)) {
-                                    Icon(Icons.Default.AddCircle,null,tint=Green);Spacer(Modifier.width(7.dp));Text("افزودن تصویر ("+(editImagePaths.size+editNewPhotoUris.size)+"/۵)")
+                                    Icon(Icons.Default.AddCircle,null,tint=GoldPrimary);Spacer(Modifier.width(7.dp));Text("افزودن تصویر ("+(editImagePaths.size+editNewPhotoUris.size)+"/۵)")
                                 }
                             }
                         }
@@ -929,7 +929,7 @@ private fun Marketplace(context:Context) {
                                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                     Text("اجازه نمایش شماره تماس",fontWeight=FontWeight.Bold,color=Dark,fontSize=13.sp)
                                     Row(verticalAlignment=Alignment.CenterVertically) {
-                                        Checkbox(checked=editConsent,onCheckedChange={editConsent=it},colors=CheckboxDefaults.colors(checkedColor=Green))
+                                        Checkbox(checked=editConsent,onCheckedChange={editConsent=it},colors=CheckboxDefaults.colors(checkedColor=GoldPrimary))
                                         Text("صاحب آگهی اجازه انتشار عمومی این شماره را داده است.",fontSize=11.sp,color=Ink)
                                     }
                                     Text("اگر شماره تغییر کرده، فقط در صورت داشتن اجازه صریح مالک این گزینه را فعال نگه دارید.",fontSize=10.sp,color=Color(0xFFAAA28F))
@@ -937,16 +937,16 @@ private fun Marketplace(context:Context) {
                             }
                         }
                         if(editError.isNotBlank()) Text(editError,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
-                        Button(onClick={saveEditedAd()},enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Green)) {
+                        Button(onClick={saveEditedAd()},enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary)) {
                             Text(if(busy)"در حال ذخیره…" else "ذخیره و ارسال برای بررسی")
                         }
                         OutlinedButton(onClick={editingAd=null;tab="آگهی‌های من"},enabled=!busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)) { Text("انصراف") }
                     }
                 }
                 tab == "آگهی‌های من" -> Column(Modifier.fillMaxSize().background(Pale)) {
-                    Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }
+                    Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=GoldPrimary); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }
                     when {
-                        myAdsLoading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}
+                        myAdsLoading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=GoldPrimary)}
                         myAdsError.isNotBlank() -> BlankState(myAdsError,"تلاش دوباره"){loadMyAds()}
                         myAds.isEmpty() -> BlankState("هنوز آگهی ثبت نکرده‌اید.","ثبت آگهی"){tab="ثبت آگهی"}
                         else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -955,14 +955,14 @@ private fun Marketplace(context:Context) {
                                     AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})
                                     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
                                         if(ad.status in listOf("pending","rejected","approved")) {
-                                            OutlinedButton(onClick={openEditAd(ad)},enabled=!busy,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=Green)) { Text("ویرایش",fontSize=11.sp) }
+                                            OutlinedButton(onClick={openEditAd(ad)},enabled=!busy,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldPrimary)) { Text("ویرایش",fontSize=11.sp) }
                                         }
                                         if(ad.status=="approved") {
                                             OutlinedButton(
                                                 onClick={soldConfirmation=ad},
                                                 enabled=!busy,
                                                 shape=RoundedCornerShape(12.dp),
-                                                colors=ButtonDefaults.outlinedButtonColors(contentColor=Green)
+                                                colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldPrimary)
                                             ){Text("علامت‌گذاری به‌عنوان فروخته‌شده",fontSize=11.sp)}
                                         }
                                         if(ad.status in listOf("pending","rejected","sold")) {
@@ -982,10 +982,10 @@ private fun Marketplace(context:Context) {
                 }
                 tab == "حساب" -> Column(Modifier.fillMaxSize().background(Pale).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=Green) }
-                        Text("بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                        IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=GoldPrimary) }
+                        Text("بازگشت به خانه",color=GoldPrimary,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                     }
-                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=Green) {
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=GoldPrimary) {
                         Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF2B2110)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.AccountCircle,null,tint=Color.White,modifier=Modifier.size(52.dp))
                             Text("سلام، خوش برگشتی",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
@@ -1000,7 +1000,7 @@ private fun Marketplace(context:Context) {
                                     Text(when(label){"آگهی‌های من"->"📋";"پیام‌ها"->"💬";else->"♥"},fontSize=19.sp)
                                 }
                                 Text(label,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink,fontSize=13.sp)
-                                Text("‹",color=Green,fontSize=25.sp)
+                                Text("‹",color=GoldPrimary,fontSize=25.sp)
                             }
                         }
                     }
@@ -1025,7 +1025,7 @@ private fun Marketplace(context:Context) {
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text(if (biometricEnabled) "غیرفعال‌سازی اثر انگشت" else "فعال‌سازی ورود با اثر انگشت") }
-                            if (biometricMessage.isNotBlank()) Text(biometricMessage,fontSize=11.sp,color=Green)
+                            if (biometricMessage.isNotBlank()) Text(biometricMessage,fontSize=11.sp,color=GoldPrimary)
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -1033,8 +1033,8 @@ private fun Marketplace(context:Context) {
                 }
                 tab == "ثبت آگهی" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=Green) }
-                        Text("بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                        IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=GoldPrimary) }
+                        Text("بازگشت به خانه",color=GoldPrimary,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                     }
                     Text("برای ثبت آگهی، ابتدا وارد حساب شوید.",fontWeight=FontWeight.Bold)
                     Button(onClick={tab="حساب"}){Text("ورود یا ثبت‌نام")}
@@ -1042,12 +1042,12 @@ private fun Marketplace(context:Context) {
                 tab == "ثبت آگهی" -> LazyColumn(Modifier.fillMaxSize().background(Pale).padding(horizontal=16.dp),contentPadding=PaddingValues(top=16.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                     item {
                         Row(verticalAlignment=Alignment.CenterVertically) {
-                            IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=Green) }
-                            Text("بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                            IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=GoldPrimary) }
+                            Text("بازگشت به خانه",color=GoldPrimary,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                         }
                     }
                     item {
-                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),color=Green) {
+                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),color=GoldPrimary) {
                             Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF2B2110)))).padding(19.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                 Text("یک آگهی تازه در مرودشت",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
                                 Text("چند قدم ساده تا دیده‌شدن بین همشهری‌ها",fontSize=11.sp,color=Color.White.copy(alpha=.86f))
@@ -1056,15 +1056,15 @@ private fun Marketplace(context:Context) {
                         }
                     }
                     item { Text("اطلاعات آگهی",fontSize=16.sp,fontWeight=FontWeight.ExtraBold,color=Dark,modifier=Modifier.padding(top=4.dp)) }
-                    item { OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
+                    item { OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
                     item { Text("دسته‌بندی") }
                     item { CategoryChips(postCategory,{next->if(next!=postCategory){postCategory=next;postDetailValues=emptyMap()}},Cats.drop(1)) }
                     item { CategoryDetailEditor(postCategory,postDetailValues,{postDetailValues=it}) }
-                    item { OutlinedTextField(price,{price=it},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
-                    item { OutlinedTextField(area,{area=it},Modifier.fillMaxWidth(),label={Text("محدوده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
-                    item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
-                    item { OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
-                    item { OutlinedTextField(description,{description=it},Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
+                    item { OutlinedTextField(price,{price=it},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
+                    item { OutlinedTextField(area,{area=it},Modifier.fillMaxWidth(),label={Text("محدوده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
+                    item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
+                    item { OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
+                    item { OutlinedTextField(description,{description=it},Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
                     item {
                         Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
                             Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
@@ -1074,16 +1074,16 @@ private fun Marketplace(context:Context) {
                                     items(photoUris) { uri -> AsyncImage(model=uri,contentDescription="پیش‌نمایش تصویر آگهی",modifier=Modifier.size(76.dp).clip(RoundedCornerShape(11.dp)),contentScale=ContentScale.Crop) }
                                 }
                                 OutlinedButton(onClick={photoPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth(),enabled=pendingAdId.isBlank(),shape=RoundedCornerShape(12.dp)) {
-                                    Icon(Icons.Default.AddCircle,null,tint=Green)
+                                    Icon(Icons.Default.AddCircle,null,tint=GoldPrimary)
                                     Spacer(Modifier.width(7.dp))
                                     Text("انتخاب تصویر  ("+photoUris.size+"/۵)")
                                 }
-                                if(photoUris.isNotEmpty()) Text("تصاویر پیش از بارگذاری فشرده می‌شوند.",fontSize=10.sp,color=Green)
+                                if(photoUris.isNotEmpty()) Text("تصاویر پیش از بارگذاری فشرده می‌شوند.",fontSize=10.sp,color=GoldPrimary)
                             }
                         }
                     }
                     item { Text("آگهی پس از تأیید مدیر منتشر می‌شود.",fontSize=12.sp,color=Color(0xFFAAA28F)) }
-                    if(message.isNotBlank()) item { Text(message,color=if(message.contains("ناموفق"))MaterialTheme.colorScheme.error else Green) }
+                    if(message.isNotBlank()) item { Text(message,color=if(message.contains("ناموفق"))MaterialTheme.colorScheme.error else GoldPrimary) }
                     item { Button(onClick={
                         if(pendingAdId.isBlank() && (title.trim().length<3 || seller.trim().length<2 || !phone.matches(Regex("09[0-9]{9}")))){message="عنوان، نام و شماره موبایل معتبر را کامل کنید.";return@Button}
                         busy=true;message=""
@@ -1143,7 +1143,7 @@ private fun Marketplace(context:Context) {
                                     onClick={if(key=="ثبت آگهی")postOpenedAt=System.currentTimeMillis();tab=key},
                                     icon={Icon(icon,null)},
                                     label={Text(label,fontSize=10.sp,fontWeight=if(tab==key)FontWeight.Bold else FontWeight.Normal)},
-                                    colors=NavigationBarItemDefaults.colors(selectedIconColor=Green,selectedTextColor=Green,indicatorColor=Mint)
+                                    colors=NavigationBarItemDefaults.colors(selectedIconColor=GoldPrimary,selectedTextColor=GoldPrimary,indicatorColor=Mint)
                                 )
                             }
                         }
@@ -1180,11 +1180,11 @@ private fun Marketplace(context:Context) {
                                         Modifier.fillMaxWidth().clickable { filtersExpanded=!filtersExpanded },
                                         verticalAlignment=Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.FilterList,null,tint=Green,modifier=Modifier.size(19.dp))
+                                        Icon(Icons.Default.FilterList,null,tint=GoldPrimary,modifier=Modifier.size(19.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text("فیلترهای پیشرفته",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Dark)
                                         Spacer(Modifier.weight(1f))
-                                        Text(if(filtersExpanded)"بستن" else "قیمت و مرتب‌سازی",fontSize=10.sp,color=Green,fontWeight=FontWeight.Bold)
+                                        Text(if(filtersExpanded)"بستن" else "قیمت و مرتب‌سازی",fontSize=10.sp,color=GoldPrimary,fontWeight=FontWeight.Bold)
                                     }
                                     if(filtersExpanded) {
                                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -1207,7 +1207,7 @@ private fun Marketplace(context:Context) {
                                             var sortMenuOpen by remember { mutableStateOf(false) }
                                             Box {
                                                 TextButton(onClick={sortMenuOpen=true}) {
-                                                    Text(sortOrder,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Green)
+                                                    Text(sortOrder,fontSize=12.sp,fontWeight=FontWeight.Bold,color=GoldPrimary)
                                                 }
                                                 DropdownMenu(expanded=sortMenuOpen,onDismissRequest={sortMenuOpen=false}) {
                                                     listOf("جدیدترین","ارزان‌ترین","گران‌ترین").forEach { option ->
@@ -1234,12 +1234,12 @@ private fun Marketplace(context:Context) {
                                     Text(if(query.isBlank())"چیزهای تازه‌ای برای کشف کردن" else "نتایج جست‌وجوی «$query»",fontSize=11.sp,color=Color(0xFFAAA28F))
                                 }
                                 Surface(color=Mint,shape=RoundedCornerShape(30.dp)) {
-                                    Text(visible.size.toString()+" آگهی",Modifier.padding(horizontal=12.dp,vertical=7.dp),color=Green,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                                    Text(visible.size.toString()+" آگهی",Modifier.padding(horizontal=12.dp,vertical=7.dp),color=GoldPrimary,fontSize=11.sp,fontWeight=FontWeight.Bold)
                                 }
                             }
                         }
                         when {
-                            loading -> item { Box(Modifier.fillMaxWidth().height(180.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)} }
+                            loading -> item { Box(Modifier.fillMaxWidth().height(180.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=GoldPrimary)} }
                             error.isNotBlank() -> item { BlankState(error,"تلاش دوباره"){load()} }
                             visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
                             else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})}
@@ -1264,13 +1264,13 @@ private fun SectionHeading(title:String,subtitle:String){
 private fun GoldCornerRibbons(modifier:Modifier=Modifier) {
     Box(modifier) {
         Box(Modifier.align(Alignment.TopStart).offset(x=(-34).dp,y=20.dp).rotate(-45f).width(138.dp).height(5.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent,GoldDeep,GoldLight,Color.Transparent))))
+            .background(GoldMetal))
         Box(Modifier.align(Alignment.TopStart).offset(x=(-28).dp,y=37.dp).rotate(-45f).width(112.dp).height(2.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent,GoldDeep,GoldLight,Color.Transparent))))
+            .background(GoldMetal))
         Box(Modifier.align(Alignment.BottomEnd).offset(x=34.dp,y=(-20).dp).rotate(-45f).width(138.dp).height(5.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent,GoldDeep,GoldLight,Color.Transparent))))
+            .background(GoldMetal))
         Box(Modifier.align(Alignment.BottomEnd).offset(x=28.dp,y=(-37).dp).rotate(-45f).width(112.dp).height(2.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent,GoldDeep,GoldLight,Color.Transparent))))
+            .background(GoldMetal))
     }
 }
 
@@ -1303,12 +1303,12 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
             modifier=Modifier.fillMaxWidth(),
             singleLine=true,
             placeholder={Text("چی لازم داری؟ جست‌وجو کن…",color=Color(0xFF9D9583),fontSize=13.sp)},
-            leadingIcon={Icon(Icons.Default.Search,null,tint=Green)},
+            leadingIcon={Icon(Icons.Default.Search,null,tint=GoldPrimary)},
             shape=RoundedCornerShape(17.dp),
             colors=OutlinedTextFieldDefaults.colors(
                 focusedContainerColor=SurfaceRaised,unfocusedContainerColor=SurfaceRaised,
-                focusedBorderColor=Green,unfocusedBorderColor=BorderGold,
-                focusedTextColor=Dark,unfocusedTextColor=Dark,cursorColor=Green
+                focusedBorderColor=GoldPrimary,unfocusedBorderColor=BorderGold,
+                focusedTextColor=Dark,unfocusedTextColor=Dark,cursorColor=GoldPrimary
             )
         )
         Row(verticalAlignment=Alignment.CenterVertically){
@@ -1316,7 +1316,7 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
                 Text("چیزی برای آگهی‌کردن داری؟",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Color.White)
                 Text("رایگان ثبت کن و به همشهری‌ها برس",fontSize=10.sp,color=Color.White.copy(alpha=.78f))
             }
-            Button(onClick=onPost,shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=Green,contentColor=Color(0xFF080808)),contentPadding=PaddingValues(horizontal=15.dp,vertical=10.dp)){
+            Button(onClick=onPost,shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color(0xFF080808)),contentPadding=PaddingValues(horizontal=15.dp,vertical=10.dp)){
                 Icon(Icons.Default.AddCircle,null,modifier=Modifier.size(17.dp))
                 Spacer(Modifier.width(5.dp))
                 Text("ثبت آگهی",fontWeight=FontWeight.ExtraBold,fontSize=12.sp)
@@ -1331,8 +1331,8 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
 private fun LuxurySplashScreen() {
     val midnight = Color(0xFF080808)
     val navy = Color(0xFF17130B)
-    val gold = Color(0xFFB58A4A)
-    val paleGold = Color(0xFFF1DFC0)
+    val gold = GoldPrimary
+    val paleGold = GoldLight
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(Color(0xFF211A0D), midnight, Color(0xFF050B14)))
@@ -1401,8 +1401,8 @@ private fun CategoryChips(selected:String,onSelect:(String)->Unit,options:List<S
                 selected=selected==c,onClick={onSelect(c)},
                 label={Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){Text(categoryIcon(c),fontSize=13.sp);Text(c,fontSize=12.sp,fontWeight=if(selected==c)FontWeight.Bold else FontWeight.Medium)}},
                 shape=RoundedCornerShape(13.dp),
-                border=FilterChipDefaults.filterChipBorder(enabled=true,selected=selected==c,borderColor=BorderGold,selectedBorderColor=Green),
-                colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Mint,selectedLabelColor=Green,containerColor=SurfaceBlack,labelColor=Ink)
+                border=FilterChipDefaults.filterChipBorder(enabled=true,selected=selected==c,borderColor=BorderGold,selectedBorderColor=GoldPrimary),
+                colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Mint,selectedLabelColor=GoldPrimary,containerColor=SurfaceBlack,labelColor=Ink)
             )
         }
     }
@@ -1413,7 +1413,7 @@ private fun CategoryDetailEditor(category:String,values:Map<String,String>,onCha
     val fields=categoryDetailSpecs(category)
     if(fields.isEmpty())return
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Text("مشخصات تکمیلی",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Green)
+        Text("مشخصات تکمیلی",fontSize=14.sp,fontWeight=FontWeight.Bold,color=GoldPrimary)
         fields.forEach { field ->
             if(field.kind=="select") {
                 var expanded by remember(category,field.label){mutableStateOf(false)}
@@ -1455,7 +1455,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
             }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Surface(color=Mint,shape=RoundedCornerShape(7.dp)){Text(ad.category,Modifier.padding(horizontal=7.dp,vertical=4.dp),fontSize=9.sp,color=Green,fontWeight=FontWeight.Bold)}
+                    Surface(color=Mint,shape=RoundedCornerShape(7.dp)){Text(ad.category,Modifier.padding(horizontal=7.dp,vertical=4.dp),fontSize=9.sp,color=GoldPrimary,fontWeight=FontWeight.Bold)}
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick=onFavorite,modifier=Modifier.size(30.dp)){Icon(Icons.Default.Favorite,null,tint=if(favorite)Color(0xFFE65A72) else Color(0xFFBBC5C0),modifier=Modifier.size(19.dp))}
                 }
@@ -1465,7 +1465,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
                     Text(ad.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color(0xFFAAA28F),maxLines=1)
                 }
                 Spacer(Modifier.height(1.dp))
-                Text(if(ad.price.isBlank() || ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=13.sp,color=Green,fontWeight=FontWeight.ExtraBold)
+                Text(if(ad.price.isBlank() || ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=13.sp,color=GoldPrimary,fontWeight=FontWeight.ExtraBold)
             }
         }
     }
@@ -1484,7 +1484,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Uni
             } else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text(categoryIcon(ad.category),fontSize=76.sp)}
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.25f),Color.Transparent,Color.Black.copy(alpha=.30f)))))
             IconButton(onClick=onBack,modifier=Modifier.align(Alignment.TopStart).padding(10.dp).background(Color.Black.copy(alpha=.28f),CircleShape)){Icon(Icons.Default.ArrowBack,"بازگشت",tint=Color.White)}
-            Surface(Modifier.align(Alignment.BottomEnd).padding(16.dp),color=SurfaceRaised,shape=RoundedCornerShape(10.dp)){Text(ad.category,Modifier.padding(horizontal=11.dp,vertical=7.dp),fontSize=11.sp,color=Green,fontWeight=FontWeight.Bold)}
+            Surface(Modifier.align(Alignment.BottomEnd).padding(16.dp),color=SurfaceRaised,shape=RoundedCornerShape(10.dp)){Text(ad.category,Modifier.padding(horizontal=11.dp,vertical=7.dp),fontSize=11.sp,color=GoldPrimary,fontWeight=FontWeight.Bold)}
             if(ad.imageUrls.size>1) Row(Modifier.align(Alignment.BottomCenter).padding(bottom=15.dp).background(Color.Black.copy(alpha=.28f),RoundedCornerShape(20.dp)).padding(horizontal=9.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
                 ad.imageUrls.indices.forEach { page ->
                     Box(Modifier.size(if(galleryState.currentPage==page)16.dp else 6.dp,6.dp).clip(CircleShape).background(if(galleryState.currentPage==page)Color.White else GoldLight.copy(alpha=.55f)))
@@ -1495,13 +1495,13 @@ private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Uni
             item{
                 Text(ad.title,fontSize=23.sp,fontWeight=FontWeight.ExtraBold,color=Dark,lineHeight=31.sp)
                 Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=17.sp,color=Green);Text(ad.area.ifBlank{"مرودشت"},fontSize=12.sp,color=Color(0xFFAAA28F));Spacer(Modifier.weight(1f));Text("آگهی محلی",fontSize=10.sp,color=Green,fontWeight=FontWeight.Bold)}
+                Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=17.sp,color=GoldPrimary);Text(ad.area.ifBlank{"مرودشت"},fontSize=12.sp,color=Color(0xFFAAA28F));Spacer(Modifier.weight(1f));Text("آگهی محلی",fontSize=10.sp,color=GoldPrimary,fontWeight=FontWeight.Bold)}
             }
             item{
                 Surface(color=SurfaceRaised,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,BorderGold)){
                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text("قیمت پیشنهادی",fontSize=11.sp,color=Color(0xFFAAA28F));Text(if(ad.price.isBlank()||ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=20.sp,color=Green,fontWeight=FontWeight.Black)}
-                        OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(favorite)Color(0xFFE65A72) else Green)){Icon(Icons.Default.Favorite,null);Text(if(favorite)"ذخیره شد" else "ذخیره")}
+                        Column(Modifier.weight(1f)){Text("قیمت پیشنهادی",fontSize=11.sp,color=Color(0xFFAAA28F));Text(if(ad.price.isBlank()||ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=20.sp,color=GoldPrimary,fontWeight=FontWeight.Black)}
+                        OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(favorite)Color(0xFFE65A72) else GoldPrimary)){Icon(Icons.Default.Favorite,null);Text(if(favorite)"ذخیره شد" else "ذخیره")}
                     }
                 }
             }
@@ -1519,7 +1519,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Uni
         }
         Surface(color=SurfaceBlack,shadowElevation=12.dp){
             Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=11.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                if(ad.phone.matches(Regex("09[0-9]{9}"))) Button(onClick={ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+ad.phone)))},modifier=Modifier.weight(1.2f),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=Green)){Text("تماس با آگهی‌دهنده",fontWeight=FontWeight.Bold)}
+                if(ad.phone.matches(Regex("09[0-9]{9}"))) Button(onClick={ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+ad.phone)))},modifier=Modifier.weight(1.2f),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary)){Text("تماس با آگهی‌دهنده",fontWeight=FontWeight.Bold)}
                 if(ad.ownerId.isNotBlank()) OutlinedButton(onClick=onChat,modifier=Modifier.weight(1f),shape=RoundedCornerShape(13.dp)){Text("پیام")}
                 OutlinedButton(onClick=onReport,shape=RoundedCornerShape(13.dp)){Text("گزارش")}
             }
