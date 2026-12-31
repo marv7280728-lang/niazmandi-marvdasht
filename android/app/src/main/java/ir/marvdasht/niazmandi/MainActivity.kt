@@ -228,6 +228,7 @@ private fun Marketplace(context:Context) {
     var postOpenedAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf("خانه") }
     var detail by remember { mutableStateOf<Ad?>(null) }
+    var soldConfirmation by remember { mutableStateOf<Ad?>(null) }
     var session by remember { mutableStateOf(saved(context)) }
     var favorites by remember { mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
     fun toggleFavorite(id:String) {
@@ -347,6 +348,26 @@ private fun Marketplace(context:Context) {
             }
         }
     }
+    fun markMineSold(ad:Ad) {
+        val current=session ?: run { tab="حساب";message="برای تغییر وضعیت آگهی وارد حساب شوید.";return }
+        if(busy)return
+        busy=true;message=""
+        pool.execute {
+            try {
+                api(context,"/rest/v1/rpc/mark_own_ad_sold","POST",JSONObject().put("p_ad_id",ad.id).toString(),current.access)
+                (context as ComponentActivity).runOnUiThread {
+                    busy=false;soldConfirmation=null
+                    message="وضعیت آگهی به فروخته‌شده تغییر کرد."
+                    loadMyAds();load()
+                }
+            } catch(e:Exception) {
+                (context as ComponentActivity).runOnUiThread {
+                    busy=false;soldConfirmation=null
+                    message="تغییر وضعیت انجام نشد: "+(e.message ?: "خطای ارتباط")
+                }
+            }
+        }
+    }
     val sourceAds = if(tab=="آگهی‌های من") myAds else ads
     val normalizedQuery=normalizeSearch(query)
     val minValue=parseToman(minPrice)
@@ -370,6 +391,16 @@ private fun Marketplace(context:Context) {
     MaterialTheme(colorScheme = lightColorScheme(primary=Green, background=Pale, surface=Color.White, onSurface=Dark), shapes=Shapes(small=RoundedCornerShape(11.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(22.dp))) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Surface(Modifier.fillMaxSize(), color=Pale) {
+            if(soldConfirmation!=null) {
+                val target=soldConfirmation!!
+                AlertDialog(
+                    onDismissRequest={soldConfirmation=null},
+                    title={Text("تأیید وضعیت آگهی")},
+                    text={Text("«"+target.title+"» به‌عنوان فروخته‌شده علامت‌گذاری شود؟")},
+                    confirmButton={TextButton(onClick={markMineSold(target)},enabled=!busy){Text(if(busy)"در حال ثبت…" else "بله، فروخته شد",color=Green)}},
+                    dismissButton={TextButton(onClick={soldConfirmation=null}){Text("انصراف")}}
+                )
+            }
             when {
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), { detail=null }, {
                     toggleFavorite(detail!!.id)
@@ -508,7 +539,28 @@ private fun Marketplace(context:Context) {
                 }
                 tab == "آگهی‌های من" -> Column(Modifier.fillMaxSize().background(Pale)) {
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }
-                    when { myAdsLoading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}; myAdsError.isNotBlank() -> BlankState(myAdsError,"تلاش دوباره"){loadMyAds()}; myAds.isEmpty() -> BlankState("هنوز آگهی ثبت نکرده‌اید.","ثبت آگهی"){tab="ثبت آگهی"}; else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){ items(myAds,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})} } }
+                    when {
+                        myAdsLoading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}
+                        myAdsError.isNotBlank() -> BlankState(myAdsError,"تلاش دوباره"){loadMyAds()}
+                        myAds.isEmpty() -> BlankState("هنوز آگهی ثبت نکرده‌اید.","ثبت آگهی"){tab="ثبت آگهی"}
+                        else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                            items(myAds,key={it.id}){ad->
+                                Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                    AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})
+                                    if(ad.status=="approved") {
+                                        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.End) {
+                                            OutlinedButton(
+                                                onClick={soldConfirmation=ad},
+                                                enabled=!busy,
+                                                shape=RoundedCornerShape(12.dp),
+                                                colors=ButtonDefaults.outlinedButtonColors(contentColor=Green)
+                                            ){Text("علامت‌گذاری به‌عنوان فروخته‌شده",fontSize=11.sp)}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 tab == "حساب" -> Column(Modifier.fillMaxSize().background(Pale).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=Green) {
