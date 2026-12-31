@@ -26,7 +26,7 @@ assert(adFormSource.includes("const MY_ADS_PAGE_SIZE=100;") &&
   adFormSource.includes("&offset=\"+myAdsNextOffset") &&
   adFormSource.includes("renderMyAdsMoreControl();host.dataset.loaded=\"true\"") &&
   adFormSource.includes("statusRows.push(...page)") &&
-  adFormSource.includes("else if(more)loadMoreMyAds()"),
+  adFormSource.includes("if(more)loadMoreMyAds();else if(edit)"),
   "My Ads must load the first 100 cards, fetch subsequent pages on demand, and calculate complete account stats.");
 assert(adFormSource.includes("async function loadAccountStats()") &&
   adFormSource.includes("for(let offset=0;;offset+=500)") &&
