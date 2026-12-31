@@ -731,3 +731,8 @@ body:has(#formModal.show) #bottomNav{z-index:130;}
     transition-duration:.01ms!important;
   }
 }
+
+
+/* Keyboard users can jump directly to the main marketplace content. */
+.skip-link{position:fixed;top:8px;right:8px;z-index:1000;transform:translateY(calc(-100% - 16px));padding:11px 16px;border:2px solid #087b59;border-radius:12px;background:#fff;color:#075b45;box-shadow:0 6px 20px #102b1f30;font-size:13px;font-weight:800;text-decoration:none;transition:transform .16s ease}
+.skip-link:focus{transform:translateY(0);outline:3px solid #8bc5a6;outline-offset:3px}
