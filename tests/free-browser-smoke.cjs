@@ -916,6 +916,31 @@ assert(
     report.push("Account Auth: short-password rejection, email signup, confirmation-required state and password recovery passed with mocked Auth; no real account was created.");
     await authPage.close();
 
+
+    // Corrupted or wrong-shaped local browser storage must not crash the marketplace.
+    const storageRecovery = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const storageErrors = [];
+    storageRecovery.on("pageerror", error => storageErrors.push(error.message));
+    await storageRecovery.addInitScript(() => {
+      localStorage.setItem("nm_session", "{broken-json");
+      localStorage.setItem("nm_favorites", "{}");
+      localStorage.setItem("nm_compare", "null");
+      localStorage.setItem("nm_recent", "{");
+      localStorage.setItem("nm_saved_searches", "{}");
+    });
+    const storageResponse = await storageRecovery.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert(storageResponse && storageResponse.status() === 200,
+      "Marketplace did not load with malformed local browser storage.");
+    await storageRecovery.locator("#connection").waitFor({ state: "visible", timeout: 15000 });
+    assert(await storageRecovery.locator("h1").count() === 1 && storageErrors.length === 0,
+      "Malformed local storage caused an application crash: " + storageErrors.join(" | "));
+    assert(await storageRecovery.evaluate(() =>
+      ["nm_session","nm_favorites","nm_compare","nm_recent","nm_saved_searches"].every(key =>
+        localStorage.getItem(key) === null || (() => { try { JSON.parse(localStorage.getItem(key)); return true; } catch { return false; } })())
+    ), "Corrupt local storage values were not safely recovered.");
+    report.push("Storage resilience: malformed and wrong-shaped session/favorites/recent/saved-search data no longer crashes the app.");
+    await storageRecovery.close();
+
     assert(errors.length === 0, "Uncaught browser errors: " + errors.join(" | "));
     report.push("Uncaught JavaScript page errors: none.");
     fs.writeFileSync(path.join(artifacts, "report.txt"), report.join("\n") + "\n", "utf8");
