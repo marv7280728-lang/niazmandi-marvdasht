@@ -12,7 +12,40 @@ function claims(t){try{return JSON.parse(decodeURIComponent(escape(atob(t.split(
 function toast(s){const e=$("#toast");e.textContent=s;e.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>e.classList.remove("show"),2500)}
 function err(s){$("#error").textContent=s;$("#error").classList.remove("hidden")}
 function date(s){try{return new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(s))}catch{return ""}}
-function imageURL(p){return SUPABASE_URL+"/storage/v1/object/public/ad-images/"+String(p).split("/").map(encodeURIComponent).join("/")}
+const PRIVATE_IMAGE_PLACEHOLDER="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+const privateImageCache=new Map(),privateImageRequests=new Map();
+function imageURL(){return PRIVATE_IMAGE_PLACEHOLDER}
+async function resolvePrivateImage(path){
+ const cached=privateImageCache.get(path);if(cached&&cached.expires>Date.now()+30000)return cached.url;
+ if(privateImageRequests.has(path))return privateImageRequests.get(path);
+ const task=(async()=>{
+  const response=await fetch(SUPABASE_URL+"/functions/v1/ad-image-access",{method:"POST",headers:{apikey:KEY,"Authorization":"Bearer "+(token||KEY),"Content-Type":"application/json"},body:JSON.stringify({path})});
+  if(!response.ok)throw Error("image access denied");
+  const data=await response.json();if(typeof data.signedUrl!=="string")throw Error("signed image URL missing");
+  privateImageCache.set(path,{url:data.signedUrl,expires:Date.now()+Math.max(60,Number(data.expiresIn)||3600)*1000});
+  return data.signedUrl;
+ })().finally(()=>privateImageRequests.delete(path));
+ privateImageRequests.set(path,task);return task;
+}
+function hydratePrivateImages(root=document){
+ const nodes=[];if(root instanceof HTMLImageElement&&root.hasAttribute("data-private-image"))nodes.push(root);
+ if(root.querySelectorAll)nodes.push(...root.querySelectorAll("img[data-private-image]"));
+ for(const img of nodes){
+  const path=img.getAttribute("data-private-image");if(!path||img.dataset.privateImageLoading==="1")continue;
+  const cached=privateImageCache.get(path);
+  if(cached&&cached.expires>Date.now()+30000){img.src=cached.url;continue}
+  img.dataset.privateImageLoading="1";
+  resolvePrivateImage(path).then(url=>{
+   document.querySelectorAll("img[data-private-image]").forEach(node=>{if(node.getAttribute("data-private-image")===path)node.src=url});
+  }).catch(()=>{}).finally(()=>{
+   document.querySelectorAll("img[data-private-image]").forEach(node=>{if(node.getAttribute("data-private-image")===path)delete node.dataset.privateImageLoading});
+  });
+ }
+}
+if(document.body){
+ const privateImageObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)hydratePrivateImages(node)})));
+ privateImageObserver.observe(document.body,{childList:true,subtree:true});hydratePrivateImages(document.body);
+}
 function stats(){$("#nPending").textContent=ads.filter(a=>a.status==="pending").length;$("#nApproved").textContent=ads.filter(a=>a.status==="approved").length;$("#nRejected").textContent=ads.filter(a=>a.status==="rejected").length;$("#nTotal").textContent=ads.length}
 
 async function loadOverviewKpis(){
@@ -65,7 +98,7 @@ function render(){
  $("#approveSelected").disabled=selectedAds.size===0;
  if(!rows.length){$("#cards").innerHTML='<div class="empty">در این بخش آگهی‌ای برای نمایش وجود ندارد.</div>';return}
  const labels={pending:"در انتظار بررسی",approved:"منتشرشده",rejected:"ردشده",sold:"فروخته‌شده"};
- $("#cards").innerHTML=rows.slice(0,renderLimit).map(a=>'<article class="card" data-id="'+esc(a.id)+'"><div class="ctop"><div class="card-title-wrap">'+(a.status==="pending"?'<label class="ad-select"><input type="checkbox" data-select-ad="'+esc(a.id)+'" '+(selectedAds.has(a.id)?"checked":"")+'><span>انتخاب</span></label>':"")+'<h3>'+formattedAdHTML(a.title)+'</h3></div><span class="pill '+esc(a.status)+'">'+labels[a.status]+'</span></div><div class="category">'+esc(a.icon||"📦")+' · '+esc(a.category)+(a.source==="divar"?' · <b>منبع: دیوار</b>':"")+'</div><div class="price">'+esc(displayPrice(a.price))+'</div><p class="desc">'+formattedAdHTML(a.description||"بدون توضیحات")+'</p>'+(a.details&&Object.keys(a.details).length?'<div class="desc"><b>مشخصات:</b> '+Object.entries(a.details).map(([k,v])=>esc(k)+': '+esc(v)).join(' · ')+'</div>':'')+(Array.isArray(a.image_paths)&&a.image_paths.length?'<div class="adminphotos">'+a.image_paths.slice(0,5).map(p=>'<img loading="lazy" src="'+esc(imageURL(p))+'" alt="تصویر آگهی">').join('')+'</div>':'')+'<div class="meta"><div>آگهی‌دهنده<b>'+esc(a.seller)+'</b></div><div>موبایل<b dir="ltr">'+(a.phone?esc(a.phone):"ثبت نشده")+'</b></div><div>محدوده<b>'+esc(a.area||"مرودشت")+'</b></div><div>ثبت<b>'+esc(date(a.created_at))+'</b></div></div><div class="actions">'+'<button class="btn ghost" data-act="edit">ویرایش</button>'+(a.status!=="approved"?'<button class="btn green" data-act="approve">تأیید و انتشار</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+(a.status!=="rejected"?'<button class="btn red" data-act="reject">رد</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+'<button class="btn ghost" data-act="delete">حذف</button></div></article>').join("")+(rows.length>renderLimit?'<div style="display:flex;justify-content:center;padding:18px"><button id="loadMoreAds" class="btn ghost" type="button">نمایش آگهی‌های بیشتر · '+Math.min(100,rows.length-renderLimit).toLocaleString("fa-IR")+'</button></div>':"");
+ $("#cards").innerHTML=rows.slice(0,renderLimit).map(a=>'<article class="card" data-id="'+esc(a.id)+'"><div class="ctop"><div class="card-title-wrap">'+(a.status==="pending"?'<label class="ad-select"><input type="checkbox" data-select-ad="'+esc(a.id)+'" '+(selectedAds.has(a.id)?"checked":"")+'><span>انتخاب</span></label>':"")+'<h3>'+formattedAdHTML(a.title)+'</h3></div><span class="pill '+esc(a.status)+'">'+labels[a.status]+'</span></div><div class="category">'+esc(a.icon||"📦")+' · '+esc(a.category)+(a.source==="divar"?' · <b>منبع: دیوار</b>':"")+'</div><div class="price">'+esc(displayPrice(a.price))+'</div><p class="desc">'+formattedAdHTML(a.description||"بدون توضیحات")+'</p>'+(a.details&&Object.keys(a.details).length?'<div class="desc"><b>مشخصات:</b> '+Object.entries(a.details).map(([k,v])=>esc(k)+': '+esc(v)).join(' · ')+'</div>':'')+(Array.isArray(a.image_paths)&&a.image_paths.length?'<div class="adminphotos">'+a.image_paths.slice(0,5).map(p=>'<img loading="lazy" src="'+PRIVATE_IMAGE_PLACEHOLDER+'" data-private-image="'+esc(p)+'" alt="تصویر آگهی">').join('')+'</div>':'')+'<div class="meta"><div>آگهی‌دهنده<b>'+esc(a.seller)+'</b></div><div>موبایل<b dir="ltr">'+(a.phone?esc(a.phone):"ثبت نشده")+'</b></div><div>محدوده<b>'+esc(a.area||"مرودشت")+'</b></div><div>ثبت<b>'+esc(date(a.created_at))+'</b></div></div><div class="actions">'+'<button class="btn ghost" data-act="edit">ویرایش</button>'+(a.status!=="approved"?'<button class="btn green" data-act="approve">تأیید و انتشار</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+(a.status!=="rejected"?'<button class="btn red" data-act="reject">رد</button>':'<button class="btn amber" data-act="pending">بازگردانی</button>')+'<button class="btn ghost" data-act="delete">حذف</button></div></article>').join("")+(rows.length>renderLimit?'<div style="display:flex;justify-content:center;padding:18px"><button id="loadMoreAds" class="btn ghost" type="button">نمایش آگهی‌های بیشتر · '+Math.min(100,rows.length-renderLimit).toLocaleString("fa-IR")+'</button></div>':"");
 }
 async function fetchAllAdminAds(includeExtended=true){
  const fields=includeExtended?"id,title,category,price,area,description,seller,phone,icon,status,created_at,details,image_paths,source,external_id,source_url,contact_consent,contact_consent_at,contact_consent_source":"id,title,category,price,area,description,seller,phone,icon,status,created_at,source,external_id,source_url,contact_consent,contact_consent_at,contact_consent_source";
