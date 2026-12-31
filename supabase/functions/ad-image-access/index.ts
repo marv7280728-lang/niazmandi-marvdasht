@@ -37,7 +37,9 @@ Deno.serve(async (req: Request) => {
       path,
       match: path.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/([A-Za-z0-9_-]+\.(?:webp|jpe?g|png))$/i),
     })).filter((entry: {path:string;match:RegExpMatchArray|null}) => entry.match !== null);
-    if (!parsed.length) return reply(404, { error: "image_not_found" });
+    if (!parsed.length) return batchRequest
+      ? reply(404, { error: "image_not_found" })
+      : reply(400, { error: "invalid_image_path" });
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const adIds = [...new Set(parsed.map((entry: {path:string;match:RegExpMatchArray|null}) => entry.match![1]))];
