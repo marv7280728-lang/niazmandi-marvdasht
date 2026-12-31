@@ -43,6 +43,19 @@ async function signedImage(path) {
   const image = await fetch(allowedBody.signedUrl, { signal: AbortSignal.timeout(20000) });
   assert.equal(image.status, 200, "Signed URL for approved image did not serve the image.");
 
+  const batch = await fetch(url + "/functions/v1/ad-image-access", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ paths: [approvedPath] }),
+    signal: AbortSignal.timeout(20000),
+  });
+  assert.equal(batch.status, 200, "Batch image signing should accept an approved image path.");
+  const batchBody = await batch.json();
+  assert(Array.isArray(batchBody.signedUrls), "Batch signed URL list missing.");
+  assert.equal(batchBody.signedUrls.length, 1, "Batch response should return one unique signed image.");
+  assert.equal(batchBody.signedUrls[0].path, approvedPath, "Batch signed image path mismatch.");
+  assert(typeof batchBody.signedUrls[0].signedUrl === "string", "Batch signed URL missing.");
+
   const nonApprovedCandidates = [
     "bc8e0f53-6a50-4629-94b2-367535781f46/wa240qlQ-0.webp",
     "e09eb3bd-5e5e-494a-a33a-41b23a35dab2/wa2cFJ5A-0.webp",
