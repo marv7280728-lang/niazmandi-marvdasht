@@ -1073,23 +1073,49 @@ private fun Marketplace(context:Context) {
                             }
                         }
                     }
-                    item { Text("اطلاعات آگهی",fontSize=16.sp,fontWeight=FontWeight.ExtraBold,color=Dark,modifier=Modifier.padding(top=4.dp)) }
-                    item { OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
-                    item { Text("دسته‌بندی") }
-                    item { CategoryChips(postCategory,{next->if(next!=postCategory){postCategory=next;postDetailValues=emptyMap()}},Cats.drop(1)) }
-                    item { CategoryDetailEditor(postCategory,postDetailValues,{postDetailValues=it}) }
-                    item { OutlinedTextField(price,{price=it},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
-                    item { OutlinedTextField(area,{area=it},Modifier.fillMaxWidth(),label={Text("محدوده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
-                    item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
-                    item { OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
-                    item { OutlinedTextField(description,{description=it},Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary)) }
+                    item {
+                        FormSection("اطلاعات اصلی","عنوان و دسته‌بندی آگهی را مشخص کن.") {
+                            OutlinedTextField(title,{title=it.take(90)},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")},singleLine=true,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary),supportingText={Text(title.length.toString()+"/۹۰")})
+                            Text("دسته‌بندی",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Ink)
+                            CategoryChips(postCategory,{next->if(next!=postCategory){postCategory=next;postDetailValues=emptyMap()}},Cats.drop(1))
+                        }
+                    }
+                    item {
+                        FormSection("مشخصات تخصصی","فیلدهای مرتبط با دسته انتخاب‌شده را تکمیل کن.") {
+                            CategoryDetailEditor(postCategory,postDetailValues,{postDetailValues=it})
+                        }
+                    }
+                    item {
+                        FormSection("قیمت و موقعیت","قیمت را به تومان وارد کن؛ برای قیمت توافقی فیلد را خالی بگذار.") {
+                            OutlinedTextField(price,{price=it.filter{ch->ch.isDigit() || ch=='٬' || ch==','}.take(14)},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
+                            OutlinedTextField(area,{area=it.take(80)},Modifier.fillMaxWidth(),label={Text("محدوده یا محله")},singleLine=true,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
+                        }
+                    }
+                    item {
+                        FormSection("راه ارتباطی","اطلاعات تماس برای هماهنگی معامله استفاده می‌شود.") {
+                            OutlinedTextField(seller,{seller=it.take(60)},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},singleLine=true,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
+                            OutlinedTextField(phone,{phone=it.filter{ch->ch.isDigit()}.take(11)},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
+                        }
+                    }
+                    item {
+                        FormSection("توضیحات آگهی","جزئیات مهم و وضعیت واقعی کالا یا خدمت را بنویس.") {
+                            OutlinedTextField(description,{description=it.take(700)},Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4,maxLines=8,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary),supportingText={Text(description.length.toString()+"/۷۰۰")})
+                        }
+                    }
                     item {
                         Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
                             Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                                 Text("تصاویر آگهی",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
                                 Text("عکس‌های روشن و واقعی، اعتماد بیشتری می‌سازند. حداکثر ۵ تصویر.",fontSize=10.sp,color=Color(0xFFAAA28F))
-                                if(photoUris.isNotEmpty()) LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    items(photoUris) { uri -> AsyncImage(model=uri,contentDescription="پیش‌نمایش تصویر آگهی",modifier=Modifier.size(76.dp).clip(RoundedCornerShape(11.dp)),contentScale=ContentScale.Crop) }
+                                if(photoUris.isNotEmpty()) LazyRow(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                                    items(photoUris) { uri ->
+                                        Box {
+                                            AsyncImage(model=uri,contentDescription="پیش‌نمایش تصویر آگهی",modifier=Modifier.size(82.dp).clip(RoundedCornerShape(13.dp)),contentScale=ContentScale.Crop)
+                                            IconButton(onClick={photoUris=photoUris-uri;context.getSharedPreferences("native_pending_ad",0).edit().putString("photo_uris",JSONArray((photoUris-uri).map{it.toString()}).toString()).apply()},modifier=Modifier.align(Alignment.TopEnd).size(27.dp).background(Color.Black.copy(alpha=.72f),CircleShape),enabled=pendingAdId.isBlank()) {
+                                                Icon(Icons.Default.Close,"حذف تصویر",tint=Color.White,modifier=Modifier.size(15.dp))
+                                            }
+                                        }
+                                    }
                                 }
                                 OutlinedButton(onClick={photoPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth(),enabled=pendingAdId.isBlank(),shape=RoundedCornerShape(12.dp)) {
                                     Icon(Icons.Default.AddCircle,null,tint=GoldPrimary)
@@ -1148,7 +1174,12 @@ private fun Marketplace(context:Context) {
                                 (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی و تصاویر برای بررسی مدیر ارسال شد.";title="";price="";description="";postDetailValues=emptyMap();photoUris=emptyList();uploadedPaths=emptyList();photoIndex=0;pendingAdId="";submissionKey=java.util.UUID.randomUUID().toString();load()}
                             } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=(if(pendingAdId.isNotBlank())"آگهی ثبت شده؛ برای تکمیل بارگذاری تصاویر دوباره تلاش کنید. " else "")+(e.message ?: "ثبت آگهی ناموفق بود")}}
                         }
-                    },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال ثبت و بارگذاری…" else if(pendingAdId.isNotBlank())"ادامه تکمیل آگهی" else "ارسال آگهی برای بررسی")}
+                    },Modifier.fillMaxWidth().height(54.dp).background(GoldMetal,RoundedCornerShape(15.dp)),enabled=!busy,shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))){
+                        if(busy) CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp,color=Color(0xFF080808))
+                        else Icon(Icons.Default.Send,null,modifier=Modifier.size(17.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if(busy)"در حال ثبت و بارگذاری…" else if(pendingAdId.isNotBlank())"ادامه تکمیل آگهی" else "ارسال آگهی برای بررسی",fontWeight=FontWeight.ExtraBold)
+                    }
                     }
                 }
                 else -> Scaffold(
@@ -1587,6 +1618,28 @@ private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Uni
         }
     }
 }
+@Composable
+private fun FormSection(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit){
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape=RoundedCornerShape(19.dp),
+        color=SurfaceBlack,
+        border=BorderStroke(1.dp,BorderGold),
+        shadowElevation=2.dp
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement=Arrangement.spacedBy(10.dp)
+        ) {
+            Column(verticalArrangement=Arrangement.spacedBy(3.dp)){
+                Text(title,fontSize=14.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                Text(subtitle,fontSize=10.sp,color=Ink,lineHeight=16.sp)
+            }
+            content()
+        }
+    }
+}
+
 @Composable
 private fun PremiumNavItem(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,selected:Boolean,modifier:Modifier=Modifier,onClick:()->Unit){
     Column(
