@@ -121,7 +121,12 @@ private fun Marketplace(context:Context) {
     var tab by remember { mutableStateOf("خانه") }
     var detail by remember { mutableStateOf<Ad?>(null) }
     var session by remember { mutableStateOf(saved(context)) }
-    var favorites by remember { mutableStateOf(setOf<String>()) }
+    var favorites by remember { mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
+    fun toggleFavorite(id:String) {
+        val updated = if (favorites.contains(id)) favorites - id else favorites + id
+        favorites = updated
+        context.getSharedPreferences("native_favorites",0).edit().putStringSet("ids", updated).apply()
+    }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var authMode by remember { mutableStateOf("ورود") }
@@ -156,7 +161,7 @@ private fun Marketplace(context:Context) {
         Surface(Modifier.fillMaxSize(), color=Pale) {
             when {
                 detail != null -> DetailPage(detail!!, { detail=null }, {
-                    favorites = if (favorites.contains(detail!!.id)) favorites-detail!!.id else favorites+detail!!.id
+                    toggleFavorite(detail!!.id)
                 })
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.Center) {
                     Text("حساب کاربری", fontSize=25.sp, fontWeight=FontWeight.ExtraBold, color=Green)
