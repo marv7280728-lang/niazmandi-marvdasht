@@ -703,7 +703,7 @@ private fun CategoryChips(selected:String,onSelect:(String)->Unit,options:List<S
         items(options){c->
             FilterChip(
                 selected=selected==c,onClick={onSelect(c)},
-                label={Text(c,fontSize=12.sp,fontWeight=if(selected==c)FontWeight.Bold else FontWeight.Medium)},
+                label={Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){Text(categoryIcon(c),fontSize=13.sp);Text(c,fontSize=12.sp,fontWeight=if(selected==c)FontWeight.Bold else FontWeight.Medium)}},
                 shape=RoundedCornerShape(13.dp),
                 border=FilterChipDefaults.filterChipBorder(enabled=true,selected=selected==c,borderColor=Color(0xFFE1E8E3),selectedBorderColor=Green),
                 colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Mint,selectedLabelColor=Green,containerColor=Color.White,labelColor=Ink)
