@@ -438,6 +438,7 @@ private fun Marketplace(context:Context) {
                                     pendingAdId=adId
                                 }
                                 for(index in photoIndex until photoUris.size){
+                                    api(context,"/rest/v1/ads?select=id&id=eq."+Uri.encode(adId)+"&limit=1",token=session!!.access)
                                     val bytes=compressPhoto(context,photoUris[index])
                                     val path=adId+"/"+java.util.UUID.randomUUID().toString()+".webp"
                                     val connection=URL(API+"/storage/v1/object/ad-images/"+path).openConnection() as HttpURLConnection
