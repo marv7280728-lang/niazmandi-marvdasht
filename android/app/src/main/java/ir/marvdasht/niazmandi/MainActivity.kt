@@ -275,7 +275,7 @@ private fun Marketplace(context:Context) {
                 detail != null -> DetailPage(detail!!, { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, {
-                    if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportTarget=detail;reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
+                    if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportTarget=detail;detail=null;reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
                 })
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.Center) {
                     Text("حساب کاربری", fontSize=25.sp, fontWeight=FontWeight.ExtraBold, color=Green)
