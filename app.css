@@ -780,3 +780,43 @@ body:has(#formModal.show) #bottomNav{z-index:130;}
 
 .account-choice:hover{transform:translateY(-1px);border-color:#a7c7e8;box-shadow:0 12px 28px rgba(15,23,42,.09)}
 .account-choice-signup:hover{border-color:#86d4a6;box-shadow:0 12px 28px rgba(22,163,74,.12)}
+
+
+/* Account access v2 — vivid, welcoming, app-like visual direction */
+.account-auth{position:relative;isolation:isolate;padding:2px 1px 8px}
+.account-auth-intro{position:relative;overflow:hidden;margin:0 0 18px;padding:23px 18px 21px!important;border:1px solid rgba(99,102,241,.13);border-radius:25px;background:radial-gradient(circle at 12% 10%,rgba(255,255,255,.9) 0 4%,transparent 26%),radial-gradient(circle at 92% 100%,rgba(196,181,253,.55),transparent 38%),linear-gradient(128deg,#e0f2fe 0%,#eef2ff 48%,#f5eaff 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 12px 30px rgba(79,70,229,.08)}
+.account-auth-intro:after{content:"✦";position:absolute;left:20px;top:10px;color:rgba(99,102,241,.2);font-size:54px;transform:rotate(14deg);pointer-events:none}
+.account-auth-icon{position:relative;z-index:1;width:58px;height:58px;margin:0 auto 12px;border-radius:20px;background:linear-gradient(145deg,#2563eb 0%,#6366f1 55%,#a855f7 100%);color:#fff;font-size:29px;box-shadow:0 10px 22px rgba(79,70,229,.28),inset 0 1px 0 rgba(255,255,255,.4)}
+.account-auth-overline{display:block;position:relative;z-index:1;margin-bottom:5px;color:#4f46a5;font-size:10px;font-weight:900;letter-spacing:.02em}
+.account-auth-intro h3{position:relative;z-index:1;margin:0 0 7px;font-size:clamp(19px,4.5vw,23px);font-weight:950;letter-spacing:-.45px;color:#172554}
+.account-auth-intro p{position:relative;z-index:1;max-width:340px;color:#59658a;font-size:11px;line-height:1.9}
+.account-auth-choices{gap:13px}
+.account-choice{min-height:116px;overflow:hidden;isolation:isolate;gap:14px;padding:17px 16px;border:1px solid transparent;border-radius:22px;box-shadow:0 10px 24px rgba(15,23,42,.075);transition:transform .2s ease,box-shadow .2s ease,filter .2s ease}
+.account-choice:before{content:"";position:absolute;z-index:-1;width:150px;height:150px;border:1px solid currentColor;border-radius:50%;opacity:.1;left:-42px;top:-74px;box-shadow:0 0 0 16px currentColor,0 0 0 34px currentColor;pointer-events:none}
+.account-choice:after{content:"";position:absolute;z-index:-1;width:90px;height:90px;border-radius:50%;right:-42px;bottom:-55px;background:currentColor;opacity:.055;pointer-events:none}
+.account-choice-signup{border-color:#0f9b77;background:linear-gradient(118deg,#047857 0%,#059669 52%,#10b981 100%);color:#fff;box-shadow:0 13px 27px rgba(5,150,105,.24),inset 0 1px 0 rgba(255,255,255,.24)}
+.account-choice-signup:before{opacity:.12}
+.account-choice-login{border-color:#d8d5ff;background:linear-gradient(118deg,#fff 0%,#f5f3ff 58%,#eef2ff 100%);color:#312e81;box-shadow:0 10px 24px rgba(79,70,229,.09),inset 0 1px 0 #fff}
+.account-choice-icon{position:relative;width:53px;height:53px;flex-basis:53px;border-radius:18px;background:rgba(255,255,255,.2);color:#fff;font-size:28px;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 5px 13px rgba(0,0,0,.09)}
+.account-choice-login .account-choice-icon{background:linear-gradient(145deg,#dbeafe,#e9d5ff);color:#4f46e5;box-shadow:0 6px 14px rgba(99,102,241,.12)}
+.account-choice-copy{gap:6px}
+.account-choice-copy b{font-size:16px;font-weight:950;letter-spacing:-.2px;color:inherit}
+.account-choice-copy small{font-size:11px;line-height:1.8;color:rgba(255,255,255,.86)}
+.account-choice-copy em{display:inline-flex;align-items:center;justify-self:start;width:max-content;max-width:100%;padding:4px 9px;border-radius:30px;background:rgba(255,255,255,.17);color:#fff;font-size:9px;font-weight:900;letter-spacing:0}
+.account-choice-login .account-choice-copy small{color:#64748b}
+.account-choice-login .account-choice-copy em{background:#e0e7ff;color:#4338ca}
+.account-choice-arrow{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.19);color:inherit;font-size:18px}
+.account-choice-login .account-choice-arrow{background:#e0e7ff;color:#4f46e5}
+.account-choice:hover{transform:translateY(-3px);filter:saturate(1.08);box-shadow:0 16px 30px rgba(15,23,42,.13)}
+.account-choice-signup:hover{border-color:#047857;box-shadow:0 17px 32px rgba(5,150,105,.29)}
+.account-choice-login:hover{border-color:#a5b4fc;box-shadow:0 16px 30px rgba(79,70,229,.15)}
+.account-free-assurance{min-height:61px;justify-content:center;margin-top:1px;padding:10px 14px;border:1px dashed #a7f3d0;border-radius:18px;background:linear-gradient(100deg,#f0fdf4,#ecfeff);color:#047857}
+.account-free-assurance>span{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:#bbf7d0;font-size:15px;font-weight:900}
+.account-free-assurance b{font-size:11px;color:#065f46}
+.account-free-assurance small{font-size:10px;color:#0f766e}
+.account-auth-selected{border-color:#c7d2fe;background:linear-gradient(110deg,#eef2ff,#faf5ff)}
+.account-auth-selected>span{background:linear-gradient(145deg,#4f46e5,#8b5cf6);color:#fff;box-shadow:0 5px 12px rgba(79,70,229,.2)}
+.account-auth-back{color:#4f46e5;font-weight:900}
+.account-auth-form .account-submit{background:linear-gradient(110deg,#047857,#059669 55%,#0d9488);box-shadow:0 9px 20px rgba(5,150,105,.2)}
+@media(max-width:480px){.account-auth-intro{margin-bottom:15px;padding:20px 14px 18px!important;border-radius:22px}.account-choice{min-height:108px;padding:15px 12px;border-radius:19px}.account-choice-icon{width:47px;height:47px;flex-basis:47px;border-radius:16px}.account-choice-copy b{font-size:14px}.account-choice-copy small{font-size:10px}.account-choice-copy em{font-size:8px}.account-choice-arrow{width:26px;height:26px;flex-basis:26px}}
+@media(prefers-reduced-motion:reduce){.account-choice{transition:none}}
