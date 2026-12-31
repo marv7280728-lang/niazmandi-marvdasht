@@ -365,7 +365,7 @@ footer{padding:22px 10px 12px;line-height:2}
 
 /* Account center responsive dashboard */
 /* Account center · responsive mobile-first UI */
-.account-modal{align-items:center;padding:16px;z-index:120}
+.account-modal{align-items:center;padding:16px;z-index:145}
 .account-sheet{width:min(100%,620px);max-width:620px;max-height:min(92dvh,900px);overflow:auto;border:1px solid rgba(148,163,184,.18);border-radius:26px;background:var(--panel,#fff);box-shadow:0 28px 90px rgba(15,23,42,.22);padding:clamp(16px,3vw,26px)}
 .account-sheet-head{align-items:center;margin-bottom:18px}
 .account-kicker{display:block;color:var(--muted,#64748b);font-size:11px;font-weight:800;letter-spacing:.04em;margin-bottom:3px}
