@@ -19,6 +19,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
@@ -743,7 +745,7 @@ private fun Marketplace(context:Context) {
                     if(message.isNotBlank()) Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),color=Color(0xFF2A1717),border=BorderStroke(1.dp,Color(0xFF6B3535))) { Text(message,Modifier.padding(12.dp),color=Color(0xFFFFB8B8),fontSize=12.sp,lineHeight=18.sp) }
                     Button(onClick={
                         val cleanEmail=email.trim()
-                        if(!cleanEmail.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\\\.[A-Za-z]{2,}$"))){message="یک آدرس ایمیل معتبر وارد کن.";return@Button}
+                        if(!cleanEmail.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))){message="یک آدرس ایمیل معتبر وارد کن.";return@Button}
                         if(password.length<8){message="گذرواژه باید حداقل ۸ نویسه داشته باشد.";return@Button}
                         if(authMode=="ثبت‌نام" && displayName.trim().length<2){message="نام و نام خانوادگی را کامل وارد کن.";return@Button}
                         if(authMode=="ثبت‌نام" && password!=confirmPassword){message="گذرواژه و تکرار آن یکسان نیستند.";return@Button}
