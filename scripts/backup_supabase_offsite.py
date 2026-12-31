@@ -100,6 +100,33 @@ def filter_existing_restore_roles(roles_path, env):
     print("Restore roles dump filtered: skipped " + str(skipped) +
           " definitions already supplied by the matching Supabase image.", flush=True)
 
+def remove_existing_schema_creates(sql_path, env):
+    """Avoid CREATE SCHEMA collisions with schemas present in the restore image."""
+    result = subprocess.run([
+        "docker", "exec", "-e", "PGPASSWORD=postgres", "marvdasht-restore-db",
+        "psql", "-U", "supabase_admin", "-d", "postgres", "-X", "-A", "-t",
+        "-v", "ON_ERROR_STOP=1", "-c", "SELECT nspname FROM pg_namespace"
+    ], env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError("Could not inspect isolated restore schemas")
+    existing = set(result.stdout.splitlines())
+    lines = sql_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    schema_stmt = re.compile(r'^\s*CREATE SCHEMA\s+("(?:[^"]|"")*"|[A-Za-z_][A-Za-z0-9_$]*)\s*;\s*$')
+    kept = []
+    skipped = 0
+    for line in lines:
+        match = schema_stmt.match(line)
+        if match:
+            token = match.group(1)
+            name = token[1:-1].replace('""', '"') if token.startswith('"') else token
+            if name in existing:
+                skipped += 1
+                continue
+        kept.append(line)
+    sql_path.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    print("Restore schema dump filtered: skipped " + str(skipped) +
+          " CREATE SCHEMA statements already supplied by the restore image.", flush=True)
+
 def dump_managed_schema_sections(dburl, env, db_dir):
     """Dump live auth/storage schema in ordered PostgreSQL sections."""
     parsed = urllib.parse.urlsplit(dburl)
@@ -358,8 +385,10 @@ def main():
         schema_args.extend(["--schema-only", "--no-owner", "--no-acl"])
         remote_tool_command(dburl, env, "pg_dump", schema_args, db/"schema.sql")
         print("Completed database schema dump.", flush=True)
+        remove_existing_schema_creates(db/"schema.sql", env)
         dump_managed_schema_sections(dburl, env, db)
         app_schema_pre, app_schema_post = dump_application_schema_sections(dburl, env, root, schemas)
+        remove_existing_schema_creates(app_schema_pre, env)
         print("Starting database data dump.", flush=True)
         data_args = ["-d", dbname, "--data-only", "--no-owner", "--no-acl"]
         data_args.extend("--schema=" + schema for schema in schemas)
