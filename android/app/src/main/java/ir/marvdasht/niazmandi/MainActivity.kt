@@ -488,14 +488,14 @@ private fun Marketplace(context:Context) {
                         }
                     }
                     item { Text("اطلاعات آگهی",fontSize=16.sp,fontWeight=FontWeight.ExtraBold,color=Dark,modifier=Modifier.padding(top=4.dp)) }
-                    item { OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")}) }
+                    item { OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
                     item { Text("دسته‌بندی") }
                     item { CategoryChips(postCategory,{postCategory=it},Cats.drop(1)) }
-                    item { OutlinedTextField(price,{price=it},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number)) }
-                    item { OutlinedTextField(area,{area=it},Modifier.fillMaxWidth(),label={Text("محدوده")}) }
-                    item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")}) }
-                    item { OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone)) }
-                    item { OutlinedTextField(description,{description=it},Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4) }
+                    item { OutlinedTextField(price,{price=it},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
+                    item { OutlinedTextField(area,{area=it},Modifier.fillMaxWidth(),label={Text("محدوده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
+                    item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
+                    item { OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
+                    item { OutlinedTextField(description,{description=it},Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
                     item { OutlinedButton(onClick={photoPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth(),enabled=pendingAdId.isBlank()){Text("انتخاب تصاویر آگهی ("+photoUris.size+"/۵)") } }
                     if(photoUris.isNotEmpty()) item { Text(photoUris.size.toString()+" تصویر انتخاب شده؛ تصاویر پیش از بارگذاری فشرده می‌شوند.",fontSize=12.sp,color=Color.Gray) }
                     item { Text("آگهی پس از تأیید مدیر منتشر می‌شود.",fontSize=12.sp,color=Color.Gray) }
