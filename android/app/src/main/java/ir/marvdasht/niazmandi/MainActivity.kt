@@ -140,6 +140,20 @@ private fun compressPhoto(context:Context, uri:Uri):ByteArray {
     return output.toByteArray()
 }
 
+private fun normalizeSearch(value:String):String = value
+    .map { ch -> when(ch) {
+        in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+        in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+        else -> ch
+    } }.joinToString("")
+    .replace('ي','ی').replace('ك','ک').trim().lowercase()
+
+private fun parseToman(value:String):Long? {
+    val digits=normalizeSearch(value).replace(",","").replace("٬","")
+        .replace("تومان","").filter { it.isDigit() }
+    return digits.toLongOrNull()
+}
+
 private fun categoryIcon(category:String):String = when(category) {
     "املاک" -> "🏠"
     "خودرو و موتور" -> "🚗"
@@ -199,6 +213,10 @@ private fun Marketplace(context:Context) {
     var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("همه") }
+    var filtersExpanded by remember { mutableStateOf(false) }
+    var minPrice by remember { mutableStateOf("") }
+    var maxPrice by remember { mutableStateOf("") }
+    var sortOrder by remember { mutableStateOf("جدیدترین") }
     var postCategory by remember { mutableStateOf("املاک") }
     var postOpenedAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf("خانه") }
@@ -323,10 +341,23 @@ private fun Marketplace(context:Context) {
         }
     }
     val sourceAds = if(tab=="آگهی‌های من") myAds else ads
+    val normalizedQuery=normalizeSearch(query)
+    val minValue=parseToman(minPrice)
+    val maxValue=parseToman(maxPrice)
     val visible = sourceAds.filter { a ->
+        val searchable=normalizeSearch(a.title + " " + a.description + " " + a.area + " " + a.details)
+        val adPrice=parseToman(a.price)
         (category == "همه" || a.category == category) &&
-        (query.isBlank() || (a.title + " " + a.description + " " + a.area + " " + a.details).contains(query.trim(),true)) &&
-        (tab != "علاقه‌مندی" || favorites.contains(a.id))
+        (normalizedQuery.isBlank() || searchable.contains(normalizedQuery)) &&
+        (tab != "علاقه‌مندی" || favorites.contains(a.id)) &&
+        (minValue == null || (adPrice != null && adPrice >= minValue)) &&
+        (maxValue == null || (adPrice != null && adPrice <= maxValue))
+    }.let { filtered ->
+        when(sortOrder) {
+            "ارزان‌ترین" -> filtered.sortedBy { parseToman(it.price) ?: Long.MAX_VALUE }
+            "گران‌ترین" -> filtered.sortedByDescending { parseToman(it.price) ?: Long.MIN_VALUE }
+            else -> filtered
+        }
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary=Green, background=Pale, surface=Color.White, onSurface=Dark), shapes=Shapes(small=RoundedCornerShape(11.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(22.dp))) {
@@ -622,6 +653,65 @@ private fun Marketplace(context:Context) {
                             }
                         }
                         item {
+                            Surface(
+                                Modifier.fillMaxWidth().padding(horizontal=16.dp),
+                                shape=RoundedCornerShape(18.dp),
+                                color=Color.White,
+                                border=BorderStroke(1.dp,Color(0xFFE7ECE8))
+                            ) {
+                                Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { filtersExpanded=!filtersExpanded },
+                                        verticalAlignment=Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Tune,null,tint=Green,modifier=Modifier.size(19.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("فیلترهای پیشرفته",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Dark)
+                                        Spacer(Modifier.weight(1f))
+                                        Text(if(filtersExpanded)"بستن" else "قیمت و مرتب‌سازی",fontSize=10.sp,color=Green,fontWeight=FontWeight.Bold)
+                                    }
+                                    if(filtersExpanded) {
+                                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            OutlinedTextField(
+                                                minPrice,{minPrice=it.filter(Char::isDigit).take(14)},
+                                                Modifier.weight(1f),label={Text("حداقل قیمت")},
+                                                singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),
+                                                shape=RoundedCornerShape(12.dp)
+                                            )
+                                            OutlinedTextField(
+                                                maxPrice,{maxPrice=it.filter(Char::isDigit).take(14)},
+                                                Modifier.weight(1f),label={Text("حداکثر قیمت")},
+                                                singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),
+                                                shape=RoundedCornerShape(12.dp)
+                                            )
+                                        }
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Text("مرتب‌سازی",fontSize=11.sp,color=Color.Gray)
+                                            Spacer(Modifier.weight(1f))
+                                            var sortMenuOpen by remember { mutableStateOf(false) }
+                                            Box {
+                                                TextButton(onClick={sortMenuOpen=true}) {
+                                                    Text(sortOrder,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Green)
+                                                }
+                                                DropdownMenu(expanded=sortMenuOpen,onDismissRequest={sortMenuOpen=false}) {
+                                                    listOf("جدیدترین","ارزان‌ترین","گران‌ترین").forEach { option ->
+                                                        DropdownMenuItem(
+                                                            text={Text(option)},
+                                                            onClick={sortMenuOpen=false;sortOrder=option}
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            TextButton(onClick={
+                                                minPrice="";maxPrice="";sortOrder="جدیدترین";query="";category="همه"
+                                            }) { Text("پاک‌کردن فیلترها",fontSize=10.sp,color=Color(0xFF9A6650)) }
+                                        }
+                                        Text("بازه قیمت بر اساس تومان است؛ آگهی‌های توافقی در فیلتر قیمت نمایش داده نمی‌شوند.",fontSize=10.sp,color=Color.Gray)
+                                    }
+                                }
+                            }
+                        }
+                        item {
                             Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(if(tab=="علاقه‌مندی")"آگهی‌های ذخیره‌شده" else "تازه‌های مرودشت",fontSize=19.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
@@ -635,7 +725,7 @@ private fun Marketplace(context:Context) {
                         when {
                             loading -> item { Box(Modifier.fillMaxWidth().height(180.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)} }
                             error.isNotBlank() -> item { BlankState(error,"تلاش دوباره"){load()} }
-                            visible.isEmpty() -> item { BlankState("هنوز آگهی‌ای اینجا نیست.","پاک‌کردن فیلترها"){query="";category="همه";tab="خانه"} }
+                            visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
                             else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})}
                         }
                     }
