@@ -71,6 +71,10 @@ jobs:
           ! grep -Fq '/storage/v1/object/public/ad-images/' MainActivity.kt
           grep -Fq 'return=representation' MainActivity.kt
 
+      - name: Run native logic unit tests
+        working-directory: android
+        run: gradle --no-daemon testDebugUnitTest
+
       - name: Build installable APK
         working-directory: android
         run: gradle --no-daemon assembleDebug
