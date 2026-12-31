@@ -27,6 +27,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,7 +50,7 @@ private val Pale = Color(0xFFF3F7F4)
 private val Dark = Color(0xFF17372C)
 private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
-private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val status:String, val ownerId:String)
+private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val status:String, val ownerId:String, val imageUrl:String)
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String)
