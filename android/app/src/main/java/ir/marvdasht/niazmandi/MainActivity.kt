@@ -239,6 +239,7 @@ private fun Marketplace(context:Context) {
     var editPhone by remember { mutableStateOf("") }
     var editDescription by remember { mutableStateOf("") }
     var editConsent by remember { mutableStateOf(false) }
+    var editDetailFields by remember { mutableStateOf<List<Pair<String,String>>>(emptyList()) }
     var editError by remember { mutableStateOf("") }
     var session by remember { mutableStateOf(saved(context)) }
     var favorites by remember { mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
@@ -362,7 +363,10 @@ private fun Marketplace(context:Context) {
     fun openEditAd(ad:Ad) {
         editingAd=ad;editTitle=ad.title;editPrice=ad.price;editArea=ad.area
         editSeller=ad.seller;editPhone=ad.phone;editDescription=ad.description
-        editConsent=ad.contactConsent;editError="";tab="ویرایش آگهی"
+        editConsent=ad.contactConsent
+        val detailObject=try{JSONObject(ad.detailsJson)}catch(_:Exception){JSONObject()}
+        editDetailFields=detailObject.keys().asSequence().map{key->key to detailObject.optString(key,"")}.toList()
+        editError="";tab="ویرایش آگهی"
     }
     fun saveEditedAd() {
         val current=session ?: run { tab="حساب";message="برای ویرایش آگهی وارد حساب شوید.";return }
@@ -371,7 +375,7 @@ private fun Marketplace(context:Context) {
         if(editTitle.trim().length !in 3..70 || editSeller.trim().length !in 2..60 || !Regex("^09[0-9]{9}$").matches(editPhone.trim())) {
             editError="عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.";return
         }
-        val detailsObject=try{JSONObject(target.detailsJson)}catch(_:Exception){JSONObject()}
+        val detailsObject=JSONObject().apply{editDetailFields.forEach{(key,value)->put(key,value)}}
         busy=true;editError=""
         pool.execute {
             try {
@@ -642,6 +646,12 @@ private fun Marketplace(context:Context) {
                         OutlinedTextField(editSeller,{editSeller=it},modifier=Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},singleLine=true)
                         OutlinedTextField(editPhone,{editPhone=it.filter{ch->ch.isDigit() || ch=='+'}.take(13)},modifier=Modifier.fillMaxWidth(),label={Text("شماره تماس")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
                         OutlinedTextField(editDescription,{editDescription=it},modifier=Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4,maxLines=8)
+                        if(editDetailFields.isNotEmpty()) {
+                            Text("جزئیات تخصصی دسته‌بندی",fontWeight=FontWeight.Bold,color=Green,fontSize=14.sp)
+                            editDetailFields.forEachIndexed { index, field ->
+                                OutlinedTextField(value=field.second,onValueChange={value->editDetailFields=editDetailFields.toMutableList().also{it[index]=field.first to value}},modifier=Modifier.fillMaxWidth(),label={Text(field.first)},singleLine=true)
+                            }
+                        }
                         if(editingAd!!.source=="divar" && !editingAd!!.sourceSyncManaged) {
                             Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE2E9E4))) {
                                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
