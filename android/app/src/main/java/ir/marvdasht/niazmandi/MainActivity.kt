@@ -2,10 +2,14 @@ package ir.marvdasht.niazmandi
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -39,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -109,6 +114,21 @@ private fun api(context:Context, path:String, method:String="GET", body:String?=
     if(code !in 200..299)throw IllegalStateException("خطای "+code+": "+response.take(240))
     return response
 }
+
+private fun compressPhoto(context:Context, uri:Uri):ByteArray {
+    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+    context.contentResolver.openInputStream(uri).use{BitmapFactory.decodeStream(it,null,bounds)}
+    var sample=1
+    while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1600) sample*=2
+    val options=BitmapFactory.Options().apply{inSampleSize=sample}
+    val bitmap=context.contentResolver.openInputStream(uri).use{BitmapFactory.decodeStream(it,null,options)}
+        ?: throw IllegalStateException("خواندن یکی از تصاویر ناموفق بود.")
+    val output=ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.WEBP,82,output)
+    bitmap.recycle()
+    return output.toByteArray()
+}
+
 private fun categoryIcon(category:String):String = when(category) {
     "املاک" -> "🏠"
     "خودرو و موتور" -> "🚗"
@@ -187,6 +207,25 @@ private fun Marketplace(context:Context) {
     var seller by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var photoUris by remember { mutableStateOf(run {
+        val raw=context.getSharedPreferences("native_pending_ad",0).getString("photo_uris","[]") ?: "[]"
+        val a=JSONArray(raw);(0 until a.length()).map{Uri.parse(a.getString(it))}
+    }) }
+    var pendingAdId by remember { mutableStateOf(context.getSharedPreferences("native_pending_ad",0).getString("ad_id","") ?: "") }
+    var submissionKey by remember { mutableStateOf(context.getSharedPreferences("native_pending_ad",0).getString("key",java.util.UUID.randomUUID().toString()) ?: java.util.UUID.randomUUID().toString()) }
+    var uploadedPaths by remember { mutableStateOf(run {
+        val raw=context.getSharedPreferences("native_pending_ad",0).getString("uploaded_paths","[]") ?: "[]"
+        val a=JSONArray(raw);(0 until a.length()).map{a.getString(it)}
+    }) }
+    var photoIndex by remember { mutableIntStateOf(context.getSharedPreferences("native_pending_ad",0).getInt("photo_index",0)) }
+    val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if(uris.isNotEmpty()){
+            val merged=(photoUris+uris).distinct().take(5)
+            uris.forEach{uri->try{context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){}}
+            photoUris=merged
+            context.getSharedPreferences("native_pending_ad",0).edit().putString("photo_uris",JSONArray(merged.map{it.toString()}).toString()).apply()
+        }
+    }
 
     fun load() {
         loading = true; error = ""
@@ -370,24 +409,55 @@ private fun Marketplace(context:Context) {
                     item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")}) }
                     item { OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone)) }
                     item { OutlinedTextField(description,{description=it},Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4) }
+                    item { OutlinedButton(onClick={photoPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth(),enabled=pendingAdId.isBlank()){Text("انتخاب تصاویر آگهی ("+photoUris.size+"/۵)") } }
+                    if(photoUris.isNotEmpty()) item { Text(photoUris.size.toString()+" تصویر انتخاب شده؛ تصاویر پیش از بارگذاری فشرده می‌شوند.",fontSize=12.sp,color=Color.Gray) }
                     item { Text("آگهی پس از تأیید مدیر منتشر می‌شود.",fontSize=12.sp,color=Color.Gray) }
-                    if(message.isNotBlank()) item { Text(message,color=Green) }
+                    if(message.isNotBlank()) item { Text(message,color=if(message.contains("ناموفق"))MaterialTheme.colorScheme.error else Green) }
                     item { Button(onClick={
-                        if(title.trim().length<3 || seller.trim().length<2 || !phone.matches(Regex("09[0-9]{9}"))){message="عنوان، نام و شماره موبایل معتبر را کامل کنید.";return@Button}
+                        if(pendingAdId.isBlank() && (title.trim().length<3 || seller.trim().length<2 || !phone.matches(Regex("09[0-9]{9}")))){message="عنوان، نام و شماره موبایل معتبر را کامل کنید.";return@Button}
                         busy=true;message=""
                         pool.execute {
                             try {
-                                val p=JSONObject().put("p_title",title.trim()).put("p_category",postCategory)
-                                    .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
-                                    .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
-                                    .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon",categoryIcon(postCategory))
-                                    .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
-                                    .put("p_idempotency_key",java.util.UUID.randomUUID().toString())
-                                api(context,"/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
-                                (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی برای بررسی مدیر ارسال شد.";title="";price="";description="";load()}
-                            } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=e.message ?: "ثبت آگهی ناموفق بود"}}
+                                var adId=pendingAdId
+                                if(adId.isBlank()){
+                                    val p=JSONObject().put("p_title",title.trim()).put("p_category",postCategory)
+                                        .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
+                                        .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
+                                        .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon",categoryIcon(postCategory))
+                                        .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
+                                        .put("p_idempotency_key",submissionKey)
+                                    val raw=api(context,"/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
+                                    adId=raw.trim().trim('"')
+                                    if(adId.isBlank())throw IllegalStateException("شناسه آگهی از سرور دریافت نشد.")
+                                    context.getSharedPreferences("native_pending_ad",0).edit().putString("ad_id",adId).putString("key",submissionKey).apply()
+                                    pendingAdId=adId
+                                }
+                                for(index in photoIndex until photoUris.size){
+                                    val bytes=compressPhoto(context,photoUris[index])
+                                    val path=adId+"/"+java.util.UUID.randomUUID().toString()+".webp"
+                                    val connection=URL(API+"/storage/v1/object/ad-images/"+path).openConnection() as HttpURLConnection
+                                    connection.requestMethod="POST";connection.connectTimeout=20000;connection.readTimeout=30000
+                                    connection.setRequestProperty("apikey",KEY)
+                                    connection.setRequestProperty("Authorization","Bearer "+(saved(context)?.access ?: session!!.access))
+                                    connection.setRequestProperty("Content-Type","image/webp")
+                                    connection.setRequestProperty("x-upsert","false")
+                                    connection.doOutput=true;connection.outputStream.use{it.write(bytes)}
+                                    val code=connection.responseCode
+                                    val response=(if(code in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()} ?: ""
+                                    connection.disconnect()
+                                    if(code !in 200..299)throw IllegalStateException("بارگذاری تصویر "+(index+1)+" ناموفق بود: "+response.take(120))
+                                    val paths=uploadedPaths+path
+                                    uploadedPaths=paths;photoIndex=index+1
+                                    context.getSharedPreferences("native_pending_ad",0).edit().putString("uploaded_paths",JSONArray(paths).toString()).putInt("photo_index",index+1).apply()
+                                }
+                                if(uploadedPaths.isNotEmpty()){
+                                    api(context,"/rest/v1/rpc/attach_ad_images","POST",JSONObject().put("p_ad_id",adId).put("p_paths",JSONArray(uploadedPaths)).toString(),session!!.access)
+                                }
+                                context.getSharedPreferences("native_pending_ad",0).edit().clear().apply()
+                                (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی و تصاویر برای بررسی مدیر ارسال شد.";title="";price="";description="";photoUris=emptyList();uploadedPaths=emptyList();photoIndex=0;pendingAdId="";submissionKey=java.util.UUID.randomUUID().toString();load()}
+                            } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=(if(pendingAdId.isNotBlank())"آگهی ثبت شده؛ برای تکمیل بارگذاری تصاویر دوباره تلاش کنید. " else "")+(e.message ?: "ثبت آگهی ناموفق بود")}}
                         }
-                    },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال ارسال…" else "ارسال برای بررسی")}
+                    },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال ثبت و بارگذاری…" else if(pendingAdId.isNotBlank())"ادامه تکمیل آگهی" else "ارسال آگهی برای بررسی")}
                     }
                 }
                 else -> Scaffold(
