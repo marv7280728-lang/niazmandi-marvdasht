@@ -75,7 +75,7 @@ private val Mint = Color(0xFFE4F3EF)
 private val Amber = Color(0xFFFFB65C)
 private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
-private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val detailsJson:String, val contactConsent:Boolean, val source:String, val sourceSyncManaged:Boolean, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl), val imagePaths:List<String> = emptyList())
+private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val detailsJson:String, val contactConsent:Boolean, val source:String, val sourceSyncManaged:Boolean, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl), val imagePaths:List<String> = emptyList(), val imageUrlMap:Map<String,String> = emptyMap())
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String)
@@ -272,7 +272,7 @@ private fun resolveAdImages(context:Context,items:List<Ad>,token:String?=null):L
     }
     return items.map { ad ->
         val urls=ad.imagePaths.mapNotNull{signed[it]}
-        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls)
+        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls,imageUrlMap=ad.imagePaths.mapNotNull{path->signed[path]?.let{path to it}}.toMap())
     }
 }
 
@@ -328,6 +328,10 @@ private fun Marketplace(context:Context) {
     var editConsent by remember { mutableStateOf(false) }
     var editCategory by remember { mutableStateOf("املاک") }
     var editDetailValues by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    var editImagePaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var editRemovedPaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var editNewPhotoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var editImageUrls by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var editError by remember { mutableStateOf("") }
     var session by remember { mutableStateOf(saved(context)) }
     var favorites by remember { mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
@@ -365,6 +369,14 @@ private fun Marketplace(context:Context) {
             uris.forEach{uri->try{context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){}}
             photoUris=merged
             context.getSharedPreferences("native_pending_ad",0).edit().putString("photo_uris",JSONArray(merged.map{it.toString()}).toString()).apply()
+        }
+    }
+    val editPhotoPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if(uris.isNotEmpty()){
+            val limit=(5-editImagePaths.size).coerceAtLeast(0)
+            val merged=(editNewPhotoUris+uris).distinct().take(limit)
+            uris.forEach{uri->try{context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){}}
+            editNewPhotoUris=merged
         }
     }
 
@@ -455,6 +467,7 @@ private fun Marketplace(context:Context) {
         editConsent=ad.contactConsent;editCategory=ad.category
         val detailObject=try{JSONObject(ad.detailsJson)}catch(_:Exception){JSONObject()}
         editDetailValues=detailObject.keys().asSequence().associateWith{key->detailObject.optString(key,"")}
+        editImagePaths=ad.imagePaths.toList();editRemovedPaths=emptyList();editNewPhotoUris=emptyList();editImageUrls=ad.imageUrlMap
         editError="";tab="ویرایش آگهی"
     }
     fun saveEditedAd() {
@@ -464,9 +477,16 @@ private fun Marketplace(context:Context) {
         if(editTitle.trim().length !in 3..70 || editSeller.trim().length !in 2..60 || !Regex("^09[0-9]{9}$").matches(editPhone.trim())) {
             editError="عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.";return
         }
+        if(editImagePaths.size+editNewPhotoUris.size>5){editError="حداکثر ۵ تصویر برای هر آگهی مجاز است.";return}
         val detailsObject=JSONObject().apply{editDetailValues.forEach{(key,value)->put(key,value)}}
+        val keptPaths=editImagePaths.toList()
+        val removedPaths=editRemovedPaths.toList()
+        val selectedUris=editNewPhotoUris.toList()
+        val imagesChanged=keptPaths!=target.imagePaths || selectedUris.isNotEmpty()
         busy=true;editError=""
         pool.execute {
+            var textSaved=false
+            val uploadedThisAttempt=mutableListOf<String>()
             try {
                 val payload=JSONObject().put("p_ad_id",target.id).put("p_title",editTitle.trim())
                     .put("p_category",editCategory).put("p_price",editPrice.trim())
@@ -474,13 +494,45 @@ private fun Marketplace(context:Context) {
                     .put("p_seller",editSeller.trim()).put("p_phone",editPhone.trim())
                     .put("p_details",detailsObject).put("p_contact_consent",editConsent)
                 api(context,"/rest/v1/rpc/edit_own_ad_with_contact_consent","POST",payload.toString(),current.access)
+                textSaved=true
+                val finalPaths=keptPaths.toMutableList()
+                for(uri in selectedUris){
+                    val path=target.id+"/"+java.util.UUID.randomUUID().toString()+".webp"
+                    val bytes=compressPhoto(context,uri)
+                    val connection=URL(API+"/storage/v1/object/ad-images/"+path).openConnection() as HttpURLConnection
+                    connection.requestMethod="POST";connection.connectTimeout=20000;connection.readTimeout=30000
+                    connection.setRequestProperty("apikey",KEY)
+                    connection.setRequestProperty("Authorization","Bearer "+(saved(context)?.access ?: current.access))
+                    connection.setRequestProperty("Content-Type","image/webp")
+                    connection.setRequestProperty("x-upsert","false")
+                    connection.doOutput=true;connection.outputStream.use{it.write(bytes)}
+                    val code=connection.responseCode
+                    val response=(if(code in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()} ?: ""
+                    connection.disconnect()
+                    if(code !in 200..299)throw IllegalStateException("بارگذاری تصویر جدید ناموفق بود: "+response.take(120))
+                    uploadedThisAttempt.add(path);finalPaths.add(path)
+                }
+                if(imagesChanged){
+                    api(context,"/rest/v1/rpc/attach_ad_images","POST",JSONObject().put("p_ad_id",target.id).put("p_paths",JSONArray(finalPaths)).toString(),current.access)
+                }
+                var cleanupWarning=false
+                if(removedPaths.isNotEmpty()){
+                    try{api(context,"/storage/v1/object/ad-images","DELETE",JSONObject().put("prefixes",JSONArray(removedPaths)).toString(),current.access)}
+                    catch(_:Exception){cleanupWarning=true}
+                }
                 (context as ComponentActivity).runOnUiThread {
-                    busy=false;editingAd=null;tab="آگهی‌های من";message="ویرایش ثبت شد و آگهی برای بررسی دوباره ارسال شد."
+                    busy=false;editingAd=null;tab="آگهی‌های من"
+                    editImagePaths=emptyList();editRemovedPaths=emptyList();editNewPhotoUris=emptyList();editImageUrls=emptyMap()
+                    message=if(cleanupWarning)"ویرایش ثبت شد؛ تصاویر از آگهی برداشته شدند اما پاک‌سازی فایل‌های ذخیره‌شده کامل نشد." else "ویرایش و تصاویر ثبت شد و آگهی برای بررسی دوباره ارسال شد."
                     loadMyAds();load()
                 }
             } catch(e:Exception) {
+                if(uploadedThisAttempt.isNotEmpty()){
+                    try{api(context,"/storage/v1/object/ad-images","DELETE",JSONObject().put("prefixes",JSONArray(uploadedThisAttempt)).toString(),current.access)}catch(_:Exception){}
+                }
                 (context as ComponentActivity).runOnUiThread {
-                    busy=false;editError="ذخیره ویرایش انجام نشد: "+(e.message ?: "خطای ارتباط")
+                    busy=false
+                    editError=(if(textSaved)"متن آگهی ذخیره شد، اما به‌روزرسانی تصاویر کامل نشد. دوباره تلاش کنید. " else "ذخیره ویرایش انجام نشد: ")+(e.message ?: "خطای ارتباط")
                 }
             }
         }
@@ -738,6 +790,31 @@ private fun Marketplace(context:Context) {
                         Text("دسته‌بندی آگهی",fontWeight=FontWeight.Bold,color=Dark,fontSize=13.sp)
                         CategoryChips(editCategory,{next->if(next!=editCategory){editCategory=next;val allowed=categoryDetailSpecs(next).map{it.label}.toSet();editDetailValues=editDetailValues.filterKeys{it in allowed}}},Cats.drop(1))
                         CategoryDetailEditor(editCategory,editDetailValues,{editDetailValues=it})
+                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE5EBE6))) {
+                            Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                                Text("مدیریت تصاویر آگهی",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
+                                Text("می‌توانید تصاویر فعلی را حذف کنید یا عکس تازه اضافه کنید؛ حداکثر ۵ تصویر.",fontSize=10.sp,color=Color.Gray)
+                                if(editImagePaths.isNotEmpty()) LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    items(editImagePaths,key={it}) { path ->
+                                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                            AsyncImage(model=editImageUrls[path],contentDescription="تصویر فعلی آگهی",modifier=Modifier.size(82.dp).clip(RoundedCornerShape(11.dp)),contentScale=ContentScale.Crop)
+                                            TextButton(onClick={editImagePaths=editImagePaths-path;editRemovedPaths=editRemovedPaths+path},enabled=!busy){Text("حذف",fontSize=10.sp,color=MaterialTheme.colorScheme.error)}
+                                        }
+                                    }
+                                }
+                                if(editNewPhotoUris.isNotEmpty()) LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    items(editNewPhotoUris) { uri ->
+                                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                            AsyncImage(model=uri,contentDescription="تصویر جدید آگهی",modifier=Modifier.size(82.dp).clip(RoundedCornerShape(11.dp)),contentScale=ContentScale.Crop)
+                                            TextButton(onClick={editNewPhotoUris=editNewPhotoUris-uri},enabled=!busy){Text("حذف",fontSize=10.sp,color=MaterialTheme.colorScheme.error)}
+                                        }
+                                    }
+                                }
+                                OutlinedButton(onClick={editPhotoPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth(),enabled=!busy && editImagePaths.size+editNewPhotoUris.size<5,shape=RoundedCornerShape(12.dp)) {
+                                    Icon(Icons.Default.AddCircle,null,tint=Green);Spacer(Modifier.width(7.dp));Text("افزودن تصویر ("+(editImagePaths.size+editNewPhotoUris.size)+"/۵)")
+                                }
+                            }
+                        }
                         if(editingAd!!.source=="divar" && !editingAd!!.sourceSyncManaged) {
                             Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE2E9E4))) {
                                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
