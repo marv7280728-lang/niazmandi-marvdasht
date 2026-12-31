@@ -268,15 +268,21 @@ def main():
         ]
         for stage_name, stage_args in restore_stages:
             restore=subprocess.run(["psql",local_db,"-X","--single-transaction",
-              "--set","ON_ERROR_STOP=1","--set","VERBOSITY=verbose",*stage_args],
+              "--set","ON_ERROR_STOP=1","--command",r"\\set VERBOSITY verbose",*stage_args],
               env=env,text=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
             if restore.returncode:
-                # Emit only SQLSTATE, never raw PostgreSQL diagnostics: errors
-                # can contain production row values and must not enter public logs.
-                match=re.search(r"\\b([0-9A-Z]{5}):",restore.stderr or "")
+                # Do not emit raw diagnostics: they can contain production row values.
+                diagnostic=next((line for line in (restore.stderr or "").splitlines()
+                  if "ERROR:" in line), "PostgreSQL reported an unspecified restore error")
+                diagnostic=re.sub(r'"[^"]*"','"[identifier]"',diagnostic)
+                diagnostic=re.sub(r"'[^']*'","'[value]'",diagnostic)
+                diagnostic=re.sub(r"\\b[0-9]{4,}\\b","[number]",diagnostic)
+                diagnostic=re.sub(r"\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b","[uuid]",diagnostic)
+                match=re.search(r"\\b([0-9A-Z]{5}):",diagnostic)
                 code=match.group(1) if match else "unavailable"
+                safe=diagnostic[:300]
                 raise RuntimeError("Local database restore test failed during "+stage_name+
-                  " stage (SQLSTATE "+code+"); detailed database output suppressed.")
+                  " stage (SQLSTATE "+code+"): "+safe)
             print("Local database restore "+stage_name+" stage passed.",flush=True)
         print("Local database restore test passed.")
 
