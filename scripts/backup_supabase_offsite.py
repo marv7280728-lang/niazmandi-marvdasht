@@ -17,72 +17,84 @@ def sha256_file(path):
             h.update(chunk)
     return h.hexdigest()
 
+def remote_tool_command(dburl, env, binary, args, output_path=None):
+    parsed = urllib.parse.urlsplit(dburl)
+    remote_env = env.copy()
+    remote_env["PGPASSWORD"] = urllib.parse.unquote(parsed.password or "")
+    remote_env["PGSSLMODE"] = "require"
+    command = [
+        "docker", "exec", "-e", "PGPASSWORD", "-e", "PGSSLMODE",
+        "marvdasht-restore-db", binary,
+        "-h", parsed.hostname, "-p", str(parsed.port or 5432),
+        "-U", urllib.parse.unquote(parsed.username or ""),
+    ]
+    command.extend(args)
+    if output_path is None:
+        result = subprocess.run(command, env=remote_env, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if result.returncode:
+            safe = " | ".join((result.stderr or "").splitlines()[-5:])[:1500]
+            raise RuntimeError(binary + " remote catalog query failed: " + safe)
+        return result.stdout.strip()
+    with output_path.open("wb") as output:
+        result = subprocess.run(command, env=remote_env, stdout=output, stderr=subprocess.PIPE)
+    if result.returncode:
+        safe = " | ".join((result.stderr or b"").decode("utf-8", "replace").splitlines()[-5:])[:1500]
+        raise RuntimeError(binary + " dump failed: " + safe)
+    if output_path.stat().st_size == 0:
+        raise RuntimeError(binary + " produced an empty dump: " + output_path.name)
+    return str(output_path)
+
+def get_application_schemas(dburl, env):
+    query = r"""
+    SELECT COALESCE(json_agg(n.nspname ORDER BY n.nspname), '[]'::json)::text
+    FROM pg_namespace n
+    WHERE n.nspname NOT LIKE 'pg_%'
+      AND n.nspname <> 'information_schema'
+      AND n.nspname NOT IN (
+        'auth','storage','extensions','graphql','graphql_public','realtime',
+        'supabase_functions','supabase_migrations','vault','cron','net',
+        'pgbouncer','_realtime','pgsodium','pgsodium_masks'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_extension e WHERE e.extnamespace = n.oid
+      )
+      AND EXISTS (
+        SELECT 1 FROM pg_class c
+        WHERE c.relnamespace = n.oid AND c.relkind IN ('r','p','v','m','f')
+      );
+    """
+    raw = remote_tool_command(dburl, env, "psql", [
+        "-d", urllib.parse.urlsplit(dburl).path.lstrip("/") or "postgres",
+        "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", query
+    ])
+    schemas = json.loads(raw)
+    if not isinstance(schemas, list) or "public" not in schemas:
+        raise RuntimeError("Could not identify the application schemas, or public schema is missing")
+    return schemas
+
 def dump_managed_schema_sections(dburl, env, db_dir):
     """Dump live auth/storage schema in ordered PostgreSQL sections."""
     parsed = urllib.parse.urlsplit(dburl)
-    remote_env = env.copy()
-    remote_env["PGPASSWORD"] = urllib.parse.unquote(parsed.password or "")
-    remote_env["PGSSLMODE"] = "require"
-    host = parsed.hostname
-    port = parsed.port or 5432
-    username = urllib.parse.unquote(parsed.username or "")
     database = parsed.path.lstrip("/") or "postgres"
     for section in ("pre-data", "post-data"):
         target = db_dir / ("managed-schema-" + section + ".sql")
-        command = [
-            "docker", "exec", "-e", "PGPASSWORD", "-e", "PGSSLMODE",
-            "marvdasht-restore-db", "pg_dump",
-            "-h", host, "-p", str(port), "-U", username, "-d", database,
-            "--schema=auth", "--schema=storage", "--schema-only",
-            "--section=" + section, "--no-owner", "--no-acl"
-        ]
-        with target.open("wb") as output:
-            result = subprocess.run(command, env=remote_env, stdout=output, stderr=subprocess.PIPE)
-        if result.returncode:
-            diagnostic = (result.stderr or b"").decode("utf-8", "replace")
-            safe = " | ".join(diagnostic.splitlines()[-5:])[:1500]
-            raise RuntimeError("Managed " + section + " schema dump failed: " + safe)
-        if target.stat().st_size == 0:
-            raise RuntimeError("Managed " + section + " schema dump was empty")
+        args = ["-d", database, "--schema=auth", "--schema=storage",
+                "--schema-only", "--section=" + section, "--no-owner", "--no-acl"]
+        remote_tool_command(dburl, env, "pg_dump", args, target)
         print("Completed managed auth/storage " + section + " dump.", flush=True)
 
-def dump_application_schema_sections(dburl, env, output_dir, schema_dump):
-    """Split the app schemas into pre/post-data sections for dependency-safe restore."""
-    schema_text = schema_dump.read_text(encoding="utf-8", errors="replace")
-    schemas = sorted(set(re.findall(
-        r"^-- Name: [^\n]+; Type: [^\n]+; Schema: ([^;]+); Owner:",
-        schema_text, re.MULTILINE
-    )))
-    schemas = [name for name in schemas if name not in ("-", "auth", "storage")]
-    if not schemas:
-        raise RuntimeError("Could not identify application schemas in the standard schema dump")
+def dump_application_schema_sections(dburl, env, output_dir, schemas):
+    """Dump app schemas as ordered pre/post sections using the same live catalog."""
     parsed = urllib.parse.urlsplit(dburl)
-    remote_env = env.copy()
-    remote_env["PGPASSWORD"] = urllib.parse.unquote(parsed.password or "")
-    remote_env["PGSSLMODE"] = "require"
-    host = parsed.hostname
-    port = parsed.port or 5432
-    username = urllib.parse.unquote(parsed.username or "")
     database = parsed.path.lstrip("/") or "postgres"
     outputs = []
     for section in ("pre-data", "post-data"):
         target = output_dir / ("application-schema-" + section + ".sql")
-        command = [
-            "docker", "exec", "-e", "PGPASSWORD", "-e", "PGSSLMODE",
-            "marvdasht-restore-db", "pg_dump",
-            "-h", host, "-p", str(port), "-U", username, "-d", database,
-        ]
-        for schema in schemas:
-            command.append("--schema=" + schema)
-        command.extend(["--schema-only", "--section=" + section, "--no-owner", "--no-acl"])
-        with target.open("wb") as output:
-            result = subprocess.run(command, env=remote_env, stdout=output, stderr=subprocess.PIPE)
-        if result.returncode:
-            diagnostic = (result.stderr or b"").decode("utf-8", "replace")
-            safe = " | ".join(diagnostic.splitlines()[-5:])[:1500]
-            raise RuntimeError("Application " + section + " schema dump failed: " + safe)
-        if target.stat().st_size == 0:
-            raise RuntimeError("Application " + section + " schema dump was empty")
+        args = ["-d", database]
+        args.extend("--schema=" + schema for schema in schemas)
+        args.extend(["--schema-only", "--section=" + section, "--no-owner", "--no-acl"])
+        remote_tool_command(dburl, env, "pg_dump", args, target)
         outputs.append(target)
         print("Completed application " + section + " schema dump for " +
               ", ".join(schemas) + ".", flush=True)
@@ -303,18 +315,30 @@ def main():
     with tempfile.TemporaryDirectory(prefix="marvdasht-backup-") as temp:
         root=pathlib.Path(temp); stage=root/"payload"; db=stage/"database"; images=stage/"storage"/BUCKET
         db.mkdir(parents=True); images.mkdir(parents=True)
-        dump_cmds=[
-          ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"roles.sql"),"--role-only"],
-          ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"schema.sql")],
-          ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"data.sql"),"--data-only","--use-copy","-x","storage.buckets_vectors","-x","storage.vector_indexes"]]
-        dump_labels = ["database roles dump", "database schema dump", "database data dump"]
-        for label, cmd in zip(dump_labels, dump_cmds):
-            print("Starting " + label + ".", flush=True)
-            run(cmd, env, dburl)
-            print("Completed " + label + ".", flush=True)
-        print("Database roles, schema and data dumps completed.", flush=True)
+        schemas = get_application_schemas(dburl, env)
+        print("Application schemas selected for backup: " + ", ".join(schemas), flush=True)
+        parsed_db = urllib.parse.urlsplit(dburl)
+        dbname = parsed_db.path.lstrip("/") or "postgres"
+        print("Starting database roles dump.", flush=True)
+        remote_tool_command(dburl, env, "pg_dumpall", [
+            "-l", dbname, "--roles-only", "--no-role-passwords"
+        ], db/"roles.sql")
+        print("Completed database roles dump.", flush=True)
+        print("Starting database schema dump.", flush=True)
+        schema_args = ["-d", dbname]
+        schema_args.extend("--schema=" + schema for schema in schemas)
+        schema_args.extend(["--schema-only", "--no-owner", "--no-acl"])
+        remote_tool_command(dburl, env, "pg_dump", schema_args, db/"schema.sql")
+        print("Completed database schema dump.", flush=True)
         dump_managed_schema_sections(dburl, env, db)
-        app_schema_pre, app_schema_post = dump_application_schema_sections(dburl, env, root, db/"schema.sql")
+        app_schema_pre, app_schema_post = dump_application_schema_sections(dburl, env, root, schemas)
+        print("Starting database data dump.", flush=True)
+        data_args = ["-d", dbname, "--data-only", "--no-owner", "--no-acl",
+                     "--exclude-table=storage.buckets_vectors",
+                     "--exclude-table=storage.vector_indexes"]
+        remote_tool_command(dburl, env, "pg_dump", data_args, db/"data.sql")
+        print("Completed database data dump.", flush=True)
+        print("Database roles, application schema, managed schema and data dumps completed.", flush=True)
 
         # Supabase's standard dump omits custom DDL inside managed auth/storage schemas.
         catalog_sql=r"""
