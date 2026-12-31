@@ -9,6 +9,7 @@ on:
       - main
     paths:
       - ".github/workflows/supabase-offsite-backup.yml"
+      - "scripts/backup_supabase_offsite.py"
 
 permissions:
   contents: write
