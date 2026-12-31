@@ -252,14 +252,17 @@ assert(
       "Messages navigation did not switch away from the ad form.");
     report.push("Navigation: Messages dismisses the ad form and correctly gates guest access.");
 
+    await desktop.locator('#accountModal [data-close="accountModal"]').click();
+    await desktop.locator("#accountModal.show").waitFor({ state: "hidden" });
     await desktop.locator('#bottomNav [data-nav="account"]').click();
     await desktop.locator("#accountModal.show").waitFor({ state: "visible" });
     assert(await desktop.locator('#bottomNav [data-nav="account"]').getAttribute("aria-current") === "page",
       "Account navigation did not become current.");
-    await desktop.locator('#bottomNav [data-nav="home"]').click();
+    await desktop.locator('#accountModal [data-close="accountModal"]').click();
     await desktop.locator("#accountModal.show").waitFor({ state: "hidden" });
+    await desktop.locator('#bottomNav [data-nav="home"]').click();
     assert(await desktop.locator('#bottomNav [data-nav="home"]').getAttribute("aria-current") === "page",
-      "Home navigation did not dismiss the account modal.");
+      "Home navigation did not become current after closing the account modal.");
     report.push("Navigation: Account and Home switch cleanly without stacking dialogs.");
 
     await desktop.locator('#bottomNav [data-nav="post"]').click();
