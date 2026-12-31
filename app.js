@@ -578,6 +578,11 @@ function closeSearchSuggestions(){
  if(panel)panel.hidden=true;
  input?.setAttribute("aria-expanded","false");
 }
+// Prevent the page behind live suggestions from moving on touch devices.
+document.addEventListener("touchmove",event=>{
+ const panel=$("#searchSuggestions");
+ if(panel&&!panel.hidden&&!event.target.closest("#searchSuggestions"))event.preventDefault();
+},{capture:true,passive:false});
 function renderSearchSuggestions(){
  const input=$("#q"),panel=$("#searchSuggestions");
  if(!input||!panel)return;
