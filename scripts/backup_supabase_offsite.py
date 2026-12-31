@@ -276,6 +276,9 @@ def main():
                 diagnostic=(restore.stderr or b"").decode("utf-8","replace")
                 first=next((line for line in diagnostic.splitlines() if "ERROR:" in line),
                   "PostgreSQL reported an unspecified restore error")
+                unknown_parameter=re.search(r'unrecognized parameter "([^"]+)"',first,re.I)
+                if unknown_parameter:
+                    first="PostgreSQL restore references unsupported parameter: "+unknown_parameter.group(1)
                 missing_role=re.search(r'role "([^"]+)" does not exist',first,re.I)
                 if missing_role:
                     first="PostgreSQL restore references missing role: "+missing_role.group(1)
@@ -306,6 +309,9 @@ def main():
             diagnostic=(restore.stderr or b"").decode("utf-8","replace")
             first=next((line for line in diagnostic.splitlines() if "ERROR:" in line),
               "PostgreSQL reported an unspecified restore error")
+            unknown_parameter=re.search(r'unrecognized parameter "([^"]+)"',first,re.I)
+            if unknown_parameter:
+                first="PostgreSQL restore references unsupported parameter: "+unknown_parameter.group(1)
             missing_role=re.search(r'role "([^"]+)" does not exist',first,re.I)
             if missing_role:
                 first="PostgreSQL restore references missing role: "+missing_role.group(1)
