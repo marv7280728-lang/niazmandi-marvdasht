@@ -74,9 +74,9 @@ import java.util.concurrent.Executors
 
 private const val API = "https://mtelrdfxpwokijvbijot.supabase.co"
 private const val KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4"
-private val Green = Color(0xFFD7AD45)
-private val GoldLight = Color(0xFFF3D98B)
-private val GoldDeep = Color(0xFF9A7424)
+private val Green = Color(0xFFB08D57)
+private val GoldLight = Color(0xFFF1DFC0)
+private val GoldDeep = Color(0xFF6B4E2E)
 private val SurfaceBlack = Color(0xFF111111)
 private val SurfaceRaised = Color(0xFF191919)
 private val BorderGold = Color(0xFF4A3A19)
@@ -84,7 +84,8 @@ private val Pale = Color(0xFF080808)
 private val Dark = Color(0xFFF5F0E3)
 private val Ink = Color(0xFFD2CCBD)
 private val Mint = Color(0xFF201B10)
-private val Amber = Color(0xFFE0B64F)
+private val Amber = Color(0xFFA77A36)
+private val GoldMetal = Brush.horizontalGradient(listOf(Color(0xFF604321), Color(0xFFB58A4A), Color(0xFFF2D9A6), Color(0xFFB58A4A), Color(0xFF6A4A25)))
 private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
 private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val detailsJson:String, val contactConsent:Boolean, val source:String, val sourceSyncManaged:Boolean, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl), val imagePaths:List<String> = emptyList(), val imageUrlMap:Map<String,String> = emptyMap())
@@ -392,6 +393,8 @@ private fun Marketplace(context:Context) {
     }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
     var authMode by remember { mutableStateOf("ورود") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -706,63 +709,75 @@ private fun Marketplace(context:Context) {
                 }, { startConversation(detail!!) }, {
                     reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
                 })
-                tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().background(Pale).padding(22.dp), verticalArrangement=Arrangement.Center) {
+                tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-                        IconButton(onClick={if(authMode=="ثبت‌نام"){authMode="ورود";message=""}else{tab="خانه";message=""}}) { Icon(Icons.Default.ArrowBack,if(authMode=="ثبت‌نام")"بازگشت به ورود" else "بازگشت به خانه",tint=Green) }
-                        Text(if(authMode=="ثبت‌نام")"بازگشت به ورود" else "بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                        IconButton(onClick={if(authMode=="ثبت‌نام"){authMode="ورود";message=""}else{tab="خانه";message=""}}) { Icon(Icons.Default.ArrowBack,if(authMode=="ثبت‌نام")"بازگشت به ورود" else "بازگشت به خانه",tint=GoldLight) }
+                        Text(if(authMode=="ثبت‌نام")"بازگشت به ورود" else "بازگشت به خانه",color=GoldLight,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                     }
-                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(25.dp),color=Green) {
-                        Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF2B2110)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                            Text("به جمع همشهری‌ها خوش اومدی",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
-                            Text("وارد شو تا آگهی ثبت کنی، پیام بدی و آگهی‌ها رو ذخیره کنی.",fontSize=12.sp,color=Color.White.copy(alpha=.85f),lineHeight=20.sp)
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(25.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                        Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF21180D),Color(0xFF3B2A16)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text("✦",fontSize=22.sp,color=GoldLight)
+                            Text(if(authMode=="ثبت‌نام")"حساب اختصاصی خودت را بساز" else "به جمع همشهری‌ها خوش آمدی",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=GoldLight)
+                            Text(if(authMode=="ثبت‌نام")"با چند مرحله ساده عضو بازار محلی مرودشت شو." else "وارد شو تا آگهی ثبت کنی، پیام بدهی و آگهی‌ها را ذخیره کنی.",fontSize=12.sp,color=Color.White.copy(alpha=.86f),lineHeight=20.sp)
+                            Box(Modifier.fillMaxWidth(.34f).height(2.dp).background(GoldMetal))
                         }
                     }
-                    Spacer(Modifier.height(20.dp))
-                    Text("حساب کاربری", fontSize=22.sp, fontWeight=FontWeight.ExtraBold, color=Dark)
-                    Text("با ایمیل خودت وارد شو یا یک حساب رایگان بساز.", fontSize=12.sp,color=Color(0xFFAAA28F))
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("ایمیل")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green))
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("گذرواژه")},singleLine=true,visualTransformation=PasswordVisualTransformation(),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green))
-                    if(message.isNotBlank()) Text(message,color=MaterialTheme.colorScheme.error)
+                    Text(if(authMode=="ثبت‌نام")"ساخت حساب رایگان" else "ورود به حساب",fontSize=22.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                    Text(if(authMode=="ثبت‌نام")"اطلاعات را دقیق وارد کن؛ ایمیل برای تأیید حساب استفاده می‌شود." else "با ایمیل و گذرواژه حساب خود وارد شو.",fontSize=12.sp,color=Color(0xFFAAA28F),lineHeight=19.sp)
+                    if(authMode=="ثبت‌نام") {
+                        OutlinedTextField(displayName,{displayName=it.take(60)},Modifier.fillMaxWidth(),label={Text("نام و نام خانوادگی")},singleLine=true,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldLight,focusedLabelColor=GoldLight,unfocusedBorderColor=BorderGold,focusedTextColor=Dark,unfocusedTextColor=Dark))
+                    }
+                    OutlinedTextField(email,{email=it.trimStart()},Modifier.fillMaxWidth(),label={Text("آدرس ایمیل")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldLight,focusedLabelColor=GoldLight,unfocusedBorderColor=BorderGold,focusedTextColor=Dark,unfocusedTextColor=Dark))
+                    OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("گذرواژه")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldLight,focusedLabelColor=GoldLight,unfocusedBorderColor=BorderGold,focusedTextColor=Dark,unfocusedTextColor=Dark))
+                    if(authMode=="ثبت‌نام") {
+                        OutlinedTextField(confirmPassword,{confirmPassword=it},Modifier.fillMaxWidth(),label={Text("تکرار گذرواژه")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldLight,focusedLabelColor=GoldLight,unfocusedBorderColor=BorderGold,focusedTextColor=Dark,unfocusedTextColor=Dark))
+                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                            Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Text("راهنمای گذرواژه امن",fontSize=11.sp,fontWeight=FontWeight.Bold,color=GoldLight)
+                                Text("حداقل ۸ نویسه؛ ترکیبی از حروف و عدد انتخاب کن و گذرواژه را با دیگران به اشتراک نگذار.",fontSize=10.sp,color=Ink,lineHeight=17.sp)
+                                Text(if(password.length>=8)"✓ طول گذرواژه مناسب است" else "• حداقل ۸ نویسه",fontSize=10.sp,color=if(password.length>=8)GoldLight else Ink)
+                                Text(if(confirmPassword.isNotEmpty() && confirmPassword==password)"✓ تکرار گذرواژه مطابقت دارد" else "• تکرار گذرواژه باید دقیقاً یکسان باشد",fontSize=10.sp,color=if(confirmPassword.isNotEmpty() && confirmPassword==password)GoldLight else Ink)
+                            }
+                        }
+                    }
+                    if(message.isNotBlank()) Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),color=Color(0xFF2A1717),border=BorderStroke(1.dp,Color(0xFF6B3535))) { Text(message,Modifier.padding(12.dp),color=Color(0xFFFFB8B8),fontSize=12.sp,lineHeight=18.sp) }
                     Button(onClick={
-                        if(email.isBlank() || password.length<8){message="ایمیل و گذرواژه معتبر را وارد کنید.";return@Button}
+                        val cleanEmail=email.trim()
+                        if(!cleanEmail.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\\\.[A-Za-z]{2,}$"))){message="یک آدرس ایمیل معتبر وارد کن.";return@Button}
+                        if(password.length<8){message="گذرواژه باید حداقل ۸ نویسه داشته باشد.";return@Button}
+                        if(authMode=="ثبت‌نام" && displayName.trim().length<2){message="نام و نام خانوادگی را کامل وارد کن.";return@Button}
+                        if(authMode=="ثبت‌نام" && password!=confirmPassword){message="گذرواژه و تکرار آن یکسان نیستند.";return@Button}
                         busy=true;message=""
                         pool.execute {
                             try {
+                                val payload=JSONObject().put("email",cleanEmail).put("password",password)
+                                if(authMode=="ثبت‌نام")payload.put("data",JSONObject().put("full_name",displayName.trim()))
                                 val path=if(authMode=="ثبت‌نام") "/auth/v1/signup" else "/auth/v1/token?grant_type=password"
-                                val raw=api(context,"/auth/v1/"+path.removePrefix("/auth/v1/"),"POST",JSONObject().put("email",email.trim()).put("password",password).toString())
+                                val raw=api(context,path,"POST",payload.toString())
                                 val o=JSONObject(raw)
                                 if(o.has("access_token")){
                                     saveSession(context,raw)
-                                    val s=Session(o.getString("access_token"),o.optString("refresh_token"),email.trim(),o.optJSONObject("user")?.optString("id") ?: "")
+                                    val s=Session(o.getString("access_token"),o.optString("refresh_token"),cleanEmail,o.optJSONObject("user")?.optString("id") ?: "")
                                     (context as ComponentActivity).runOnUiThread{session=s;busy=false;message="";if(pendingChatAd!=null){val target=pendingChatAd!!;pendingChatAd=null;startConversation(target)}else if(reportTarget!=null){detail=null;tab="گزارش"}}
-                                } else (context as ComponentActivity).runOnUiThread{busy=false;message="ثبت‌نام انجام شد؛ ایمیل را تأیید کنید و سپس وارد شوید."}
-                            } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=e.message ?: "ورود ناموفق بود"}}
+                                } else (context as ComponentActivity).runOnUiThread{busy=false;message="حساب ساخته شد. صندوق ایمیل را بررسی و ایمیل را تأیید کن؛ سپس وارد شو."}
+                            } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=e.message ?: "عملیات ناموفق بود. دوباره تلاش کن."}}
                         }
-                    },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال انجام…" else authMode)}
-                    TextButton(onClick={authMode=if(authMode=="ورود")"ثبت‌نام" else "ورود"}){Text(if(authMode=="ورود")"ساخت حساب جدید" else "بازگشت به ورود")}
-                    if (authMode == "ورود" && biometricEnabled && saved(context) != null) {
-                        OutlinedButton(
-                            onClick = {
-                                promptForBiometric(context as FragmentActivity, {
-                                    val restored = saved(context)
-                                    if (restored != null) {
-                                        session = restored
-                                        biometricMessage = ""
-                                        tab = "خانه"
-                                    } else {
-                                        context.getSharedPreferences("native_account",0).edit().putBoolean("biometric_enabled",false).apply()
-                                        biometricEnabled = false
-                                        biometricMessage = "نشست ذخیره‌شده معتبر نیست؛ با ایمیل و گذرواژه وارد شوید."
-                                    }
-                                }, { biometricMessage = it })
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
-                        ) { Text("👆 ورود با اثر انگشت", fontWeight = FontWeight.Bold) }
+                    },Modifier.fillMaxWidth().height(52.dp),enabled=!busy,shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldDeep,contentColor=Color(0xFFFFF4DE))) {
+                        Text(if(busy)"در حال انجام…" else if(authMode=="ثبت‌نام")"ساخت حساب کاربری" else "ورود امن",fontWeight=FontWeight.ExtraBold,fontSize=14.sp)
                     }
-                    if (biometricMessage.isNotBlank()) Text(biometricMessage, color = if (biometricEnabled) Green else MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    TextButton(onClick={authMode=if(authMode=="ورود")"ثبت‌نام" else "ورود";message="";confirmPassword="";displayName=""},modifier=Modifier.fillMaxWidth()) { Text(if(authMode=="ورود")"حساب نداری؟ ثبت‌نام رایگان" else "قبلاً حساب ساخته‌ای؟ ورود",color=GoldLight,fontWeight=FontWeight.Bold) }
+                    if(authMode=="ثبت‌نام") Text("با ساخت حساب، موافقت می‌کنی از حساب فقط برای ثبت آگهی و ارتباط درباره آگهی‌ها استفاده شود. هیچ هزینه پیامکی یا اشتراکی دریافت نمی‌شود.",fontSize=10.sp,color=Color(0xFFAAA28F),lineHeight=17.sp)
+                    if (authMode == "ورود" && biometricEnabled && saved(context) != null) {
+                        OutlinedButton(onClick = {
+                            promptForBiometric(context as FragmentActivity, {
+                                val restored = saved(context)
+                                if (restored != null) { session=restored;biometricMessage="";tab="خانه" }
+                                else { context.getSharedPreferences("native_account",0).edit().putBoolean("biometric_enabled",false).apply();biometricEnabled=false;biometricMessage="نشست ذخیره‌شده معتبر نیست؛ با ایمیل و گذرواژه وارد شوید." }
+                            }, { biometricMessage=it })
+                        },modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(14.dp),border=BorderStroke(1.dp,GoldDeep),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldLight)) { Text("ورود با اثر انگشت",fontWeight=FontWeight.Bold) }
+                    }
+                    if (biometricMessage.isNotBlank()) Text(biometricMessage,color=if(biometricEnabled)GoldLight else MaterialTheme.colorScheme.error,fontSize=12.sp)
+                    Spacer(Modifier.height(16.dp))
                 }
                 tab == "گزارش" && reportTarget != null -> Column(Modifier.fillMaxSize().background(Pale).padding(18.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
