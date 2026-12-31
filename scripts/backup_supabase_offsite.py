@@ -261,11 +261,23 @@ def main():
 
         # Validate database dump by restoring it into an isolated local Supabase stack.
         local_db=need("LOCAL_RESTORE_DB_URL")
-        restore=subprocess.run(["psql",local_db,"-X","--single-transaction","--set","ON_ERROR_STOP=1",
-          "--file",str(db/"roles.sql"),"--file",str(db/"schema.sql"),
-          "--command","SET session_replication_role = replica","--file",str(db/"data.sql")],
-          env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-        if restore.returncode: raise RuntimeError("Local database restore test failed; raw SQL output suppressed to prevent exposing production records in public Actions logs")
+        restore_stages=[
+          ("roles", ["--file",str(db/"roles.sql")]),
+          ("schema", ["--file",str(db/"schema.sql")]),
+          ("data", ["--command","SET session_replication_role = replica","--file",str(db/"data.sql")]),
+        ]
+        for stage_name, stage_args in restore_stages:
+            restore=subprocess.run(["psql",local_db,"-X","--single-transaction",
+              "--set","ON_ERROR_STOP=1","--set","VERBOSITY=verbose",*stage_args],
+              env=env,text=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+            if restore.returncode:
+                # Emit only SQLSTATE, never raw PostgreSQL diagnostics: errors
+                # can contain production row values and must not enter public logs.
+                match=re.search(r"\\b([0-9A-Z]{5}):",restore.stderr or "")
+                code=match.group(1) if match else "unavailable"
+                raise RuntimeError("Local database restore test failed during "+stage_name+
+                  " stage (SQLSTATE "+code+"); detailed database output suppressed.")
+            print("Local database restore "+stage_name+" stage passed.",flush=True)
         print("Local database restore test passed.")
 
         bucket_info=api_json(base.rstrip("/")+"/storage/v1/bucket","GET",{"apikey":service,"Authorization":"Bearer "+service})
