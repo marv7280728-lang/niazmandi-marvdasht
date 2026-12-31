@@ -61,8 +61,8 @@ jobs:
         run: |
           set -euo pipefail
           gpg --batch --import backup/backup-public-key.asc
-          gpg --batch --with-colons --list-keys 62EF38B3FA464C366AACDB18DF9A2C5640E91F83 \
-            | grep -q '^fpr:::::::::62EF38B3FA464C366AACDB18DF9A2C5640E91F83:'
+          gpg --batch --with-colons --list-keys 62EF38B3FA464C366AACDB18DF9A2C5640E91F83 > "$RUNNER_TEMP/public-key.txt"
+          grep -q '^fpr:::::::::62EF38B3FA464C366AACDB18DF9A2C5640E91F83:' "$RUNNER_TEMP/public-key.txt"
 
       - name: Start isolated local Supabase database for restore test
         shell: bash
