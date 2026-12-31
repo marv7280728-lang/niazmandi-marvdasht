@@ -1,0 +1,92 @@
+name: Encrypted Supabase Off-site Backup
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marvdasht-supabase-offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.repository == 'marv7280728-lang/niazmandi-marvdasht'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SUPABASE_URL: https://mtelrdfxpwokijvbijot.supabase.co
+      R2_BUCKET: marvdasht-backups
+      BACKUP_GPG_FINGERPRINT: 62EF38B3FA464C366AACDB18DF9A2C5640E91F83
+      SUPABASE_DB_URL: ${ secrets.SUPABASE_DB_URL }
+      SUPABASE_SERVICE_ROLE_KEY: ${ secrets.SUPABASE_SERVICE_ROLE_KEY }
+      R2_ACCOUNT_ID: ${ secrets.R2_ACCOUNT_ID }
+      R2_ACCESS_KEY_ID: ${ secrets.R2_ACCESS_KEY_ID }
+      R2_SECRET_ACCESS_KEY: ${ secrets.R2_SECRET_ACCESS_KEY }
+
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL SUPABASE_SERVICE_ROLE_KEY R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            if [[ -z "$(printenv "$name" || true)" ]]; then
+              echo "::error::Missing repository Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Install pinned Supabase CLI and database tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global supabase@2.84.2
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends postgresql-client gnupg awscli
+          supabase --version
+          gpg --version | head -n 1
+          aws --version
+
+      - name: Import public backup encryption key
+        shell: bash
+        run: |
+          set -euo pipefail
+          gpg --batch --import backup/backup-public-key.asc
+          gpg --batch --with-colons --list-keys 62EF38B3FA464C366AACDB18DF9A2C5640E91F83 > "$RUNNER_TEMP/public-key.txt"
+          grep -q '^fpr:::::::::62EF38B3FA464C366AACDB18DF9A2C5640E91F83:' "$RUNNER_TEMP/public-key.txt"
+
+      - name: Start isolated local Supabase database for restore test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/marvdasht-restore-check"
+          supabase init --workdir "$RUNNER_TEMP/marvdasht-restore-check"
+          supabase db start --workdir "$RUNNER_TEMP/marvdasht-restore-check"
+
+      - name: Dump, restore-test, encrypt, upload, verify and rotate
+        env:
+          LOCAL_RESTORE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SUPABASE_TELEMETRY_DISABLED=1
+          export DO_NOT_TRACK=1
+          python3 scripts/backup_supabase_offsite.py
+
+      - name: Stop isolated local database and remove temporary files
+        if: always()
+        shell: bash
+        run: |
+          if [[ -d "$RUNNER_TEMP/marvdasht-restore-check" ]]; then
+            supabase stop --workdir "$RUNNER_TEMP/marvdasht-restore-check" --no-backup || true
+          fi
+          rm -rf "$RUNNER_TEMP/marvdasht-restore-check"

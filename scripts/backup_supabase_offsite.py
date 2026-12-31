@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Encrypted off-site Supabase database + Storage backup."""
+from __future__ import annotations
+import datetime as dt, hashlib, json, os, pathlib, subprocess, sys, tarfile, tempfile, time
+import urllib.error, urllib.parse, urllib.request
+
+PROJECT_REF = "mtelrdfxpwokijvbijot"
+BUCKET = "ad-images"
+RETENTION = 7
+MAX_SOURCE_BYTES = 8_500_000_000
+MAX_R2_BYTES = 8_500_000_000
+PAGE_SIZE = 100
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def need(name):
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError("Missing required secret/environment variable: " + name)
+    return value
+
+def run(args, env, secret=None):
+    p = subprocess.run(args, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    out = (p.stdout or "")
+    if secret:
+        out = out.replace(secret, "[REDACTED]")
+    if p.returncode:
+        raise RuntimeError("Command failed (" + pathlib.Path(args[0]).name + ", exit " + str(p.returncode) + "); detailed output suppressed to protect production data and credentials")
+    return out
+
+def api_json(url, method, headers, payload=None):
+    data = None if payload is None else json.dumps(payload).encode()
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(req, timeout=120) as res:
+                raw = res.read()
+                return json.loads(raw.decode()) if raw else None
+        except urllib.error.HTTPError as e:
+            if e.code not in (408,425,429,500,502,503,504) or attempt == 5:
+                raise RuntimeError("Supabase API returned HTTP " + str(e.code) + "; response body suppressed") from e
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 5:
+                raise
+        time.sleep(min(2 ** attempt, 30))
+    raise RuntimeError("Supabase API retry limit exceeded")
+
+def list_objects(base, key):
+    url = base.rstrip("/") + "/storage/v1/object/list/" + BUCKET
+    headers = {"apikey":key, "Authorization":"Bearer " + key, "Content-Type":"application/json"}
+    found = {}
+    def scan(prefix):
+        offset = 0
+        while True:
+            items = api_json(url, "POST", headers, {"prefix":prefix,"limit":PAGE_SIZE,"offset":offset,"sortBy":{"column":"name","order":"asc"}})
+            if not isinstance(items, list):
+                raise RuntimeError("Invalid Storage listing response")
+            for item in items:
+                name = item.get("name")
+                if not isinstance(name,str) or not name:
+                    raise RuntimeError("Storage returned an invalid object name")
+                full = prefix + name
+                if item.get("id") is None and not item.get("metadata"):
+                    scan(full.rstrip("/") + "/")
+                else:
+                    if full in found:
+                        raise RuntimeError("Duplicate Storage path detected")
+                    found[full] = item
+            if len(items) < PAGE_SIZE:
+                break
+            offset += len(items)
+    scan("")
+    return [found[k] for k in sorted(found)]
+
+def safe_path(key):
+    p = pathlib.PurePosixPath(key)
+    if p.is_absolute() or not p.parts or any(x in ("", ".", "..") for x in p.parts) or "\\" in key or "\x00" in key:
+        raise RuntimeError("Unsafe Storage object path rejected")
+    return p
+
+def download(base, key, object_key, target):
+    url = base.rstrip("/") + "/storage/v1/object/authenticated/" + BUCKET + "/" + urllib.parse.quote(object_key, safe="/")
+    headers = {"apikey":key, "Authorization":"Bearer " + key}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + ".partial")
+    for attempt in range(6):
+        try:
+            h, size = hashlib.sha256(), 0
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=180) as res, tmp.open("wb") as out:
+                while True:
+                    chunk = res.read(1024 * 1024)
+                    if not chunk: break
+                    out.write(chunk); h.update(chunk); size += len(chunk)
+            tmp.replace(target)
+            return size, h.hexdigest()
+        except urllib.error.HTTPError as e:
+            tmp.unlink(missing_ok=True)
+            if e.code not in (408,425,429,500,502,503,504) or attempt == 5:
+                raise RuntimeError("Storage download HTTP " + str(e.code)) from e
+        except (urllib.error.URLError, TimeoutError, OSError):
+            tmp.unlink(missing_ok=True)
+            if attempt == 5: raise
+        time.sleep(min(2 ** attempt, 30))
+    raise RuntimeError("Storage download retry limit exceeded")
+
+def aws(args, env):
+    return run(["aws","--endpoint-url",env["R2_ENDPOINT"],"--region","auto",*args],env)
+
+def r2_list(env):
+    raw = aws(["s3api","list-objects-v2","--bucket",env["R2_BUCKET"],"--prefix","marvdasht/daily/","--output","json"],env)
+    return json.loads(raw).get("Contents",[]) or []
+
+def main():
+    dburl=need("SUPABASE_DB_URL"); service=need("SUPABASE_SERVICE_ROLE_KEY")
+    base=need("SUPABASE_URL"); account=need("R2_ACCOUNT_ID")
+    access=need("R2_ACCESS_KEY_ID"); secret=need("R2_SECRET_ACCESS_KEY"); bucket=need("R2_BUCKET")
+    fingerprint=need("BACKUP_GPG_FINGERPRINT").replace(" ","").upper()
+    if len(fingerprint)!=40 or any(c not in "0123456789ABCDEF" for c in fingerprint): raise RuntimeError("Invalid GPG fingerprint")
+    if PROJECT_REF not in base: raise RuntimeError("Supabase URL does not match the configured production project")
+    if not bucket or "/" in bucket: raise RuntimeError("R2 bucket must be a bucket name")
+    env=os.environ.copy()
+    env.update({"AWS_ACCESS_KEY_ID":access,"AWS_SECRET_ACCESS_KEY":secret,"AWS_DEFAULT_REGION":"auto",
+      "AWS_EC2_METADATA_DISABLED":"true","R2_ENDPOINT":"https://"+account+".r2.cloudflarestorage.com",
+      "R2_BUCKET":bucket,"SUPABASE_TELEMETRY_DISABLED":"1","DO_NOT_TRACK":"1"})
+    now=dt.datetime.now(dt.timezone.utc); date=now.strftime("%Y-%m-%d")
+    keypath="marvdasht/daily/"+date+"/backup.tar.gz.gpg"
+
+    with tempfile.TemporaryDirectory(prefix="marvdasht-backup-") as temp:
+        root=pathlib.Path(temp); stage=root/"payload"; db=stage/"database"; images=stage/"storage"/BUCKET
+        db.mkdir(parents=True); images.mkdir(parents=True)
+        dump_cmds=[
+          ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"roles.sql"),"--role-only"],
+          ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"schema.sql")],
+          ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"data.sql"),"--data-only","--use-copy","-x","storage.buckets_vectors","-x","storage.vector_indexes"]]
+        for cmd in dump_cmds: run(cmd,env,dburl)
+        print("Database roles, schema and data dumps completed.")
+
+        # Supabase's standard dump omits custom DDL inside managed auth/storage schemas.
+        catalog_sql=r"""
+        SELECT jsonb_pretty(jsonb_build_object(
+          'policies',COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY schemaname,tablename,policyname)
+            FROM pg_policies p WHERE schemaname IN ('auth','storage')),'[]'::jsonb),
+          'triggers',COALESCE((SELECT jsonb_agg(jsonb_build_object('schema',n.nspname,'table',c.relname,
+            'name',t.tgname,'definition',pg_get_triggerdef(t.oid),'function_definition',pg_get_functiondef(t.tgfoid))
+            ORDER BY n.nspname,c.relname,t.tgname)
+            FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE NOT t.tgisinternal AND n.nspname IN ('auth','storage')),'[]'::jsonb));
+        """
+        cat=subprocess.run(["psql",dburl,"-X","-A","-t","-v","ON_ERROR_STOP=1","-c",catalog_sql],
+          env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+        if cat.returncode: raise RuntimeError("Could not export managed-schema supplement: "+cat.stderr.replace(dburl,"[REDACTED]")[-6000:])
+        (db/"managed-schema-supplement.json").write_text(cat.stdout.strip()+"\n",encoding="utf-8")
+
+        # Validate database dump by restoring it into an isolated local Supabase stack.
+        local_db=need("LOCAL_RESTORE_DB_URL")
+        restore=subprocess.run(["psql",local_db,"-X","--single-transaction","--set","ON_ERROR_STOP=1",
+          "--file",str(db/"roles.sql"),"--file",str(db/"schema.sql"),
+          "--command","SET session_replication_role = replica","--file",str(db/"data.sql")],
+          env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+        if restore.returncode: raise RuntimeError("Local database restore test failed; raw SQL output suppressed to prevent exposing production records in public Actions logs")
+        print("Local database restore test passed.")
+
+        bucket_info=api_json(base.rstrip("/")+"/storage/v1/bucket","GET",{"apikey":service,"Authorization":"Bearer "+service})
+        if not isinstance(bucket_info,list): raise RuntimeError("Could not read Storage bucket configuration")
+        selected=[b for b in bucket_info if b.get("id")==BUCKET or b.get("name")==BUCKET]
+        if not selected: raise RuntimeError("Required ad-images bucket was not found")
+        (stage/"storage-bucket-config.json").write_text(json.dumps(selected[0],ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+
+        items=list_objects(base,service)
+        if not items: raise RuntimeError("Storage listing returned zero objects; refusing empty image backup")
+        manifest=[]; total=0
+        for item in items:
+            object_key=item["name"]; rel=safe_path(object_key)
+            target=images.joinpath(*rel.parts)
+            size,digest=download(base,service,object_key,target)
+            expected=(item.get("metadata") or {}).get("size")
+            if expected is not None and int(expected)!=size: raise RuntimeError("Storage object size mismatch")
+            total+=size
+            if total>MAX_SOURCE_BYTES: raise RuntimeError("Storage snapshot exceeded safety size ceiling")
+            manifest.append({"path":object_key,"size":size,"sha256":digest})
+        (stage/"storage-manifest.json").write_text(json.dumps({"bucket":BUCKET,"object_count":len(manifest),
+          "total_bytes":total,"objects":manifest},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        meta={"project_ref":PROJECT_REF,"created_at_utc":now.isoformat(),
+          "database_dump_files":["database/roles.sql","database/schema.sql","database/data.sql","database/managed-schema-supplement.json"],
+          "storage_bucket":BUCKET,"storage_object_count":len(manifest),"storage_bytes":total,
+          "retention_successful_snapshots":RETENTION,"encryption":"GPG public-key encryption; private key remains offline"}
+        (stage/"backup-meta.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+
+        archive=root/"backup.tar.gz"
+        with tarfile.open(archive,"w:gz",compresslevel=1) as tar: tar.add(stage,arcname="marvdasht-backup")
+        encrypted=root/"backup.tar.gz.gpg"
+        run(["gpg","--batch","--yes","--trust-model","always","--recipient",fingerprint,
+             "--output",str(encrypted),"--encrypt",str(archive)],env)
+        size=encrypted.stat().st_size; digest=sha256_file(encrypted)
+
+        existing=r2_list(env); others=[o for o in existing if o.get("Key")!=keypath]
+        keep=sorted(others,key=lambda o:o.get("LastModified",""),reverse=True)[:RETENTION-1]
+        projected=size+sum(int(o.get("Size",0)) for o in keep)
+        if projected>MAX_R2_BYTES: raise RuntimeError("Projected retained backup size exceeds 8.5 GB; no older backup was deleted")
+        aws(["s3","cp",str(encrypted),f"s3://{bucket}/{keypath}","--no-progress","--only-show-errors",
+             "--metadata",f"sha256={digest}"],env)
+        head=json.loads(aws(["s3api","head-object","--bucket",bucket,"--key",keypath,"--output","json"],env))
+        if int(head.get("ContentLength",-1))!=size: raise RuntimeError("R2 uploaded object size verification failed")
+        roundtrip=root/"r2-roundtrip.gpg"
+        aws(["s3","cp",f"s3://{bucket}/{keypath}",str(roundtrip),"--no-progress","--only-show-errors"],env)
+        if sha256_file(roundtrip)!=digest: raise RuntimeError("R2 SHA-256 read-back verification failed; retention cleanup skipped")
+
+        after=r2_list(env); ordered=sorted(after,key=lambda o:o.get("LastModified",""),reverse=True)
+        for old in ordered[RETENTION:]:
+            oldkey=old.get("Key","")
+            if oldkey.startswith("marvdasht/daily/"):
+                aws(["s3api","delete-object","--bucket",bucket,"--key",oldkey],env)
+        print(json.dumps({"status":"success","backup_key":keypath,"encrypted_bytes":size,"sha256":digest,
+          "storage_objects":len(manifest),"storage_bytes":total,"retention":RETENTION,
+          "database_restore_test":"passed","r2_roundtrip_verified":True},ensure_ascii=False))
+
+if __name__=="__main__":
+    try: main()
+    except Exception as exc:
+        print("BACKUP FAILED: "+str(exc),file=sys.stderr)
+        sys.exit(1)
