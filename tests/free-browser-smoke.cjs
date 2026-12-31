@@ -99,8 +99,8 @@ assert(
     assert(await desktop.locator("#main-content").evaluate(el => document.activeElement === el), "Activating the skip link did not move focus to main content.");
     report.push("Keyboard accessibility: first-tab skip link moves focus to main content.");
     await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
-    assert(shellHtml.includes("app.css?v=20261231-search-scroll-lock1") &&
-      shellHtml.includes("app.js?v=20261231-storage-resilience1"),
+    assert(shellHtml.includes("app.css?v=20261231-account-modal-layer1") &&
+      shellHtml.includes("app.js?v=20261231-account-modal-layer1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -114,7 +114,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v131"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v132"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -620,7 +620,7 @@ assert(
     const accountAndWorker = await mobile.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
-        fetch("./sw.js?v=131", { cache: "no-store" }),
+        fetch("./sw.js?v=132", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
         fetch("./app.css?v=20261231-reduced-motion1", { cache: "no-store" })
       ]);
@@ -631,23 +631,23 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV131: worker.includes("niazmandi-marvdasht-v131"),
+        cacheV132: worker.includes("niazmandi-marvdasht-v132"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
-        appRegistersV131: app.includes('sw.js?v=131'),
+        appRegistersV132: app.includes('sw.js?v=132'),
         accountMarkupPresent: ids.every(id => document.getElementById(id)),
         notificationMarkupPresent: !!document.querySelector("#accountPushToggle.account-push-toggle .account-push-switch") && !!document.querySelector(".account-notify-card .account-push-hint"),
         notificationStylesPresent: styles.includes(".account-notify-card") && styles.includes(".account-push-switch")
       };
     });
-    assert(accountAndWorker.activeScript.includes("sw.js?v=131"),
-      "Live site is not running the updated Service Worker v131: " + accountAndWorker.activeScript);
+    assert(accountAndWorker.activeScript.includes("sw.js?v=132"),
+      "Live site is not running the updated Service Worker v132: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV131 && accountAndWorker.noMissingAccountCss &&
-      accountAndWorker.appRegistersV131 && accountAndWorker.accountMarkupPresent &&
+      accountAndWorker.cacheV132 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.appRegistersV132 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v131 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v131 is active and its shell references only available assets.");
+      "Live account center or Service Worker v132 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v132 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
@@ -890,6 +890,12 @@ assert(
     await authPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await authPage.locator('#bottomNav [data-nav="account"]').click();
     await authPage.locator("#accountModal.show").waitFor({ state: "visible" });
+    const accountLayers = await authPage.evaluate(() => ({
+      account: Number.parseInt(getComputedStyle(document.querySelector("#accountModal")).zIndex, 10),
+      bottomNav: Number.parseInt(getComputedStyle(document.querySelector("#bottomNav")).zIndex, 10)
+    }));
+    assert(accountLayers.account > accountLayers.bottomNav,
+      "Account modal must render above the mobile bottom navigation.");
     await authPage.locator('#accountForm [name="email"]').fill("qa-signup@example.invalid");
     await authPage.locator('#accountForm [name="password"]').fill("short1");
     await authPage.locator('#accountForm [name="mode"]').selectOption("signup");
