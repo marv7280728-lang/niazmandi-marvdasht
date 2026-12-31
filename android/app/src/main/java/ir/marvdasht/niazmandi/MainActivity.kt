@@ -307,6 +307,7 @@ private fun Marketplace(context:Context) {
     var reportDescription by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var splashMinElapsed by remember { mutableStateOf(false) }
+    var initialLoadComplete by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("همه") }
@@ -387,9 +388,9 @@ private fun Marketplace(context:Context) {
         pool.execute {
             try {
                 val result = resolveAdImages(context,readAds(api(context,"/rest/v1/ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit=200")))
-                (context as ComponentActivity).runOnUiThread { ads = result; loading = false }
+                (context as ComponentActivity).runOnUiThread { ads = result; loading = false; initialLoadComplete = true }
             } catch (e:Exception) {
-                (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false }
+                (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false; initialLoadComplete = true }
             }
         }
     }
@@ -652,8 +653,7 @@ private fun Marketplace(context:Context) {
                 }
             }
             when {
-                !splashMinElapsed && ads.isEmpty() && error.isBlank() && tab == "خانه" && detail == null -> LuxurySplashScreen()
-                loading && ads.isEmpty() && error.isBlank() && tab == "خانه" && detail == null -> LuxurySplashScreen()
+                (!splashMinElapsed || !initialLoadComplete) && error.isBlank() && tab == "خانه" && detail == null -> LuxurySplashScreen()
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, {
