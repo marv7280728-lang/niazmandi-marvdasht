@@ -10,6 +10,10 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.activity.ComponentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,13 +99,47 @@ internal fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(c
     else -> listOf(DetailFieldSpec("وضعیت","select",listOf("نو","کارکرده","سایر")))
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(8,19,33)
         window.navigationBarColor = android.graphics.Color.rgb(8,19,33)
         setContent { Marketplace(this) }
     }
+}
+
+
+private fun promptForBiometric(activity: FragmentActivity, onSuccess: () -> Unit, onFailure: (String) -> Unit) {
+    val manager = BiometricManager.from(activity)
+    val availability = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+    if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
+        onFailure(when (availability) {
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> "این دستگاه حسگر اثر انگشت سازگار ندارد."
+            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> "حسگر اثر انگشت فعلاً در دسترس نیست."
+            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "ابتدا اثر انگشت را در تنظیمات گوشی ثبت کنید."
+            else -> "ورود بیومتریک روی این دستگاه در دسترس نیست."
+        })
+        return
+    }
+    val prompt = BiometricPrompt(
+        activity,
+        ContextCompat.getMainExecutor(activity),
+        object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                onSuccess()
+            }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                onFailure(errString.toString())
+            }
+        }
+    )
+    val info = BiometricPrompt.PromptInfo.Builder()
+        .setTitle("ورود امن به نیازمندی‌های مرودشت")
+        .setSubtitle("برای ادامه، اثر انگشت خود را تأیید کنید.")
+        .setNegativeButtonText("لغو")
+        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        .build()
+    prompt.authenticate(info)
 }
 
 private fun api(context:Context, path:String, method:String="GET", body:String?=null, token:String?=null, prefer:String?=null):String {
@@ -337,7 +375,9 @@ private fun Marketplace(context:Context) {
     var editNewPhotoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var editImageUrls by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var editError by remember { mutableStateOf("") }
-    var session by remember { mutableStateOf(saved(context)) }
+    var biometricEnabled by remember { mutableStateOf(context.getSharedPreferences("native_account",0).getBoolean("biometric_enabled",false)) }
+    var biometricMessage by remember { mutableStateOf("") }
+    var session by remember { mutableStateOf(if (biometricEnabled) null else saved(context)) }
     var favorites by remember { mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
     fun toggleFavorite(id:String) {
         val updated = if (favorites.contains(id)) favorites - id else favorites + id
@@ -396,7 +436,7 @@ private fun Marketplace(context:Context) {
         }
     }
     LaunchedEffect(Unit) { load() }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1300); splashMinElapsed = true }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); splashMinElapsed = true }
     fun loadConversations() {
         val current=session
         if(current==null){tab="حساب";return}
@@ -654,7 +694,7 @@ private fun Marketplace(context:Context) {
                 }
             }
             when {
-                (!splashMinElapsed || !initialLoadComplete) && error.isBlank() && tab == "خانه" && detail == null -> LuxurySplashScreen()
+                (!splashMinElapsed || !initialLoadComplete) && tab == "خانه" && detail == null -> LuxurySplashScreen()
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, {
@@ -696,6 +736,27 @@ private fun Marketplace(context:Context) {
                         }
                     },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال انجام…" else authMode)}
                     TextButton(onClick={authMode=if(authMode=="ورود")"ثبت‌نام" else "ورود"}){Text(if(authMode=="ورود")"ساخت حساب جدید" else "بازگشت به ورود")}
+                    if (authMode == "ورود" && biometricEnabled && saved(context) != null) {
+                        OutlinedButton(
+                            onClick = {
+                                promptForBiometric(context as FragmentActivity, {
+                                    val restored = saved(context)
+                                    if (restored != null) {
+                                        session = restored
+                                        biometricMessage = ""
+                                        tab = "خانه"
+                                    } else {
+                                        context.getSharedPreferences("native_account",0).edit().putBoolean("biometric_enabled",false).apply()
+                                        biometricEnabled = false
+                                        biometricMessage = "نشست ذخیره‌شده معتبر نیست؛ با ایمیل و گذرواژه وارد شوید."
+                                    }
+                                }, { biometricMessage = it })
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) { Text("👆 ورود با اثر انگشت", fontWeight = FontWeight.Bold) }
+                    }
+                    if (biometricMessage.isNotBlank()) Text(biometricMessage, color = if (biometricEnabled) Green else MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
                 tab == "گزارش" && reportTarget != null -> Column(Modifier.fillMaxSize().background(Pale).padding(18.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
@@ -918,6 +979,30 @@ private fun Marketplace(context:Context) {
                                 Text(label,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink,fontSize=13.sp)
                                 Text("‹",color=Green,fontSize=25.sp)
                             }
+                        }
+                    }
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(17.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE7ECE7))) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                            Text("ورود سریع و امن",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
+                            Text(if (biometricEnabled) "ورود با اثر انگشت روی این دستگاه فعال است." else "برای ورود سریع در دفعات بعد، اثر انگشت را فعال کن.",fontSize=11.sp,color=Color.Gray)
+                            OutlinedButton(
+                                onClick = {
+                                    if (biometricEnabled) {
+                                        context.getSharedPreferences("native_account",0).edit().putBoolean("biometric_enabled",false).apply()
+                                        biometricEnabled = false
+                                        biometricMessage = "ورود با اثر انگشت غیرفعال شد."
+                                    } else {
+                                        promptForBiometric(context as FragmentActivity, {
+                                            context.getSharedPreferences("native_account",0).edit().putBoolean("biometric_enabled",true).apply()
+                                            biometricEnabled = true
+                                            biometricMessage = "ورود با اثر انگشت فعال شد."
+                                        }, { biometricMessage = it })
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text(if (biometricEnabled) "غیرفعال‌سازی اثر انگشت" else "فعال‌سازی ورود با اثر انگشت") }
+                            if (biometricMessage.isNotBlank()) Text(biometricMessage,fontSize=11.sp,color=Green)
                         }
                     }
                     Spacer(Modifier.weight(1f))
