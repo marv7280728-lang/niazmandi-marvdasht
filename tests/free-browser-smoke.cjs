@@ -656,8 +656,9 @@ assert(
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
     await mobile.locator("#accountModal.show").waitFor({ state: "visible", timeout: 5000 });
     report.push("Messaging: guest access is gated by sign-in before inbox access.");
-    await mobile.locator("#bottomNav [data-nav=\"home\"]").click();
+    await mobile.locator('#accountModal [data-close="accountModal"]').click();
     await mobile.locator("#accountModal.show").waitFor({ state: "hidden" });
+    await mobile.locator("#bottomNav [data-nav=\"home\"]").click();
     await mobile.screenshot({ path: path.join(artifacts, "homepage-mobile.png"), fullPage: false });
     report.push("Mobile: no horizontal overflow; bottom navigation visible.");
 
