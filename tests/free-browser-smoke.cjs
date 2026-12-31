@@ -91,7 +91,7 @@ assert(
     }
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200 after 3 attempts; last status: " + (homeResponse?.status() ?? "no response"));
     const shellHtml = await homeResponse.text();
-    assert(shellHtml.includes("app.css?v=20261230-growth1") &&
+    assert(shellHtml.includes("app.css?v=20261231-reduced-motion1") &&
       shellHtml.includes("app.js?v=20261230-myads-pages1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
@@ -546,8 +546,9 @@ assert(
     assert(await mobile.locator('#bottomNav [data-nav="post"]').isVisible(), "Mobile bottom navigation is not visible.");
     assert(await mobile.locator('#bottomNav [data-nav="messages"]').isVisible(), "Mobile messages navigation is not visible.");
     assert(await mobile.locator("#pushToggle").count() === 1, "Web Push opt-in control is missing from the inbox.");
-    const appCss = await mobile.request.get(BASE + "/app.css?v=20261230-growth1");
+    const appCss = await mobile.request.get(BASE + "/app.css?v=20261231-reduced-motion1");
     const appCssText = await appCss.text();
+    assert(appCssText.includes("@media (prefers-reduced-motion: reduce)") && appCssText.includes("animation-duration:.01ms!important") && appCssText.includes("scroll-behavior:auto!important"), "Reduced-motion accessibility styles are missing from the deployed stylesheet.");
     assert(appCssText.includes(".app-toast-host") && appCssText.includes("width:max-content") && appCssText.includes(".app-toast-device"), "Compact notification switch or device-specific success toast styles are missing.");
     report.push("Notification UX: compact switch and custom toast styles passed.");
     const serviceWorkerReady = await mobile.evaluate(async () => {
@@ -564,7 +565,7 @@ assert(
       const [workerResponse, appResponse, stylesResponse] = await Promise.all([
         fetch("./sw.js?v=130", { cache: "no-store" }),
         fetch("./app.js", { cache: "no-store" }),
-        fetch("./app.css?v=20261230-growth1", { cache: "no-store" })
+        fetch("./app.css?v=20261231-reduced-motion1", { cache: "no-store" })
       ]);
       const [worker, app, styles] = await Promise.all([workerResponse.text(), appResponse.text(), stylesResponse.text()]);
       const ids = ["accountDashboard", "accountStats", "accountStatPublished", "accountStatPending",
