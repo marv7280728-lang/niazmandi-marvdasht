@@ -1433,6 +1433,38 @@ private fun CategoryDetailEditor(category:String,values:Map<String,String>,onCha
 }
 
 @Composable
+private fun FavoriteHeart(favorite:Boolean,onClick:()->Unit,modifier:Modifier=Modifier){
+    var pulse by remember { mutableStateOf(0) }
+    val selectedScale by animateFloatAsState(targetValue=if(favorite)1.14f else 1f,animationSpec=spring(dampingRatio=.42f,stiffness=420f),label="favoriteSelectedScale")
+    val burst by animateFloatAsState(targetValue=if(pulse>0)1f else 0f,animationSpec=tween(durationMillis=150),label="favoriteBurst")
+    LaunchedEffect(pulse) {
+        if(pulse>0) {
+            delay(420)
+            pulse=0
+        }
+    }
+    Box(modifier=modifier,contentAlignment=Alignment.Center) {
+        if(burst>.01f) {
+            Text("✦",modifier=Modifier.align(Alignment.TopEnd).offset(x=(-2).dp,y=1.dp).graphicsLayer {
+                alpha=burst
+                scaleX=.55f+burst*.7f
+                scaleY=.55f+burst*.7f
+                rotationZ=burst*28f
+            },fontSize=13.sp,color=GoldLight)
+            Text("✧",modifier=Modifier.align(Alignment.BottomStart).offset(x=3.dp,y=(-1).dp).graphicsLayer {
+                alpha=burst*.9f
+                scaleX=.5f+burst*.65f
+                scaleY=.5f+burst*.65f
+                rotationZ=-burst*24f
+            },fontSize=11.sp,color=GoldPrimary)
+        }
+        IconButton(onClick={pulse++;onClick()},modifier=Modifier.fillMaxSize()) {
+            Icon(Icons.Default.Favorite,null,tint=if(favorite)GoldLight else Color(0xFFBBC5C0),modifier=Modifier.size(19.dp).scale(selectedScale*(1f+burst*.34f)).rotate(burst*12f))
+        }
+    }
+}
+
+@Composable
 private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
     Card(
         Modifier.fillMaxWidth().padding(horizontal=16.dp).clickable{onOpen()},
@@ -1457,7 +1489,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Surface(color=Mint,shape=RoundedCornerShape(7.dp)){Text(ad.category,Modifier.padding(horizontal=7.dp,vertical=4.dp),fontSize=9.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Bold)}
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick=onFavorite,modifier=Modifier.size(30.dp)){Icon(Icons.Default.Favorite,null,tint=if(favorite)Color(0xFFE65A72) else Color(0xFFBBC5C0),modifier=Modifier.size(19.dp))}
+                    FavoriteHeart(favorite=favorite,onClick=onFavorite,modifier=Modifier.size(34.dp))
                 }
                 Text(ad.title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis,lineHeight=20.sp)
                 Row(verticalAlignment=Alignment.CenterVertically){
@@ -1501,7 +1533,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Uni
                 Surface(color=SurfaceRaised,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,BorderGold)){
                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
                         Column(Modifier.weight(1f)){Text("قیمت پیشنهادی",fontSize=11.sp,color=Color(0xFFAAA28F));Text(if(ad.price.isBlank()||ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=20.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Black)}
-                        OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(favorite)Color(0xFFE65A72) else GoldPrimary)){Icon(Icons.Default.Favorite,null);Text(if(favorite)"ذخیره شد" else "ذخیره")}
+                        OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldPrimary),border=BorderStroke(1.dp,BorderGold)){FavoriteHeart(favorite=favorite,onClick=onFavorite,modifier=Modifier.size(28.dp));Text(if(favorite)"ذخیره شد" else "ذخیره",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))}
                     }
                 }
             }
