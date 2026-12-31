@@ -108,8 +108,8 @@ internal fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(c
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8,19,33)
-        window.navigationBarColor = android.graphics.Color.rgb(8,19,33)
+        window.statusBarColor = android.graphics.Color.rgb(8,8,8)
+        window.navigationBarColor = android.graphics.Color.rgb(8,8,8)
         setContent { Marketplace(this) }
     }
 }
@@ -1312,7 +1312,7 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
 
 @Composable
 private fun LuxurySplashScreen() {
-    val midnight = Color(0xFF081321)
+    val midnight = Color(0xFF080808)
     val navy = Color(0xFF17130B)
     val gold = Color(0xFFE0B64F)
     val paleGold = Color(0xFFFFE8A3)
