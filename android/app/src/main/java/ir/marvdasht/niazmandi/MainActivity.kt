@@ -964,7 +964,11 @@ private fun Marketplace(context:Context) {
                             items(myAds,key={it.id}){ad->
                                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                                     AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})
-                                    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
+                                    FlowRow(
+                                        Modifier.fillMaxWidth().padding(horizontal=16.dp),
+                                        horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.End),
+                                        verticalArrangement=Arrangement.spacedBy(5.dp)
+                                    ) {
                                         if(ad.status in listOf("pending","rejected","approved")) {
                                             OutlinedButton(onClick={openEditAd(ad)},enabled=!busy,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldPrimary)) { Text("ویرایش",fontSize=11.sp) }
                                         }
@@ -977,7 +981,6 @@ private fun Marketplace(context:Context) {
                                             ){Text("علامت‌گذاری به‌عنوان فروخته‌شده",fontSize=11.sp)}
                                         }
                                         if(ad.status in listOf("pending","rejected","sold")) {
-                                            Spacer(Modifier.width(7.dp))
                                             OutlinedButton(
                                                 onClick={deleteConfirmation=ad;message=""},
                                                 enabled=!busy,
@@ -1008,7 +1011,7 @@ private fun Marketplace(context:Context) {
                         Surface(Modifier.fillMaxWidth().clickable { when(label){"آگهی‌های من"->{tab=label;loadMyAds()};"پیام‌ها"->{tab=label;loadConversations()};else->tab="علاقه‌مندی"} },shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
                             Row(Modifier.padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 Box(Modifier.size(42.dp).background(Mint,RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center) {
-                                    Text(when(label){"آگهی‌های من"->"📋";"پیام‌ها"->"💬";else->"♥"},fontSize=19.sp)
+                                    Icon(when(label){"آگهی‌های من"->Icons.Default.FilterList;"پیام‌ها"->Icons.Default.Send;else->Icons.Default.Favorite},contentDescription=label,tint=GoldLight,modifier=Modifier.size(21.dp))
                                 }
                                 Text(label,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink,fontSize=13.sp)
                                 Text("‹",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=25.sp)
