@@ -394,8 +394,30 @@ private fun Marketplace(context:Context) {
                     if(chatError.isNotBlank())Text(chatError,color=MaterialTheme.colorScheme.error)
                 }
                 tab == "پیام‌ها" -> Column(Modifier.fillMaxSize().background(Pale)) {
-                    Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")};Text("پیام‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green);Spacer(Modifier.weight(1f));IconButton(onClick={loadConversations()}){Icon(Icons.Default.Refresh,"بروزرسانی")}}
-                    when{chatBusy->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)};chatError.isNotBlank()->BlankState(chatError,"تلاش دوباره"){loadConversations()};conversations.isEmpty()->BlankState("هنوز گفت‌وگویی ندارید.","بازگشت به آگهی‌ها"){tab="خانه"};else->LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(conversations,key={it.id}){conversation->Card(Modifier.fillMaxWidth().clickable{loadMessages(conversation)},colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(15.dp)){Text(conversation.title,fontWeight=FontWeight.Bold,color=Dark);Text("گفت‌وگو با "+conversation.peer,fontSize=12.sp,color=Color.Gray)}}}}}
+                    Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=14.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(onClick={tab="حساب"}) { Icon(Icons.Default.ArrowBack,"بازگشت") }
+                        Column(Modifier.weight(1f)) { Text("گفت‌وگوهای من",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Dark);Text("ارتباط مستقیم با آگهی‌دهنده‌ها",fontSize=11.sp,color=Color.Gray) }
+                        IconButton(onClick={loadConversations()}) { Icon(Icons.Default.Refresh,"بروزرسانی",tint=Green) }
+                    }
+                    when {
+                        chatBusy -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=Green) }
+                        chatError.isNotBlank() -> BlankState(chatError,"تلاش دوباره") { loadConversations() }
+                        conversations.isEmpty() -> BlankState("هنوز گفت‌وگویی ندارید.","دیدن آگهی‌ها") { tab="خانه" }
+                        else -> LazyColumn(contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                            items(conversations,key={it.id}) { conversation ->
+                                Surface(Modifier.fillMaxWidth().clickable{loadMessages(conversation)},shape=RoundedCornerShape(17.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE8ECE8))) {
+                                    Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                        Box(Modifier.size(48.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center) { Icon(Icons.Default.AccountCircle,null,tint=Green,modifier=Modifier.size(28.dp)) }
+                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                            Text(conversation.title,fontWeight=FontWeight.Bold,color=Dark,fontSize=13.sp,maxLines=1)
+                                            Text("گفت‌وگو با "+conversation.peer,fontSize=11.sp,color=Color.Gray)
+                                        }
+                                        Text("‹",fontSize=25.sp,color=Green)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 tab == "گفتگو" && selectedConversation != null -> Column(Modifier.fillMaxSize().background(Color(0xFFF0F5F2))) {
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=10.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
