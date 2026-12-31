@@ -47,10 +47,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm install --global supabase@2.84.2
+          version="2.84.2"
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+          curl --fail --silent --show-error --location \
+            "https://github.com/supabase/cli/releases/download/v${version}/supabase_linux_amd64.tar.gz" \
+            --output "$tmpdir/supabase.tar.gz"
+          tar -xzf "$tmpdir/supabase.tar.gz" -C "$tmpdir" supabase
+          sudo install -m 0755 "$tmpdir/supabase" /usr/local/bin/supabase
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends postgresql-client gnupg
           supabase --version
+          test "$(supabase --version)" = "2.84.2"
           gpg --version | head -n 1
 
       - name: Import public backup encryption key
