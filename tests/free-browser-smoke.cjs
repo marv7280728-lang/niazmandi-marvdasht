@@ -426,6 +426,7 @@ assert(
     assert(await filterPage.locator("#favoriteFilter").getAttribute("class").then(value => value.includes("active")),
       "Favorites filter did not expose its active state.");
     await filterPage.locator("#favoriteFilter").click();
+    await filterPage.locator('[data-cat-filter="transmission"]').selectOption("");
     assert(await filterPage.locator("#ads .ad").count() === 2,
       "Disabling the favorites filter did not restore the full result set.");
     report.push("Favorites: saved listing filter and active-state toggle passed with isolated local data.");
