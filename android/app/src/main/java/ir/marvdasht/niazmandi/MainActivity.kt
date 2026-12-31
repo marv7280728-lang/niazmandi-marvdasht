@@ -825,7 +825,7 @@ private fun Marketplace(context:Context) {
                         IconButton(onClick={loadConversations()}) { Icon(Icons.Default.Refresh,"بروزرسانی",tint=GoldPrimary) }
                     }
                     when {
-                        chatBusy -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator(style=androidx.compose.ui.text.TextStyle(brush=GoldMetal)) }
+                        chatBusy -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=GoldPrimary) }
                         chatError.isNotBlank() -> BlankState(chatError,"تلاش دوباره") { loadConversations() }
                         conversations.isEmpty() -> BlankState("هنوز گفت‌وگویی ندارید.","دیدن آگهی‌ها") { tab="خانه" }
                         else -> LazyColumn(contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
@@ -856,7 +856,7 @@ private fun Marketplace(context:Context) {
                         IconButton(onClick={loadMessages(selectedConversation!!)}) { Icon(Icons.Default.Refresh,"بروزرسانی پیام‌ها",tint=GoldPrimary) }
                     }
                     if(chatBusy && messages.isEmpty()) {
-                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) { CircularProgressIndicator(style=androidx.compose.ui.text.TextStyle(brush=GoldMetal)) }
+                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=GoldPrimary) }
                     } else {
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=13.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                             items(messages,key={it.id}) { msg ->
@@ -946,7 +946,7 @@ private fun Marketplace(context:Context) {
                 tab == "آگهی‌های من" -> Column(Modifier.fillMaxSize().background(Pale)) {
                     Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal)); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }
                     when {
-                        myAdsLoading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))}
+                        myAdsLoading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=GoldPrimary)}
                         myAdsError.isNotBlank() -> BlankState(myAdsError,"تلاش دوباره"){loadMyAds()}
                         myAds.isEmpty() -> BlankState("هنوز آگهی ثبت نکرده‌اید.","ثبت آگهی"){tab="ثبت آگهی"}
                         else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -985,7 +985,7 @@ private fun Marketplace(context:Context) {
                         IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=GoldPrimary) }
                         Text("بازگشت به خانه",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                     }
-                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),style=androidx.compose.ui.text.TextStyle(brush=GoldMetal)) {
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp)) {
                         Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF2B2110)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.AccountCircle,null,tint=Color.White,modifier=Modifier.size(52.dp))
                             Text("سلام، خوش برگشتی",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
@@ -1047,7 +1047,7 @@ private fun Marketplace(context:Context) {
                         }
                     }
                     item {
-                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),style=androidx.compose.ui.text.TextStyle(brush=GoldMetal)) {
+                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)) {
                             Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF2B2110)))).padding(19.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                 Text("یک آگهی تازه در مرودشت",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
                                 Text("چند قدم ساده تا دیده‌شدن بین همشهری‌ها",fontSize=11.sp,color=Color.White.copy(alpha=.86f))
@@ -1239,7 +1239,7 @@ private fun Marketplace(context:Context) {
                             }
                         }
                         when {
-                            loading -> item { Box(Modifier.fillMaxWidth().height(180.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))} }
+                            loading -> item { Box(Modifier.fillMaxWidth().height(180.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=GoldPrimary)} }
                             error.isNotBlank() -> item { BlankState(error,"تلاش دوباره"){load()} }
                             visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
                             else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})}
