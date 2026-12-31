@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -670,7 +671,7 @@ private fun Marketplace(context:Context) {
                                         Modifier.fillMaxWidth().clickable { filtersExpanded=!filtersExpanded },
                                         verticalAlignment=Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.Tune,null,tint=Green,modifier=Modifier.size(19.dp))
+                                        Icon(Icons.Default.FilterList,null,tint=Green,modifier=Modifier.size(19.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text("فیلترهای پیشرفته",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Dark)
                                         Spacer(Modifier.weight(1f))
