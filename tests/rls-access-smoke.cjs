@@ -52,7 +52,7 @@ function denied(result, label) {
     "ad_messages?select=id&limit=1",
     "ad_conversations?select=id&limit=1",
     "ad_reports?select=id&limit=1",
-    "divar_sync_runs?select=id&limit=1",
+    "divar_sync_runs?select=run_id&limit=1",
     "webpush_subscriptions?select=id&limit=1",
   ]) {
     denied(await get(table), table);
