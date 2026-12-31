@@ -129,15 +129,9 @@ jobs:
           # is still restarting the server; retry the bootstrap query itself.
           # This platform role may be referenced by grants in Supabase dumps.
           for attempt in {1..90}; do
-            if docker exec -i -e PGPASSWORD=postgres marvdasht-restore-db psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
-              >/dev/null 2>&1 <<'SQL' 
-          DO $ BEGIN
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supabase_realtime_admin') THEN
-              CREATE ROLE supabase_realtime_admin NOLOGIN;
-            END IF;
-          END $;
-          SQL
-            then
+            if docker exec -e PGPASSWORD=postgres marvdasht-restore-db psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+              -c "CREATE ROLE supabase_realtime_admin NOLOGIN;" \
+              >/dev/null 2>&1; then
               echo "Isolated PostgreSQL is ready and bootstrap SQL succeeded."
               exit 0
             fi
