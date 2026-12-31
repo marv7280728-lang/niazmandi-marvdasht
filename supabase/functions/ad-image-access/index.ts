@@ -26,16 +26,24 @@ Deno.serve(async (req: Request) => {
     if (!url || !serviceKey) return reply(503, { error: "image_service_unavailable" });
 
     const payload = await req.json().catch(() => ({}));
-    const path = typeof payload.path === "string" ? payload.path : "";
-    const match = path.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/([A-Za-z0-9_-]+\.(?:webp|jpe?g|png))$/i);
-    if (!match) return reply(400, { error: "invalid_image_path" });
+    const batchRequest = Array.isArray(payload.paths);
+    const requested = batchRequest
+      ? payload.paths.filter((value: unknown): value is string => typeof value === "string")
+      : typeof payload.path === "string" ? [payload.path] : [];
+    if (!requested.length || requested.length > 50) return reply(400, { error: "invalid_image_paths" });
+
+    const paths = [...new Set(requested)];
+    const parsed = paths.map((path: string) => ({
+      path,
+      match: path.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/([A-Za-z0-9_-]+\.(?:webp|jpe?g|png))$/i),
+    })).filter((entry: {path:string;match:RegExpMatchArray|null}) => entry.match !== null);
+    if (!parsed.length) return reply(404, { error: "image_not_found" });
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: ad, error: adError } = await admin.from("ads")
-      .select("id, owner_id, status, image_paths").eq("id", match[1]).maybeSingle();
-    if (adError || !ad || !Array.isArray(ad.image_paths) || !ad.image_paths.includes(path)) {
-      return reply(404, { error: "image_not_found" });
-    }
+    const adIds = [...new Set(parsed.map((entry: {path:string;match:RegExpMatchArray|null}) => entry.match![1]))];
+    const { data: ads, error: adsError } = await admin.from("ads")
+      .select("id, owner_id, status, image_paths").in("id", adIds);
+    if (adsError || !ads) return reply(404, { error: "image_not_found" });
 
     let userId: string | null = null;
     let isAdmin = false;
@@ -48,12 +56,27 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const allowed = ad.status === "approved" || (!!userId && ad.owner_id === userId) || isAdmin;
-    if (!allowed) return reply(404, { error: "image_not_found" });
+    const adById = new Map(ads.map((ad: {id:string;owner_id:string|null;status:string;image_paths:unknown}) => [ad.id, ad]));
+    const authorizedPaths = parsed.filter((entry: {path:string;match:RegExpMatchArray|null}) => {
+      const ad = adById.get(entry.match![1]) as {owner_id:string|null;status:string;image_paths:unknown}|undefined;
+      return !!ad && Array.isArray(ad.image_paths) && ad.image_paths.includes(entry.path) &&
+        (ad.status === "approved" || (!!userId && ad.owner_id === userId) || isAdmin);
+    }).map((entry: {path:string}) => entry.path);
+    if (!authorizedPaths.length) return reply(404, { error: "image_not_found" });
 
-    const { data: signed, error: signError } = await admin.storage.from("ad-images").createSignedUrl(path, 3600);
-    if (signError || !signed?.signedUrl) return reply(404, { error: "image_not_found" });
-    return reply(200, { signedUrl: signed.signedUrl, expiresIn: 3600 });
+    const { data: signed, error: signError } = await admin.storage.from("ad-images").createSignedUrls(authorizedPaths, 3600);
+    if (signError || !Array.isArray(signed)) return reply(404, { error: "image_not_found" });
+    const signedUrls = signed.filter((item: {path?:string;signedUrl?:string}) =>
+      typeof item.path === "string" && typeof item.signedUrl === "string"
+    ).map((item: {path:string;signedUrl:string}) => ({ path: item.path, signedUrl: item.signedUrl }));
+    if (!signedUrls.length) return reply(404, { error: "image_not_found" });
+
+    if (!batchRequest) {
+      const single = signedUrls.find((item: {path:string}) => item.path === paths[0]);
+      if (!single) return reply(404, { error: "image_not_found" });
+      return reply(200, { signedUrl: single.signedUrl, expiresIn: 3600 });
+    }
+    return reply(200, { signedUrls, expiresIn: 3600 });
   } catch {
     return reply(400, { error: "invalid_request" });
   }
