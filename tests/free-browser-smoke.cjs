@@ -31,7 +31,7 @@ assert(adFormSource.includes("const MY_ADS_PAGE_SIZE=100;") &&
 assert(adFormSource.includes("async function loadAccountStats()") &&
   adFormSource.includes("for(let offset=0;;offset+=500)") &&
   adFormSource.includes("&offset=\"+offset") &&
-  !adFormSource.includes("&owner_id=eq.\"+encodeURIComponent(uid)+\"&limit=500\"),
+  !adFormSource.includes('&owner_id=eq."+encodeURIComponent(uid)+"&limit=500'),
   "Account dashboard statistics must page through every owned ad instead of silently truncating at 500.");
 assert(adFormSource.includes("const APPROVED_AD_PAGE_SIZE=500;") &&
   adFormSource.includes('&offset="+offset') &&
