@@ -18,13 +18,23 @@ const FIELDS={
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const digits=s=>String(s??"").replace(/[۰-۹٠-٩]/g,c=>{const p="۰۱۲۳۴۵۶۷۸۹".indexOf(c);return String(p<0?"٠١٢٣٤٥٦٧٨٩".indexOf(c):p)});
 const money=n=>n?Number(n).toLocaleString("fa-IR")+" تومان":"توافقی";
+function readLocalJSON(key,fallback){
+ try{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw)}
+ catch(_){try{localStorage.removeItem(key)}catch(__){}return fallback}
+}
+function readLocalArray(key){
+ const value=readLocalJSON(key,[]);
+ if(Array.isArray(value))return value;
+ try{localStorage.removeItem(key)}catch(_){}
+ return [];
+}
 
 /* Shared Persian text helpers used by cards, details, and submission. */
 function formatAdText(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.formatAdText(value):String(value??"").trim()}
 function formattedAdHTML(value){return esc(formatAdText(value)).replace(/\n/g,"<br>")}
 function displayPrice(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.displayPrice(value):(String(value??"").trim()||"توافقی")}
 
-let session=JSON.parse(localStorage.getItem("nm_session")||"null");
+let session=readLocalJSON("nm_session",null);
 const headers={"apikey":SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY)};
 let refreshPromise=null;
 async function refreshSession(){
@@ -110,9 +120,9 @@ async function restorePendingAdSubmission(){
  }catch(error){pendingSubmissionRestoreError=error;console.warn("Pending ad submission restore:",error);return null}
 }
 
-let ads=[],active="همه",sort="new",favorites=new Set(JSON.parse(localStorage.getItem("nm_favorites")||"[]")),photos=[],deferredPrompt=null;
-let compareIds=JSON.parse(localStorage.getItem("nm_compare")||"[]").filter(x=>typeof x==="string").slice(0,3);
-let recentIds=JSON.parse(localStorage.getItem("nm_recent")||"[]").filter(x=>typeof x==="string").slice(0,12),recentOnly=false;
+let ads=[],active="همه",sort="new",favorites=new Set(readLocalArray("nm_favorites").filter(x=>typeof x==="string")),photos=[],deferredPrompt=null;
+let compareIds=readLocalArray("nm_compare").filter(x=>typeof x==="string").slice(0,3);
+let recentIds=readLocalArray("nm_recent").filter(x=>typeof x==="string").slice(0,12),recentOnly=false;
 
 async function authRequest(path,body){const r=await fetch(SB_URL+"/auth/v1/"+path,{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.msg||data.message||data.error_description||"ورود یا ثبت‌نام انجام نشد");return data}
 function saveSession(data){if(data?.access_token){session=data;localStorage.setItem("nm_session",JSON.stringify(data));}else if(data===null){const previousToken=session?.access_token;if(previousToken)detachPushSubscription(previousToken);session=null;localStorage.removeItem("nm_session")}updateAccountUI()}
@@ -453,7 +463,7 @@ pendingSubmissionRestorePromise=restorePendingAdSubmission();
 
 // Advanced marketplace UX (free tier).
 let categoryFilterValues={};
-let savedSearches=JSON.parse(localStorage.getItem("nm_saved_searches")||"[]");
+let savedSearches=readLocalArray("nm_saved_searches");
 let activeConversation=null;
 let activeChatAdTitle="";
 let inboxRows=[];
