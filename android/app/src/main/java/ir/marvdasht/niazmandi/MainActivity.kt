@@ -1706,7 +1706,7 @@ private fun ListingSkeletons(){
 
 @Composable
 private fun BlankState(text:String,action:String,onAction:()->Unit){
-    Box(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=28.dp),contentAlignment=Alignment.Center){
+    Box(Modifier.fillMaxWidth().heightIn(min=250.dp).padding(horizontal=20.dp,vertical=28.dp),contentAlignment=Alignment.Center){
         Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(23.dp),color=SurfaceBlack,border=BorderStroke(1.dp,BorderGold),shadowElevation=3.dp){
             Column(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=25.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(11.dp)){
                 Box(Modifier.size(58.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center){
