@@ -99,8 +99,8 @@ assert(
     assert(await desktop.locator("#main-content").evaluate(el => document.activeElement === el), "Activating the skip link did not move focus to main content.");
     report.push("Keyboard accessibility: first-tab skip link moves focus to main content.");
     await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
-    assert(shellHtml.includes("app.css?v=20261231-modal-scroll-lock1") &&
-      shellHtml.includes("app.js?v=20261231-modal-scroll-lock1"),
+    assert(shellHtml.includes("app.css?v=20261231-mobile-touch-scroll-lock2") &&
+      shellHtml.includes("app.js?v=20261231-mobile-touch-scroll-lock2"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -921,6 +921,30 @@ assert(
     const pageScrollBeforeModalWheel=await authPage.evaluate(()=>window.scrollY);
     assert(await authPage.locator("body").evaluate(el=>getComputedStyle(el).position)==="fixed",
       "Opening an account modal did not lock the background document.");
+    const touchBackdropResult=await authPage.evaluate(()=>{
+      const modal=document.querySelector("#accountModal");
+      const makeTouch=(target,y)=>new Touch({identifier:77,target,clientX:20,clientY:y});
+      const start=makeTouch(modal,420);
+      modal.dispatchEvent(new TouchEvent("touchstart",{bubbles:true,cancelable:true,touches:[start],targetTouches:[start],changedTouches:[start]}));
+      const moved=makeTouch(modal,350);
+      const move=new TouchEvent("touchmove",{bubbles:true,cancelable:true,touches:[moved],targetTouches:[moved],changedTouches:[moved]});
+      modal.dispatchEvent(move);
+      return move.defaultPrevented;
+    });
+    assert(touchBackdropResult,"A finger swipe on the modal backdrop was not prevented.");
+    const touchSheetResult=await authPage.evaluate(()=>{
+      const sheet=document.querySelector("#accountModal .account-sheet");
+      sheet.scrollTop=100;
+      const makeTouch=(target,y)=>new Touch({identifier:78,target,clientX:200,clientY:y});
+      const start=makeTouch(sheet,420);
+      sheet.dispatchEvent(new TouchEvent("touchstart",{bubbles:true,cancelable:true,touches:[start],targetTouches:[start],changedTouches:[start]}));
+      const moved=makeTouch(sheet,380);
+      const move=new TouchEvent("touchmove",{bubbles:true,cancelable:true,touches:[moved],targetTouches:[moved],changedTouches:[moved]});
+      sheet.dispatchEvent(move);
+      return {prevented:move.defaultPrevented,scrollTop:sheet.scrollTop};
+    });
+    assert(!touchSheetResult.prevented && touchSheetResult.scrollTop===100,
+      "A finger swipe inside the account sheet was incorrectly blocked.");
     await authPage.mouse.move(12,28);
     await authPage.mouse.wheel(0,520);
     await authPage.waitForTimeout(120);
