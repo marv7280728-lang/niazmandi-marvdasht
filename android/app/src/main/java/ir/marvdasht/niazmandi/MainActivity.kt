@@ -1155,7 +1155,7 @@ private fun Marketplace(context:Context) {
                             Surface(
                                 Modifier.fillMaxWidth().padding(horizontal=16.dp),
                                 shape=RoundedCornerShape(18.dp),
-                                color=Color.White,
+                                color=SurfaceRaised,
                                 border=BorderStroke(1.dp,BorderGold)
                             ) {
                                 Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
