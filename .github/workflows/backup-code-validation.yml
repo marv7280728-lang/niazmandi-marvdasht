@@ -82,6 +82,8 @@ jobs:
           grep -q '^      GITHUB_TOKEN:' .github/workflows/supabase-offsite-backup.yml
           grep -q '2 GiB' scripts/backup_supabase_offsite.py
           grep -q 'Unexpected Storage bucket' scripts/backup_supabase_offsite.py
+          grep -q 'must remain private' scripts/backup_supabase_offsite.py
+          grep -q 'storage_bucket_public' scripts/backup_supabase_offsite.py
           grep -q 'GITHUB_STEP_SUMMARY' scripts/backup_supabase_offsite.py
       - name: Ensure backup workflow cannot run on untrusted PR code
         run: |
