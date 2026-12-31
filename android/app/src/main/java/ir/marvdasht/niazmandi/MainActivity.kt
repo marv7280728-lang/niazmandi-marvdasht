@@ -75,7 +75,7 @@ private val Mint = Color(0xFFE4F3EF)
 private val Amber = Color(0xFFFFB65C)
 private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
-private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val detailsJson:String, val contactConsent:Boolean, val source:String, val sourceSyncManaged:Boolean, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl))
+private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val detailsJson:String, val contactConsent:Boolean, val source:String, val sourceSyncManaged:Boolean, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl), val imagePaths:List<String> = emptyList())
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String)
@@ -205,14 +205,13 @@ private fun readAds(raw:String):List<Ad> {
             if (v.isBlank() || v == "null") null else k + ": " + v
         }.joinToString(" • ")
         val paths=o.optJSONArray("image_paths")
-        val imageUrls=if(paths!=null) (0 until paths.length()).mapNotNull { index ->
+        val imagePaths=if(paths!=null) (0 until paths.length()).mapNotNull { index ->
             val path=paths.optString(index)
-            if(path.isBlank() || path=="null") null else API+"/storage/v1/object/public/ad-images/"+path
+            if(path.isBlank() || path=="null") null else path
         } else emptyList()
-        val imageUrl=imageUrls.firstOrNull() ?: ""
         Ad(o.optString("id"), o.optString("title","آگهی بدون عنوان"), o.optString("category","سایر"),
             o.optString("price","توافقی"), o.optString("area","مرودشت"), o.optString("description",""),
-            o.optString("seller",""), o.optString("phone",""), details, d?.toString() ?: "{}", o.optBoolean("contact_consent",false), o.optString("source","owner"), o.optBoolean("source_sync_managed",false), o.optString("status","approved"),o.optString("owner_id",""),imageUrl,imageUrls)
+            o.optString("seller",""), o.optString("phone",""), details, d?.toString() ?: "{}", o.optBoolean("contact_consent",false), o.optString("source","owner"), o.optBoolean("source_sync_managed",false), o.optString("status","approved"),o.optString("owner_id",""),"",emptyList(),imagePaths)
     }
 }
 
@@ -253,6 +252,28 @@ private fun loadSessionJson(context:Context):String? {
     val legacy=prefs.getString("session",null)
     if(!legacy.isNullOrBlank()){saveSession(context,legacy);return legacy}
     return null
+}
+
+private fun resolveAdImages(context:Context,items:List<Ad>,token:String?=null):List<Ad> {
+    val paths=items.flatMap{it.imagePaths}.distinct()
+    if(paths.isEmpty())return items
+    val signed=mutableMapOf<String,String>()
+    paths.chunked(50).forEach { batch ->
+        try {
+            val raw=api(context,"/functions/v1/ad-image-access","POST",JSONObject().put("paths",JSONArray(batch)).toString(),token)
+            val rows=JSONObject(raw).optJSONArray("signedUrls") ?: JSONArray()
+            for(index in 0 until rows.length()) {
+                val row=rows.optJSONObject(index) ?: continue
+                val path=row.optString("path")
+                val url=row.optString("signedUrl")
+                if(path.isNotBlank() && url.startsWith("https://"))signed[path]=url
+            }
+        } catch (_:Exception) { }
+    }
+    return items.map { ad ->
+        val urls=ad.imagePaths.mapNotNull{signed[it]}
+        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls)
+    }
 }
 
 private fun saved(context:Context):Session? {
@@ -351,7 +372,7 @@ private fun Marketplace(context:Context) {
         loading = true; error = ""
         pool.execute {
             try {
-                val result = readAds(api(context,"/rest/v1/ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit=200"))
+                val result = resolveAdImages(context,readAds(api(context,"/rest/v1/ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit=200")))
                 (context as ComponentActivity).runOnUiThread { ads = result; loading = false }
             } catch (e:Exception) {
                 (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false }
@@ -421,7 +442,7 @@ private fun Marketplace(context:Context) {
         myAdsLoading=true; myAdsError=""
         pool.execute {
             try {
-                val result=readAds(api(context,"/rest/v1/ads?select=*&owner_id=eq."+Uri.encode(current.userId)+"&order=created_at.desc&limit=100",token=current.access))
+                val result=resolveAdImages(context,readAds(api(context,"/rest/v1/ads?select=*&owner_id=eq."+Uri.encode(current.userId)+"&order=created_at.desc&limit=100",token=current.access)),current.access)
                 (context as ComponentActivity).runOnUiThread { myAds=result; myAdsLoading=false }
             } catch(e:Exception) {
                 (context as ComponentActivity).runOnUiThread { myAdsError=e.message ?: "دریافت آگهی‌ها ناموفق بود"; myAdsLoading=false }
