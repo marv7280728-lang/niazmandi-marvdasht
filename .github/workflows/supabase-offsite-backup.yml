@@ -106,19 +106,28 @@ jobs:
           print("Session Pooler authentication passed: " + result.stdout.strip())
           PY
 
-      - name: Start isolated local Supabase database for restore test
+      - name: Start isolated PostgreSQL container for restore test
         shell: bash
         run: |
           set -euo pipefail
-          # ECR's anonymous pull quota can be exhausted on hosted runners.
-          # Pull the identical pinned Supabase Postgres image from Docker Hub,
-          # then alias it to the ECR name expected by Supabase CLI.
+          # Restore validation needs PostgreSQL, not the full local Supabase
+          # stack. Starting one pinned database container avoids pulling
+          # unrelated services (Realtime, Studio, Kong, etc.) and their quotas.
           postgres_tag="17.6.1.095"
           docker pull --platform linux/amd64 "supabase/postgres:${postgres_tag}"
-          docker tag "supabase/postgres:${postgres_tag}" "public.ecr.aws/supabase/postgres:${postgres_tag}"
-          mkdir -p "$RUNNER_TEMP/marvdasht-restore-check"
-          supabase init --workdir "$RUNNER_TEMP/marvdasht-restore-check"
-          supabase db start --workdir "$RUNNER_TEMP/marvdasht-restore-check"
+          docker run --detach --name marvdasht-restore-db --platform linux/amd64 \
+            --restart=no -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=postgres \
+            -p 127.0.0.1:54322:5432 "supabase/postgres:${postgres_tag}"
+          for attempt in {1..60}; do
+            if docker exec marvdasht-restore-db pg_isready -U postgres -d postgres >/dev/null 2>&1; then
+              echo "Isolated PostgreSQL is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs marvdasht-restore-db || true
+          echo "::error::Isolated PostgreSQL did not become ready."
+          exit 1
 
       - name: Dump, restore-test, encrypt, upload, verify and rotate
         env:
@@ -130,11 +139,9 @@ jobs:
           export DO_NOT_TRACK=1
           python3 scripts/backup_supabase_offsite.py
 
-      - name: Stop isolated local database and remove temporary files
+      - name: Stop isolated PostgreSQL container and remove temporary files
         if: always()
         shell: bash
         run: |
-          if [[ -d "$RUNNER_TEMP/marvdasht-restore-check" ]]; then
-            supabase stop --workdir "$RUNNER_TEMP/marvdasht-restore-check" --no-backup || true
-          fi
+          docker rm --force marvdasht-restore-db >/dev/null 2>&1 || true
           rm -rf "$RUNNER_TEMP/marvdasht-restore-check"
