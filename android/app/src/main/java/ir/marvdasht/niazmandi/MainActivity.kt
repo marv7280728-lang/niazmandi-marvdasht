@@ -72,8 +72,8 @@ private data class ChatMessage(val id:String,val senderId:String,val body:String
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(14,89,68)
-        window.navigationBarColor = android.graphics.Color.rgb(14,89,68)
+        window.statusBarColor = android.graphics.Color.rgb(7,92,88)
+        window.navigationBarColor = android.graphics.Color.rgb(7,92,88)
         setContent { Marketplace(this) }
     }
 }
@@ -333,9 +333,17 @@ private fun Marketplace(context:Context) {
                 }, { startConversation(detail!!) }, {
                     reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
                 })
-                tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.Center) {
-                    Text("حساب کاربری", fontSize=25.sp, fontWeight=FontWeight.ExtraBold, color=Green)
-                    Text("برای ثبت آگهی وارد حساب شوید.", color=Color.Gray)
+                tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().background(Pale).padding(22.dp), verticalArrangement=Arrangement.Center) {
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(25.dp),color=Green) {
+                        Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF36A18B)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                            Text("م",fontSize=38.sp,fontWeight=FontWeight.Black,color=Color.White)
+                            Text("به جمع همشهری‌ها خوش اومدی",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
+                            Text("وارد شو تا آگهی ثبت کنی، پیام بدی و آگهی‌ها رو ذخیره کنی.",fontSize=12.sp,color=Color.White.copy(alpha=.85f),lineHeight=20.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Text("حساب کاربری", fontSize=22.sp, fontWeight=FontWeight.ExtraBold, color=Dark)
+                    Text("با ایمیل خودت وارد شو یا یک حساب رایگان بساز.", fontSize=12.sp,color=Color.Gray)
                     Spacer(Modifier.height(16.dp))
                     OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("ایمیل")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
                     Spacer(Modifier.height(8.dp))
@@ -399,11 +407,22 @@ private fun Marketplace(context:Context) {
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }
                     when { myAdsLoading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}; myAdsError.isNotBlank() -> BlankState(myAdsError,"تلاش دوباره"){loadMyAds()}; myAds.isEmpty() -> BlankState("هنوز آگهی ثبت نکرده‌اید.","ثبت آگهی"){tab="ثبت آگهی"}; else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){ items(myAds,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})} } }
                 }
-                tab == "حساب" -> Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.AccountCircle,null,tint=Green,modifier=Modifier.size(70.dp))
-                    Text("حساب کاربری",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Green)
-                    Text(session!!.email,color=Color.Gray)
-                    Button(onClick={context.getSharedPreferences("native_account",0).edit().clear().apply();session=null}){Text("خروج از حساب")}
+                tab == "حساب" -> Column(Modifier.fillMaxSize().background(Pale).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=Green) {
+                        Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF36A18B)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.AccountCircle,null,tint=Color.White,modifier=Modifier.size(52.dp))
+                            Text("سلام، خوش برگشتی",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
+                            Text(session!!.email,fontSize=12.sp,color=Color.White.copy(alpha=.85f))
+                        }
+                    }
+                    Text("حساب و فعالیت‌ها",fontSize=17.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                    listOf("آگهی‌های من","پیام‌ها","علاقه‌مندی‌ها").forEach { label ->
+                        Surface(Modifier.fillMaxWidth().clickable { when(label){"آگهی‌های من"->{tab=label;loadMyAds()};"پیام‌ها"->{tab=label;loadConversations()};else->tab="علاقه‌مندی"} },shape=RoundedCornerShape(16.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE7ECE7))) {
+                            Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) { Text(label,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink);Text("←",color=Green,fontSize=18.sp) }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    OutlinedButton(onClick={context.getSharedPreferences("native_account",0).edit().clear().apply();session=null},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("خروج از حساب")}
                 }
                 tab == "ثبت آگهی" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
                     Text("برای ثبت آگهی، ابتدا وارد حساب شوید.",fontWeight=FontWeight.Bold)
