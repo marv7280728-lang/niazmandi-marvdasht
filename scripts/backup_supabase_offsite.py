@@ -213,9 +213,9 @@ def main():
         root=pathlib.Path(temp); stage=root/"payload"; db=stage/"database"; images=stage/"storage"/BUCKET
         db.mkdir(parents=True); images.mkdir(parents=True)
         dump_cmds=[
-          ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"roles.sql"),"--role-only"],
-          ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"schema.sql")],
-          ["supabase","db","dump",f"--remote={dburl}","-f",str(db/"data.sql"),"--data-only","--use-copy","-x","storage.buckets_vectors","-x","storage.vector_indexes"]]
+          ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"roles.sql"),"--role-only"],
+          ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"schema.sql")],
+          ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"data.sql"),"--data-only","--use-copy","-x","storage.buckets_vectors","-x","storage.vector_indexes"]]
         dump_labels = ["database roles dump", "database schema dump", "database data dump"]
         for label, cmd in zip(dump_labels, dump_cmds):
             print("Starting " + label + ".", flush=True)
