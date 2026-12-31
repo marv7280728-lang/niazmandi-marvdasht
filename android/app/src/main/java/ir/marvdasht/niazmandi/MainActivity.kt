@@ -836,7 +836,7 @@ private fun Marketplace(context:Context) {
                         IconButton(onClick={loadConversations()}) { Icon(Icons.Default.Refresh,"بروزرسانی",tint=GoldPrimary) }
                     }
                     when {
-                        chatBusy -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=GoldPrimary) }
+                        chatBusy -> PremiumLoadingState("در حال دریافت گفت‌وگوها…",Modifier.fillMaxSize())
                         chatError.isNotBlank() -> BlankState(chatError,"تلاش دوباره") { loadConversations() }
                         conversations.isEmpty() -> BlankState("هنوز گفت‌وگویی ندارید.","دیدن آگهی‌ها") { tab="خانه" }
                         else -> LazyColumn(contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
@@ -867,7 +867,7 @@ private fun Marketplace(context:Context) {
                         IconButton(onClick={loadMessages(selectedConversation!!)}) { Icon(Icons.Default.Refresh,"بروزرسانی پیام‌ها",tint=GoldPrimary) }
                     }
                     if(chatBusy && messages.isEmpty()) {
-                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=GoldPrimary) }
+                        PremiumLoadingState("در حال دریافت پیام‌ها…",Modifier.weight(1f).fillMaxWidth())
                     } else {
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=13.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                             items(messages,key={it.id}) { msg ->
@@ -957,7 +957,7 @@ private fun Marketplace(context:Context) {
                 tab == "آگهی‌های من" -> Column(Modifier.fillMaxSize().background(Pale)) {
                     Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal)); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }
                     when {
-                        myAdsLoading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=GoldPrimary)}
+                        myAdsLoading -> PremiumLoadingState("در حال دریافت آگهی‌های شما…",Modifier.fillMaxSize())
                         myAdsError.isNotBlank() -> BlankState(myAdsError,"تلاش دوباره"){loadMyAds()}
                         myAds.isEmpty() -> BlankState("هنوز آگهی ثبت نکرده‌اید.","ثبت آگهی"){tab="ثبت آگهی"}
                         else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -1654,6 +1654,23 @@ private fun PremiumNavItem(label:String,icon:androidx.compose.ui.graphics.vector
         Icon(icon,contentDescription=label,tint=if(selected)GoldLight else Ink.copy(alpha=.72f),modifier=Modifier.size(if(selected)24.dp else 22.dp))
         Spacer(Modifier.height(3.dp))
         Text(label,fontSize=9.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=if(selected)GoldLight else Ink.copy(alpha=.72f))
+    }
+}
+
+@Composable
+private fun PremiumLoadingState(label:String,modifier:Modifier=Modifier){
+    Column(
+        modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,
+        verticalArrangement=Arrangement.Center
+    ) {
+        Box(Modifier.size(58.dp).border(1.5.dp,GoldMetal,CircleShape).padding(10.dp),contentAlignment=Alignment.Center) {
+            CircularProgressIndicator(Modifier.size(28.dp),color=GoldPrimary,trackColor=SurfaceRaised,strokeWidth=2.5.dp)
+        }
+        Spacer(Modifier.height(13.dp))
+        Text(label,fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=Ink)
+        Spacer(Modifier.height(6.dp))
+        Text("لطفاً چند لحظه صبر کن",fontSize=10.sp,color=Ink.copy(alpha=.62f))
     }
 }
 
