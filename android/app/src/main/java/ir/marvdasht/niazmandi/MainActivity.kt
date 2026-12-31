@@ -202,7 +202,7 @@ private fun Marketplace(context:Context) {
                                     .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
                                     .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
                                     .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon","📦")
-                                    .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",java.time.Instant.now().toString())
+                                    .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).format(java.util.Date()))
                                     .put("p_idempotency_key",java.util.UUID.randomUUID().toString())
                                 api("/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
                                 (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی برای بررسی مدیر ارسال شد.";title="";price="";description="";load()}
