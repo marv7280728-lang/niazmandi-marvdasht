@@ -100,7 +100,7 @@ assert(
     report.push("Keyboard accessibility: first-tab skip link moves focus to main content.");
     await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert(shellHtml.includes("app.css?v=20261231-skip-link1") &&
-      shellHtml.includes("app.js?v=20261230-myads-pages1"),
+      shellHtml.includes("app.js?v=20261231-private-images1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
