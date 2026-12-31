@@ -79,9 +79,9 @@ private data class Ad(val id:String, val title:String, val category:String, val 
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String)
-private data class DetailFieldSpec(val label:String,val kind:String="text",val options:List<String> = emptyList())
+internal data class DetailFieldSpec(val label:String,val kind:String="text",val options:List<String> = emptyList())
 
-private fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(category) {
+internal fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(category) {
     "املاک" -> listOf(DetailFieldSpec("نوع معامله","select",listOf("فروش","رهن و اجاره","رهن کامل","اجاره")),DetailFieldSpec("نوع ملک","select",listOf("آپارتمان","خانه ویلایی","زمین","مغازه","باغ","باغچه","سوله","دفتر کار")),DetailFieldSpec("متراژ (متر مربع)","number"),DetailFieldSpec("تعداد اتاق","select",listOf("بدون اتاق","۱","۲","۳","۴","۵ یا بیشتر")),DetailFieldSpec("سن بنا","select",listOf("نوساز","۱ تا ۵ سال","۶ تا ۱۰ سال","۱۱ تا ۲۰ سال","بیش از ۲۰ سال")),DetailFieldSpec("طبقه"))
     "خودرو و موتور" -> listOf(DetailFieldSpec("برند خودرو"),DetailFieldSpec("مدل خودرو"),DetailFieldSpec("سال ساخت","number"),DetailFieldSpec("کارکرد (کیلومتر)","number"),DetailFieldSpec("گیربکس","select",listOf("دنده‌ای","اتوماتیک","CVT")),DetailFieldSpec("وضعیت بدنه","select",listOf("سالم و بی‌رنگ","یک لکه رنگ","چند لکه رنگ","تمام‌رنگ","تصادفی")),DetailFieldSpec("نوع سوخت","select",listOf("بنزینی","دوگانه‌سوز","گازسوز","هیبریدی","برقی")))
     "استخدام" -> listOf(DetailFieldSpec("عنوان شغلی"),DetailFieldSpec("نوع همکاری","select",listOf("تمام‌وقت","پاره‌وقت","پروژه‌ای","دورکاری")),DetailFieldSpec("حقوق ماهانه (تومان)"),DetailFieldSpec("سابقه موردنیاز","select",listOf("بدون سابقه","کمتر از ۲ سال","۲ تا ۵ سال","بیش از ۵ سال")))
@@ -166,7 +166,7 @@ private fun compressPhoto(context:Context, uri:Uri):ByteArray {
 // Explicit marker used by repository integrity checks to distinguish the Compose APK from legacy web wrappers.
 private fun isNativeApp(): Boolean = true
 
-private fun normalizeSearch(value:String):String = value
+internal fun normalizeSearch(value:String):String = value
     .map { ch -> when(ch) {
         in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
         in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
@@ -177,7 +177,7 @@ private fun normalizeSearch(value:String):String = value
     .replace(Regex("[\\u064B-\\u065F\\u0670]"),"")
     .replace(Regex("\\s+")," ").trim().lowercase()
 
-private fun parseToman(value:String):Long? {
+internal fun parseToman(value:String):Long? {
     val digits=normalizeSearch(value).replace(",","").replace("٬","")
         .replace("تومان","").filter { it.isDigit() }
     return digits.toLongOrNull()
