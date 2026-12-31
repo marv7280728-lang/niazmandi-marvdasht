@@ -24,8 +24,8 @@ def restore_compatible_schema(source, target):
     servers emit pg_attver metadata that older 17.x restore images reject.
     """
     statement = re.compile(
-        r"^(ALTER\\s+(?:TABLE|FOREIGN TABLE|MATERIALIZED VIEW)\\b.*?"
-        r"\\bALTER\\s+COLUMN\\b.*?\\bSET\\s+\\()(.*)(\\);)\\s*$",
+        r"^(ALTER\s+(?:TABLE|FOREIGN TABLE|MATERIALIZED VIEW)\b.*?"
+        r"\bALTER\s+COLUMN\b.*?\bSET\s+\()(.*)(\);)\s*$",
         re.IGNORECASE,
     )
     removed = 0
@@ -33,18 +33,18 @@ def restore_compatible_schema(source, target):
         target, "w", encoding="utf-8"
     ) as dst:
         for line in src:
-            match = statement.match(line.rstrip("\\r\\n"))
-            if not match or not re.search(r"(?i)\\bpg_attver\\s*=", match.group(2)):
+            match = statement.match(line.rstrip("\r\n"))
+            if not match or not re.search(r"(?i)\bpg_attver\s*=", match.group(2)):
                 dst.write(line)
                 continue
             options = re.sub(
-                r"(?i)(^|,\\s*)pg_attver\\s*=\\s*-?\\d+\\s*(?=,|$)",
+                r"(?i)(^|,\s*)pg_attver\s*=\s*-?\d+\s*(?=,|$)",
                 "",
                 match.group(2),
             ).strip().strip(",").strip()
             removed += 1
             if options:
-                dst.write(match.group(1) + options + match.group(3) + "\\n")
+                dst.write(match.group(1) + options + match.group(3) + "\n")
             # If pg_attver was the only option, omit this metadata-only ALTER.
     return removed
 
