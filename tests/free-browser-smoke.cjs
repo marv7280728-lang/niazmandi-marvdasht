@@ -68,7 +68,7 @@ assert(adFormSource.includes('rpc/submit_ad_guarded'), "Ad form does not use the
 assert(adFormSource.includes("p_form_started_at:d.form_started_at"), "Ad form start timestamp is not sent to the server.");
 assert(adFormSource.includes('if(!session?.access_token){') && adFormSource.includes('برای ثبت آگهی حساب لازم است'), "Guest ad submission must be redirected to account signup/login before any RPC call.");
 const authMigrationSource = fs.readFileSync(path.join(process.cwd(), "supabase/migrations/20261231_authenticated_ad_posting.sql"), "utf8");
-assert(authMigrationSource.includes("before insert on public.ads") && authMigrationSource.includes("if auth.uid() is null") && authMigrationSource.includes("from public, anon"), "Database must reject anonymous ad inserts and revoke anonymous submission RPC access.");
+assert(authMigrationSource.includes("before insert on public.ads") && authMigrationSource.includes("if auth.uid() is null") && authMigrationSource.includes("is_anonymous") && authMigrationSource.includes("from public, anon"), "Database must reject anonymous ad inserts and revoke anonymous submission RPC access.");
 assert(adFormHtml.includes('name="company_site"'), "Ad form honeypot field is missing.");
 assert(adFormHtml.includes('id="postStartedAt"'), "Ad form start timestamp field is missing.");
 
