@@ -362,7 +362,7 @@ private fun Marketplace(context:Context) {
                 }
             } catch(e:Exception) {
                 (context as ComponentActivity).runOnUiThread {
-                    busy=false;soldConfirmation=null
+                    busy=false
                     message="تغییر وضعیت انجام نشد: "+(e.message ?: "خطای ارتباط")
                 }
             }
@@ -396,7 +396,12 @@ private fun Marketplace(context:Context) {
                 AlertDialog(
                     onDismissRequest={soldConfirmation=null},
                     title={Text("تأیید وضعیت آگهی")},
-                    text={Text("«"+target.title+"» به‌عنوان فروخته‌شده علامت‌گذاری شود؟")},
+                    text={
+                        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text("«"+target.title+"» به‌عنوان فروخته‌شده علامت‌گذاری شود؟")
+                            if(message.isNotBlank()) Text(message,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
+                        }
+                    },
                     confirmButton={TextButton(onClick={markMineSold(target)},enabled=!busy){Text(if(busy)"در حال ثبت…" else "بله، فروخته شد",color=Green)}},
                     dismissButton={TextButton(onClick={soldConfirmation=null}){Text("انصراف")}}
                 )
