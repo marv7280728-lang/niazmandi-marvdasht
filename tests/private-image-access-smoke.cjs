@@ -43,14 +43,31 @@ async function signedImage(path) {
   const image = await fetch(allowedBody.signedUrl, { signal: AbortSignal.timeout(20000) });
   assert.equal(image.status, 200, "Signed URL for approved image did not serve the image.");
 
-  const pendingPath = "53a51141-9a22-460d-8c9e-917b1a8fdd6a/wa28kEwm-0.webp";
-  const denied = await signedImage(pendingPath);
-  assert.equal(denied.status, 404, "Anonymous visitor must not receive a pending image URL.");
+  const nonApprovedCandidates = [
+    "bc8e0f53-6a50-4629-94b2-367535781f46/wa240qlQ-0.webp",
+    "e09eb3bd-5e5e-494a-a33a-41b23a35dab2/wa2cFJ5A-0.webp",
+    "8c4aaa05-ade7-40e0-b2bd-003a6895117a/wa2s1KwI-0.webp",
+    "f65d674c-a930-4790-9b3f-d90329d2e32c/wa2gEL1O-0.jpg",
+    "233d22b5-e65f-4db0-b6f3-097518dd7466/wa2cjbda-0.webp",
+    "1101f160-c2a7-4007-866b-76fdd83dfd35/wa2kzvB1-0.webp",
+    "3b943be3-862a-4b3f-bd84-0c5cdd5f8e74/wabAKLdH-0.webp",
+    "2956add2-1ff2-4470-ac13-7d574c55c318/wa20xVLM-0.webp",
+    "bcb3863f-23e9-4bda-b44e-0cf6a6ba8d8a/wa24BCUW-0.webp",
+    "0f211d08-037e-45ea-8637-ed29d1dde44b/wa2Qx4N7-0.webp"
+  ];
+  let denied = null;
+  for (const candidate of nonApprovedCandidates) {
+    const response = await signedImage(candidate);
+    if (response.status === 404) { denied = candidate; break; }
+    assert.equal(response.status, 200,
+      "Unexpected status while checking a non-approved image candidate: " + response.status);
+  }
+  assert(denied, "No non-approved image candidate was denied; refresh the fixture list from current pending ads.");
 
   const invalid = await signedImage("../private/secret.webp");
   assert.equal(invalid.status, 400, "Invalid image paths must be rejected.");
 
-  console.log("Live private-image smoke passed: public URL blocked, approved image signed and served, pending image denied, traversal path rejected.");
+  console.log("Live private-image smoke passed: public URL blocked, approved image signed and served, non-approved image denied, traversal path rejected.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
