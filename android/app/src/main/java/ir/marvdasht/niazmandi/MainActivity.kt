@@ -76,6 +76,18 @@ private fun api(path:String, method:String="GET", body:String?=null, token:Strin
     return text
 }
 
+private fun categoryIcon(category:String):String = when(category) {
+    "املاک" -> "🏠"
+    "خودرو و موتور" -> "🚗"
+    "استخدام" -> "💼"
+    "خانه و زندگی" -> "🛋️"
+    "موبایل و دیجیتال" -> "📱"
+    "خدمات" -> "🧰"
+    "کشاورزی" -> "🌱"
+    "خرید و فروش" -> "🛍️"
+    else -> "📦"
+}
+
 private fun readAds(raw:String):List<Ad> {
     val a = JSONArray(raw)
     return (0 until a.length()).map { i ->
@@ -186,7 +198,7 @@ private fun Marketplace(context:Context) {
                     item { Text("ثبت آگهی رایگان",fontSize=24.sp,fontWeight=FontWeight.ExtraBold,color=Green) }
                     item { OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")}) }
                     item { Text("دسته‌بندی") }
-                    item { CategoryChips(postCategory,{postCategory=it}) }
+                    item { CategoryChips(postCategory,{postCategory=it},Cats.drop(1)) }
                     item { OutlinedTextField(price,{price=it},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number)) }
                     item { OutlinedTextField(area,{area=it},Modifier.fillMaxWidth(),label={Text("محدوده")}) }
                     item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")}) }
@@ -202,7 +214,7 @@ private fun Marketplace(context:Context) {
                                 val p=JSONObject().put("p_title",title.trim()).put("p_category",postCategory)
                                     .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
                                     .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
-                                    .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon","📦")
+                                    .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon",categoryIcon(postCategory))
                                     .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
                                     .put("p_idempotency_key",java.util.UUID.randomUUID().toString())
                                 api("/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
@@ -245,9 +257,9 @@ private fun Marketplace(context:Context) {
 }
 
 @Composable
-private fun CategoryChips(selected:String,onSelect:(String)->Unit){
+private fun CategoryChips(selected:String,onSelect:(String)->Unit,options:List<String> = Cats){
     LazyRow(contentPadding=PaddingValues(horizontal=12.dp,vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        items(Cats){c->FilterChip(selected==c,{onSelect(c)},label={Text(c,fontSize=11.sp)})}
+        items(options){c->FilterChip(selected==c,{onSelect(c)},label={Text(c,fontSize=11.sp)})}
     }
 }
 
