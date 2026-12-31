@@ -967,7 +967,6 @@ assert(
       "Account modal must render above the mobile bottom navigation.");
     await authPage.locator('#accountForm [name="email"]').fill("qa-signup@example.invalid");
     await authPage.locator('#accountForm [name="password"]').fill("short1");
-    await authPage.locator('#accountForm [name="mode"]').selectOption("signup");
     await authPage.locator("#accountSubmit").click();
     assert(authRequests.length === 0,
       "A password shorter than eight characters reached the Auth endpoint.");
