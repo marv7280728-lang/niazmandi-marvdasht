@@ -46,6 +46,48 @@ def dump_managed_schema_sections(dburl, env, db_dir):
             raise RuntimeError("Managed " + section + " schema dump was empty")
         print("Completed managed auth/storage " + section + " dump.", flush=True)
 
+def dump_application_schema_sections(dburl, env, output_dir, schema_dump):
+    """Split the app schemas into pre/post-data sections for dependency-safe restore."""
+    schema_text = schema_dump.read_text(encoding="utf-8", errors="replace")
+    schemas = sorted(set(re.findall(
+        r"^-- Name: [^\n]+; Type: [^\n]+; Schema: ([^;]+); Owner:",
+        schema_text, re.MULTILINE
+    )))
+    schemas = [name for name in schemas if name not in ("-", "auth", "storage")]
+    if not schemas:
+        raise RuntimeError("Could not identify application schemas in the standard schema dump")
+    parsed = urllib.parse.urlsplit(dburl)
+    remote_env = env.copy()
+    remote_env["PGPASSWORD"] = urllib.parse.unquote(parsed.password or "")
+    remote_env["PGSSLMODE"] = "require"
+    host = parsed.hostname
+    port = parsed.port or 5432
+    username = urllib.parse.unquote(parsed.username or "")
+    database = parsed.path.lstrip("/") or "postgres"
+    outputs = []
+    for section in ("pre-data", "post-data"):
+        target = output_dir / ("application-schema-" + section + ".sql")
+        command = [
+            "docker", "exec", "-e", "PGPASSWORD", "-e", "PGSSLMODE",
+            "marvdasht-restore-db", "pg_dump",
+            "-h", host, "-p", str(port), "-U", username, "-d", database,
+        ]
+        for schema in schemas:
+            command.append("--schema=" + schema)
+        command.extend(["--schema-only", "--section=" + section, "--no-owner", "--no-acl"])
+        with target.open("wb") as output:
+            result = subprocess.run(command, env=remote_env, stdout=output, stderr=subprocess.PIPE)
+        if result.returncode:
+            diagnostic = (result.stderr or b"").decode("utf-8", "replace")
+            safe = " | ".join(diagnostic.splitlines()[-5:])[:1500]
+            raise RuntimeError("Application " + section + " schema dump failed: " + safe)
+        if target.stat().st_size == 0:
+            raise RuntimeError("Application " + section + " schema dump was empty")
+        outputs.append(target)
+        print("Completed application " + section + " schema dump for " +
+              ", ".join(schemas) + ".", flush=True)
+    return outputs[0], outputs[1]
+
 def need(name):
     value = os.environ.get(name, "").strip()
     if not value:
@@ -272,6 +314,7 @@ def main():
             print("Completed " + label + ".", flush=True)
         print("Database roles, schema and data dumps completed.", flush=True)
         dump_managed_schema_sections(dburl, env, db)
+        app_schema_pre, app_schema_post = dump_application_schema_sections(dburl, env, root, db/"schema.sql")
 
         # Supabase's standard dump omits custom DDL inside managed auth/storage schemas.
         catalog_sql=r"""
@@ -295,8 +338,9 @@ def main():
         restore_stages=[
           ("roles", db/"roles.sql"),
           ("managed auth/storage pre-data", db/"managed-schema-pre-data.sql"),
-          ("schema", db/"schema.sql"),
+          ("application schema pre-data", app_schema_pre),
           ("managed auth/storage post-data", db/"managed-schema-post-data.sql"),
+          ("application schema post-data", app_schema_post)
         ]
         for stage_name, sql_path in restore_stages:
             if stage_name == "managed auth/storage pre-data":
