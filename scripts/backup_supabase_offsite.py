@@ -268,8 +268,8 @@ def main():
         ]
         for stage_name, sql_path in restore_stages:
             with sql_path.open("rb") as source:
-                restore=subprocess.run(["docker","exec","-i","marvdasht-restore-db",
-                  "psql","-U","postgres","-d","postgres","-X","--single-transaction",
+                restore=subprocess.run(["docker","exec","-e","PGPASSWORD=postgres","-i","marvdasht-restore-db",
+                  "psql","-U","supabase_admin","-d","postgres","-X","--single-transaction",
                   "--set","ON_ERROR_STOP=1","--file","-"],
                   env=env,stdin=source,text=False,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
             if restore.returncode:
@@ -298,8 +298,8 @@ def main():
             for chunk in iter(lambda: source.read(1024*1024),b""):
                 out.write(chunk)
         with data_restore.open("rb") as source:
-            restore=subprocess.run(["docker","exec","-i","marvdasht-restore-db",
-              "psql","-U","postgres","-d","postgres","-X","--single-transaction",
+            restore=subprocess.run(["docker","exec","-e","PGPASSWORD=postgres","-i","marvdasht-restore-db",
+              "psql","-U","supabase_admin","-d","postgres","-X","--single-transaction",
               "--set","ON_ERROR_STOP=1","--file","-"],
               env=env,stdin=source,text=False,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
         if restore.returncode:
