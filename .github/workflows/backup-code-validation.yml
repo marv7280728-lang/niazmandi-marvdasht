@@ -79,7 +79,7 @@ jobs:
           ! grep -Eq 'R2_|aws s3|awscli' scripts/backup_supabase_offsite.py .github/workflows/supabase-offsite-backup.yml
           grep -q 'github_readback_verified' scripts/backup_supabase_offsite.py
           grep -q 'contents: write' .github/workflows/supabase-offsite-backup.yml
-          grep -q 'GITHUB_TOKEN: \${{ github.token }}' .github/workflows/supabase-offsite-backup.yml
+          grep -Fq 'GITHUB_TOKEN: ${{ github.token }}' .github/workflows/supabase-offsite-backup.yml
           grep -q '2 GiB' scripts/backup_supabase_offsite.py
       - name: Ensure backup workflow cannot run on untrusted PR code
         run: |
