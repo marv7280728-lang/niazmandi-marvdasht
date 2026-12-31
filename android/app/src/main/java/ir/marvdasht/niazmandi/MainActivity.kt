@@ -1331,8 +1331,8 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
 private fun LuxurySplashScreen() {
     val midnight = Color(0xFF080808)
     val navy = Color(0xFF17130B)
-    val gold = Color(0xFFE0B64F)
-    val paleGold = Color(0xFFFFE8A3)
+    val gold = Color(0xFFB58A4A)
+    val paleGold = Color(0xFFF1DFC0)
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(listOf(Color(0xFF211A0D), midnight, Color(0xFF050B14)))
