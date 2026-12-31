@@ -333,9 +333,11 @@ def main():
         dump_managed_schema_sections(dburl, env, db)
         app_schema_pre, app_schema_post = dump_application_schema_sections(dburl, env, root, schemas)
         print("Starting database data dump.", flush=True)
-        data_args = ["-d", dbname, "--data-only", "--no-owner", "--no-acl",
-                     "--exclude-table=storage.buckets_vectors",
-                     "--exclude-table=storage.vector_indexes"]
+        data_args = ["-d", dbname, "--data-only", "--no-owner", "--no-acl"]
+        data_args.extend("--schema=" + schema for schema in schemas)
+        data_args.extend(["--schema=auth", "--schema=storage",
+                          "--exclude-table=storage.buckets_vectors",
+                          "--exclude-table=storage.vector_indexes"])
         remote_tool_command(dburl, env, "pg_dump", data_args, db/"data.sql")
         print("Completed database data dump.", flush=True)
         print("Database roles, application schema, managed schema and data dumps completed.", flush=True)
