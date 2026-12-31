@@ -150,7 +150,10 @@ private fun Marketplace(context:Context) {
     var selectedConversation by remember { mutableStateOf<Conversation?>(null) }
     var chatBody by remember { mutableStateOf("") }
     var chatBusy by remember { mutableStateOf(false) }
-    var chatError by remember { mutableStateOf("") }\n    var reportTarget by remember { mutableStateOf<Ad?>(null) }\n    var reportReason by remember { mutableStateOf("اطلاعات نادرست") }\n    var reportDescription by remember { mutableStateOf("") }
+    var chatError by remember { mutableStateOf("") }
+    var reportTarget by remember { mutableStateOf<Ad?>(null) }
+    var reportReason by remember { mutableStateOf("اطلاعات نادرست") }
+    var reportDescription by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -271,7 +274,9 @@ private fun Marketplace(context:Context) {
             when {
                 detail != null -> DetailPage(detail!!, { detail=null }, {
                     toggleFavorite(detail!!.id)
-                }, { startConversation(detail!!) }, {\n                    if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportTarget=detail;reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}\n                })
+                }, { startConversation(detail!!) }, {
+                    if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportTarget=detail;reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
+                })
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.Center) {
                     Text("حساب کاربری", fontSize=25.sp, fontWeight=FontWeight.ExtraBold, color=Green)
                     Text("برای ثبت آگهی وارد حساب شوید.", color=Color.Gray)
