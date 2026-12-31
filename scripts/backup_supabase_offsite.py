@@ -298,8 +298,7 @@ def main():
                     missing_role=re.search(r'role "([^"]+)" does not exist',first)
                 if missing_role:
                     first='ERROR: required role "'+missing_role.group(1)+'" does not exist'
-                else:
-                    # Keep relation and column identifiers: they are schema metadata, not row data.
+                # Keep relation and column identifiers: they are schema metadata, not row data.
                 first=re.sub(r"'[^']*'","'[value]'",first)
                 first=re.sub(r"\\b[0-9]{4,}\\b","[number]",first)
                 first=re.sub(r"\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b","[uuid]",first)
