@@ -81,13 +81,21 @@ jobs:
           parsed = urllib.parse.urlsplit(url)
           username = urllib.parse.unquote(parsed.username or "")
           print(f"Database target: {parsed.hostname}:{parsed.port}/{parsed.path.lstrip('/')} as {username}")
-          result = subprocess.run(
-              ["psql", url, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", "SELECT current_user"],
-              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-          )
+          import time
+          result = None
+          for attempt in range(1, 7):
+              result = subprocess.run(
+                  ["psql", url, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", "SELECT current_user"],
+                  text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+              )
+              if result.returncode == 0:
+                  break
+              if attempt < 6:
+                  print(f"Database preflight attempt {attempt}/6 failed; waiting 20 seconds for Supavisor password-cache refresh.")
+                  time.sleep(20)
           if result.returncode:
-              print("Database authentication preflight failed. Verify the database password and the exact Session Pooler connection string in SUPABASE_DB_URL.")
-              print("\n".join(result.stderr.splitlines()[-5:]))
+              print("Database authentication preflight failed after bounded retries. Verify the exact database password and Session Pooler connection string in SUPABASE_DB_URL.")
+              print("\\n".join(result.stderr.splitlines()[-5:]))
               raise SystemExit(1)
           print("Database authentication passed; server role: " + result.stdout.strip())
           PY
