@@ -251,7 +251,7 @@ private fun Marketplace(context:Context) {
                             visible.isEmpty() -> BlankState("آگهی‌ای پیدا نشد","پاک‌کردن فیلترها"){query="";category="همه";tab="خانه"}
                             else -> LazyColumn(contentPadding=PaddingValues(horizontal=13.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
                                 item{Text(visible.size.toString()+" آگهی منتشرشده",color=Color.Gray,fontSize=12.sp)}
-                                items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{favorites=if(favorites.contains(ad.id))favorites-ad.id else favorites+ad.id})}
+                                items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})}
                             }
                         }
                     }
