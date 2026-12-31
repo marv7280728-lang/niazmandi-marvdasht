@@ -319,6 +319,7 @@ private fun Marketplace(context:Context) {
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary=Green, background=Pale, surface=Color.White, onSurface=Dark)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Surface(Modifier.fillMaxSize(), color=Pale) {
             when {
                 detail != null -> DetailPage(detail!!, { detail=null }, {
