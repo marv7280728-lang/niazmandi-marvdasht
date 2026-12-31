@@ -128,7 +128,7 @@ jobs:
           # on some projects, but grants in the dump can still reference it.
           for attempt in {1..60}; do
             if docker exec marvdasht-restore-db pg_isready -U postgres -d postgres >/dev/null 2>&1; then
-              docker exec marvdasht-restore-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+              docker exec marvdasht-restore-db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
                 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supabase_realtime_admin') THEN CREATE ROLE supabase_realtime_admin NOLOGIN; END IF; END \$\$;"
               echo "Isolated PostgreSQL is ready."
               exit 0
