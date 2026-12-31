@@ -280,6 +280,10 @@ def main():
                 if missing_role:
                     first="PostgreSQL restore references missing role: "+missing_role.group(1)
                 else:
+                    missing_role=re.search(r'role "([^"]+)" does not exist',first)
+                if missing_role:
+                    first='ERROR: required role "'+missing_role.group(1)+'" does not exist'
+                else:
                     first=re.sub(r'"[^"]*"','"[identifier]"',first)
                 first=re.sub(r"'[^']*'","'[value]'",first)
                 first=re.sub(r"\\b[0-9]{4,}\\b","[number]",first)
