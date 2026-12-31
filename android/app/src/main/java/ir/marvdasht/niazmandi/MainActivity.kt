@@ -496,6 +496,7 @@ private fun Marketplace(context:Context) {
             }
         }
     }
+    }
 }
 
 @Composable
