@@ -14,7 +14,7 @@ android {
         versionName = "2.0.0"
     }
     buildTypes {
-        debug { applicationIdSuffix = ""; versionNameSuffix = "-test" }
+        debug { applicationIdSuffix = ".native"; versionNameSuffix = "-native-test" }
         release { isMinifyEnabled = false }
     }
     buildFeatures { compose = true }
