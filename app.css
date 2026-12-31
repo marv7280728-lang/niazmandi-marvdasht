@@ -820,3 +820,10 @@ body:has(#formModal.show) #bottomNav{z-index:130;}
 .account-auth-form .account-submit{background:linear-gradient(110deg,#047857,#059669 55%,#0d9488);box-shadow:0 9px 20px rgba(5,150,105,.2)}
 @media(max-width:480px){.account-auth-intro{margin-bottom:15px;padding:20px 14px 18px!important;border-radius:22px}.account-choice{min-height:108px;padding:15px 12px;border-radius:19px}.account-choice-icon{width:47px;height:47px;flex-basis:47px;border-radius:16px}.account-choice-copy b{font-size:14px}.account-choice-copy small{font-size:10px}.account-choice-copy em{font-size:8px}.account-choice-arrow{width:26px;height:26px;flex-basis:26px}}
 @media(prefers-reduced-motion:reduce){.account-choice{transition:none}}
+
+
+/* Prevent background-page scroll while any modal is open; keep sheet scrolling contained. */
+html.modal-scroll-locked{overscroll-behavior:none;overflow:hidden}
+body.modal-scroll-locked{overscroll-behavior:none;overflow:hidden;touch-action:pan-y}
+.modal{overscroll-behavior:contain}
+.sheet{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;overscroll-behavior-y:contain}
