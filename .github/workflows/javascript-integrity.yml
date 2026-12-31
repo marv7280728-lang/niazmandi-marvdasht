@@ -255,6 +255,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check Web Push Edge Function
         run: deno check supabase/functions/webpush/index.ts
+      - name: Type-check private ad-image access Edge Function
+        run: deno check supabase/functions/ad-image-access/index.ts
       - name: Smoke-test guided ad submission form
         run: |
           grep -q 'data-post-step="0"' index.html
