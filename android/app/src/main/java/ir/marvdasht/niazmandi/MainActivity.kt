@@ -420,6 +420,7 @@ private fun Marketplace(context:Context) {
                             try {
                                 var adId=pendingAdId
                                 if(adId.isBlank()){
+                                    context.getSharedPreferences("native_pending_ad",0).edit().putString("key",submissionKey).apply()
                                     val p=JSONObject().put("p_title",title.trim()).put("p_category",postCategory)
                                         .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
                                         .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
