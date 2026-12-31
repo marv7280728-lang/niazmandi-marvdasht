@@ -73,6 +73,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # ECR's anonymous pull quota can be exhausted on hosted runners.
+          # Pull the identical pinned Supabase Postgres image from Docker Hub,
+          # then alias it to the ECR name expected by Supabase CLI.
+          postgres_tag="17.6.1.095"
+          docker pull --platform linux/amd64 "supabase/postgres:${postgres_tag}"
+          docker tag "supabase/postgres:${postgres_tag}" "public.ecr.aws/supabase/postgres:${postgres_tag}"
           mkdir -p "$RUNNER_TEMP/marvdasht-restore-check"
           supabase init --workdir "$RUNNER_TEMP/marvdasht-restore-check"
           supabase db start --workdir "$RUNNER_TEMP/marvdasht-restore-check"
