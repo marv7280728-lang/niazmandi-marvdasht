@@ -264,6 +264,20 @@ assert(
 
     await desktop.locator('#bottomNav [data-nav="post"]').click();
     await desktop.locator("#formModal.show").waitFor({ state: "visible" });
+    const categoryTiles = desktop.locator("#postCategoryTiles [data-post-category]");
+    const categoryNames = await categoryTiles.evaluateAll(elements => elements.map(element => element.dataset.postCategory));
+    assert(categoryNames.length === 9, "Ad form should expose all nine marketplace categories: " + JSON.stringify(categoryNames));
+    for (let index = 0; index < categoryNames.length; index++) {
+      await categoryTiles.nth(index).click();
+      const selectedCategory = await desktop.locator("#category").inputValue();
+      assert(selectedCategory === categoryNames[index],
+        "Selecting category did not update the form category: expected " + categoryNames[index] + ", got " + selectedCategory);
+      const dynamicFields = await desktop.locator("#dynamicFields [name]").evaluateAll(elements =>
+        elements.filter(element => !element.disabled).map(element => element.name));
+      assert(dynamicFields.length > 0,
+        "Category-specific form fields did not render for " + categoryNames[index]);
+      report.push("Ad form category fields rendered: " + categoryNames[index] + " (" + dynamicFields.length + " fields).");
+    }
     await desktop.locator('#postCategoryTiles [data-post-category="خودرو و موتور"]').click();
     const category = desktop.locator("#category");
     assert(await category.inputValue() === "خودرو و موتور", "Vehicle category tile did not update the form.");
