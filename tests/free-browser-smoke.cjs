@@ -99,8 +99,8 @@ assert(
     assert(await desktop.locator("#main-content").evaluate(el => document.activeElement === el), "Activating the skip link did not move focus to main content.");
     report.push("Keyboard accessibility: first-tab skip link moves focus to main content.");
     await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
-    assert(shellHtml.includes("app.css?v=20261231-auth-choice-cards1") &&
-      shellHtml.includes("app.js?v=20261231-auth-choice-cards1"),
+    assert(shellHtml.includes("app.css?v=20261231-account-vivid2") &&
+      shellHtml.includes("app.js?v=20261231-account-vivid2"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -912,6 +912,22 @@ assert(
     await authPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await authPage.locator('#bottomNav [data-nav="account"]').click();
     await authPage.locator("#accountModal.show").waitFor({ state: "visible" });
+    await authPage.locator('#accountAuthChoices [data-auth-mode="signup"]').click();
+    assert(await authPage.locator("#accountAuthChoices").isHidden() &&
+      await authPage.locator("#accountForm").isVisible() &&
+      await authPage.locator('#accountForm [name="mode"]').inputValue() === "signup" &&
+      await authPage.locator("#accountAuthSelectedTitle").textContent().then(value => value.includes("ساخت حساب رایگان")),
+      "Signup choice card did not open its dedicated registration form.");
+    await authPage.locator("#accountAuthBack").click();
+    assert(await authPage.locator("#accountAuthChoices").isVisible() &&
+      await authPage.locator("#accountForm").isHidden(),
+      "Back action did not return to the account choice cards.");
+    await authPage.locator('#accountAuthChoices [data-auth-mode="login"]').click();
+    assert(await authPage.locator('#accountForm [name="mode"]').inputValue() === "login" &&
+      await authPage.locator("#accountAuthSelectedTitle").textContent().then(value => value.includes("ورود به حساب")),
+      "Login choice card did not select the login form.");
+    await authPage.locator("#accountAuthBack").click();
+    await authPage.locator('#accountAuthChoices [data-auth-mode="signup"]').click();
     const accountLayers = await authPage.evaluate(() => ({
       account: Number.parseInt(getComputedStyle(document.querySelector("#accountModal")).zIndex, 10),
       bottomNav: Number.parseInt(getComputedStyle(document.querySelector("#bottomNav")).zIndex, 10)
