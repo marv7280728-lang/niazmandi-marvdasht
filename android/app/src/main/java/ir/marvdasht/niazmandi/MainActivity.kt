@@ -105,6 +105,7 @@ private fun Marketplace(context:Context) {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("همه") }
     var postCategory by remember { mutableStateOf("املاک") }
+    var postOpenedAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf("خانه") }
     var detail by remember { mutableStateOf<Ad?>(null) }
     var session by remember { mutableStateOf(saved(context)) }
@@ -202,7 +203,7 @@ private fun Marketplace(context:Context) {
                                     .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
                                     .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
                                     .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon","📦")
-                                    .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).format(java.util.Date()))
+                                    .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
                                     .put("p_idempotency_key",java.util.UUID.randomUUID().toString())
                                 api("/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
                                 (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی برای بررسی مدیر ارسال شد.";title="";price="";description="";load()}
@@ -221,7 +222,7 @@ private fun Marketplace(context:Context) {
                     }},
                     bottomBar={NavigationBar(containerColor=Color.White){
                         listOf(Triple("خانه",Icons.Default.Home,"خانه"),Triple("علاقه‌مندی",Icons.Default.Favorite,"علاقه‌مندی"),Triple("ثبت آگهی",Icons.Default.AddCircle,"ثبت آگهی"),Triple("حساب",Icons.Default.AccountCircle,"حساب")).forEach{(label,icon,key)->
-                            NavigationBarItem(selected=tab==key,onClick={tab=key},icon={Icon(icon,null)},label={Text(label,fontSize=10.sp)})
+                            NavigationBarItem(selected=tab==key,onClick={if(key=="ثبت آگهی")postOpenedAt=System.currentTimeMillis();tab=key},icon={Icon(icon,null)},label={Text(label,fontSize=10.sp)})
                         }
                     }}
                 ){ padding ->
