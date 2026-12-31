@@ -544,6 +544,23 @@ assert(
     }));
     assert(dimensions.document <= dimensions.viewport + 1,
       "Horizontal overflow on mobile: viewport=" + dimensions.viewport + ", document=" + dimensions.document);
+    const mobileSeed = (await mobile.locator("#ads .ad h3").first().innerText()).trim();
+    await mobile.locator("#q").fill(mobileSeed);
+    await mobile.locator("#searchSuggestions [data-search-ad]").first().waitFor({ state: "visible", timeout: 5000 });
+    const touchScrollLock = await mobile.evaluate(() => {
+      const outside = document.querySelector("#quickSearch");
+      const inside = document.querySelector("#searchSuggestions button");
+      const outsideMove = new Event("touchmove", { bubbles: true, cancelable: true });
+      outside.dispatchEvent(outsideMove);
+      const insideMove = new Event("touchmove", { bubbles: true, cancelable: true });
+      inside.dispatchEvent(insideMove);
+      return { outsidePrevented: outsideMove.defaultPrevented, insidePrevented: insideMove.defaultPrevented,
+        bodyOverflow: getComputedStyle(document.body).overflow };
+    });
+    assert(touchScrollLock.outsidePrevented && !touchScrollLock.insidePrevented && touchScrollLock.bodyOverflow === "hidden",
+      "Live search suggestions did not isolate touch scrolling from the page: " + JSON.stringify(touchScrollLock));
+    report.push("Mobile live search: touch movement is blocked behind suggestions and remains available inside the suggestion panel.");
+    await mobile.locator("#q").fill("");
     const mobileNavGeometry = await mobile.locator("#bottomNav").evaluate(nav => {
       const r = nav.getBoundingClientRect();
       const buttons = [...nav.querySelectorAll("button")].map(b => {
