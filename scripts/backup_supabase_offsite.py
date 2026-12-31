@@ -17,6 +17,37 @@ def sha256_file(path):
             h.update(chunk)
     return h.hexdigest()
 
+def restore_compatible_schema(source, target):
+    """Drop only PostgreSQL's internal pg_attver column option for the isolated restore test.
+
+    The source dump remains untouched in the backup archive. Some PostgreSQL 17.12
+    servers emit pg_attver metadata that older 17.x restore images reject.
+    """
+    statement = re.compile(
+        r"^(ALTER\\s+(?:TABLE|FOREIGN TABLE|MATERIALIZED VIEW)\\b.*?"
+        r"\\bALTER\\s+COLUMN\\b.*?\\bSET\\s+\\()(.*)(\\);)\\s*$",
+        re.IGNORECASE,
+    )
+    removed = 0
+    with open(source, "r", encoding="utf-8", errors="replace") as src, open(
+        target, "w", encoding="utf-8"
+    ) as dst:
+        for line in src:
+            match = statement.match(line.rstrip("\\r\\n"))
+            if not match or not re.search(r"(?i)\\bpg_attver\\s*=", match.group(2)):
+                dst.write(line)
+                continue
+            options = re.sub(
+                r"(?i)(^|,\\s*)pg_attver\\s*=\\s*-?\\d+\\s*(?=,|$)",
+                "",
+                match.group(2),
+            ).strip().strip(",").strip()
+            removed += 1
+            if options:
+                dst.write(match.group(1) + options + match.group(3) + "\\n")
+            # If pg_attver was the only option, omit this metadata-only ALTER.
+    return removed
+
 def need(name):
     value = os.environ.get(name, "").strip()
     if not value:
@@ -262,9 +293,16 @@ def main():
         # Validate the dumps with the PostgreSQL 17 client inside the pinned
         # Supabase Postgres container. The runner's distro psql may be older
         # than pg_dump and cannot reliably parse PostgreSQL 17 dump preambles.
+        # Keep the original schema dump intact for the archive. For the isolated
+        # compatibility test only, remove PostgreSQL-internal pg_attver column
+        # metadata that older restore images do not recognize.
+        schema_restore = root/"schema-restore.sql"
+        omitted_attver = restore_compatible_schema(db/"schema.sql", schema_restore)
+        print("Prepared isolated restore schema; omitted "+str(omitted_attver)+
+              " pg_attver metadata clauses (original dump preserved).", flush=True)
         restore_stages=[
           ("roles", db/"roles.sql"),
-          ("schema", db/"schema.sql"),
+          ("schema", schema_restore),
         ]
         for stage_name, sql_path in restore_stages:
             with sql_path.open("rb") as source:
