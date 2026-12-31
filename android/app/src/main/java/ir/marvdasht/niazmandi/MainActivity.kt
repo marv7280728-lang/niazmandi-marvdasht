@@ -466,7 +466,9 @@ private fun DetailPage(ad:Ad,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit
             }
             item{
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Button(onClick=onFavorite,modifier=Modifier.weight(1f)){Icon(Icons.Default.Favorite,null);Text(" نشان کردن")}
+                    Button(onClick=onFavorite,modifier=Modifier.weight(1f)){Icon(Icons.Default.Favorite,null);Text("ذخیره")}
+                    if(ad.ownerId.isNotBlank())OutlinedButton(onClick=onChat,modifier=Modifier.weight(1f)){Text("پیام")}
+                    OutlinedButton(onClick=onReport,modifier=Modifier.weight(1f)){Text("گزارش")}
                     if(ad.phone.matches(Regex("09[0-9]{9}")))OutlinedButton(onClick={ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+ad.phone)))},modifier=Modifier.weight(1f)){Text("تماس")}
                 }
             }
