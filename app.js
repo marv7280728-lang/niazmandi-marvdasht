@@ -203,7 +203,7 @@ function hydratePrivateImages(root=document){
 }
 if(document.body){
  const privateImageObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)hydratePrivateImages(node)})));
- privateImageObserver.observe(document.body,{childList:true,subtree:true});hydratePrivateImages(document.body);
+ privateImageObserver.observe(document.body,{childList:true,subtree:true});
 }
 function safeImages(a){return Array.isArray(a.image_paths)?a.image_paths.filter(p=>typeof p==="string"&&/^[0-9a-f-]{36}\/[a-zA-Z0-9_-]+\.(webp|jpg|jpeg|png)$/i.test(p)):[]}
 function render(){
