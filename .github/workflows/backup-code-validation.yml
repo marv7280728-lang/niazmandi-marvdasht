@@ -1,4 +1,5 @@
 name: Backup tooling static validation
+# Encryption inspection accepts GPG's no-private-key packet status.
 
 on:
   pull_request:
