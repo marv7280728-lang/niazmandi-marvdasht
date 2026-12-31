@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -1234,7 +1235,7 @@ private fun Marketplace(context:Context) {
                                 color=SurfaceRaised,
                                 border=BorderStroke(1.dp,BorderGold)
                             ) {
-                                Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Column(Modifier.padding(13.dp).animateContentSize(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                                     Row(
                                         Modifier.fillMaxWidth().clickable { filtersExpanded=!filtersExpanded },
                                         verticalAlignment=Alignment.CenterVertically
@@ -1389,6 +1390,8 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
 
 @Composable
 private fun LuxurySplashScreen() {
+    val transition=rememberInfiniteTransition(label="splashGlow")
+    val glow by transition.animateFloat(initialValue=.58f,targetValue=1f,animationSpec=infiniteRepeatable(animation=tween(1500),repeatMode=RepeatMode.Reverse),label="splashGlowAlpha")
     val midnight = Color(0xFF080808)
     val navy = Color(0xFF17130B)
     val gold = GoldPrimary
@@ -1408,7 +1411,7 @@ private fun LuxurySplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("✦", fontSize = 22.sp, color = paleGold)
+            Text("✦", Modifier.graphicsLayer { alpha=glow; scaleX=.9f+glow*.12f; scaleY=.9f+glow*.12f }, fontSize = 22.sp, color = paleGold)
             Spacer(Modifier.height(22.dp))
             Box(
                 Modifier.size(142.dp)
@@ -1419,7 +1422,7 @@ private fun LuxurySplashScreen() {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("⌂", fontSize = 54.sp, color = paleGold, fontWeight = FontWeight.Light)
-                    Box(Modifier.width(48.dp).height(2.dp).background(GoldMetal))
+                    Box(Modifier.width(48.dp).height(2.dp).background(GoldMetal).graphicsLayer { alpha=glow })
                     Text("MARVDASHT", fontSize = 8.sp, color = gold, letterSpacing = 2.2.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -1530,7 +1533,8 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
         Modifier.fillMaxWidth().padding(horizontal=16.dp).clickable{onOpen()},
         shape=RoundedCornerShape(21.dp),
         colors=CardDefaults.cardColors(containerColor=SurfaceBlack),
-        elevation=CardDefaults.cardElevation(defaultElevation=2.dp)
+        border=BorderStroke(1.dp,BorderGold.copy(alpha=.32f)),
+        elevation=CardDefaults.cardElevation(defaultElevation=4.dp)
     ){
         Row(Modifier.padding(11.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
             Box(Modifier.size(width=116.dp,height=122.dp).clip(RoundedCornerShape(16.dp)).background(Mint),contentAlignment=Alignment.Center){
@@ -1628,7 +1632,7 @@ private fun FormSection(title:String,subtitle:String,content:@Composable ColumnS
         shadowElevation=2.dp
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(14.dp),
+            Modifier.fillMaxWidth().padding(14.dp).animateContentSize(),
             verticalArrangement=Arrangement.spacedBy(10.dp)
         ) {
             Column(verticalArrangement=Arrangement.spacedBy(3.dp)){
