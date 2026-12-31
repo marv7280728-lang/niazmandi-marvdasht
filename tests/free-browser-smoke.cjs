@@ -920,6 +920,7 @@ assert(
       authRequests[1].body.email === "qa-signup@example.invalid" &&
       authRequests[1].body.redirect_to === new URL(BASE + "/").origin + new URL(BASE + "/").pathname,
       "Password recovery did not send the entered email and same-site redirect.");
+    await authPage.waitForFunction(() => !document.querySelector("#accountForgotPassword").disabled, null, { timeout: 5000 });
     assert(await authPage.locator("#accountForgotPassword").isEnabled(),
       "Password-recovery control remained disabled after the request completed.");
     report.push("Account Auth: short-password rejection, email signup, confirmation-required state and password recovery passed with mocked Auth; no real account was created.");
