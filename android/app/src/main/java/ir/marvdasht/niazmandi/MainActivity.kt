@@ -10,6 +10,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -632,6 +633,21 @@ private fun Marketplace(context:Context) {
                     dismissButton={TextButton(onClick={deleteConfirmation=null},enabled=!busy){Text("انصراف")}}
                 )
             }
+            BackHandler(enabled = detail != null || tab != "خانه" || soldConfirmation != null || deleteConfirmation != null) {
+                when {
+                    deleteConfirmation != null -> deleteConfirmation = null
+                    soldConfirmation != null -> soldConfirmation = null
+                    detail != null -> detail = null
+                    tab == "گفتگو" -> { tab = "پیام‌ها"; selectedConversation = null; loadConversations() }
+                    tab == "پیام‌ها" -> tab = "حساب"
+                    tab == "آگهی‌های من" || tab == "علاقه‌مندی" -> tab = "حساب"
+                    tab == "ویرایش آگهی" -> { editingAd = null; tab = "آگهی‌های من" }
+                    tab == "گزارش" -> { tab = "خانه"; detail = reportTarget }
+                    tab == "حساب" -> { tab = "خانه"; authMode = "ورود"; message = "" }
+                    tab == "ثبت آگهی" -> tab = "خانه"
+                    else -> tab = "خانه"
+                }
+            }
             when {
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), { detail=null }, {
                     toggleFavorite(detail!!.id)
@@ -639,9 +655,12 @@ private fun Marketplace(context:Context) {
                     reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
                 })
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().background(Pale).padding(22.dp), verticalArrangement=Arrangement.Center) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(onClick={tab="خانه";authMode="ورود";message=""}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=Green) }
+                        Text("بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                    }
                     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(25.dp),color=Green) {
                         Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF36A18B)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                            Text("م",fontSize=38.sp,fontWeight=FontWeight.Black,color=Color.White)
                             Text("به جمع همشهری‌ها خوش اومدی",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
                             Text("وارد شو تا آگهی ثبت کنی، پیام بدی و آگهی‌ها رو ذخیره کنی.",fontSize=12.sp,color=Color.White.copy(alpha=.85f),lineHeight=20.sp)
                         }
@@ -872,6 +891,10 @@ private fun Marketplace(context:Context) {
                     }
                 }
                 tab == "حساب" -> Column(Modifier.fillMaxSize().background(Pale).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=Green) }
+                        Text("بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                    }
                     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=Green) {
                         Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF36A18B)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.AccountCircle,null,tint=Color.White,modifier=Modifier.size(52.dp))
@@ -1121,10 +1144,6 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
         verticalArrangement=Arrangement.spacedBy(15.dp)
     ){
         Row(verticalAlignment=Alignment.CenterVertically){
-            Surface(shape=RoundedCornerShape(15.dp),color=Color.White.copy(alpha=.16f),border=BorderStroke(1.dp,Color.White.copy(alpha=.22f))) {
-                Box(Modifier.size(46.dp),contentAlignment=Alignment.Center){Text("م",fontSize=27.sp,fontWeight=FontWeight.Black,color=Color.White)}
-            }
-            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
                 Text("نیازمندی‌های مرودشت",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
                 Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=15.sp,color=Color(0xFFFFD39B));Text("مرودشت، فارس",fontSize=11.sp,color=Color.White.copy(alpha=.82f))}
