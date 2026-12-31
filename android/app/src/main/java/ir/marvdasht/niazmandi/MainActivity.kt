@@ -59,23 +59,51 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun api(path:String, method:String="GET", body:String?=null, token:String?=null):String {
-    val c = URL(API + path).openConnection() as HttpURLConnection
-    c.requestMethod = method
-    c.connectTimeout = 15000
-    c.readTimeout = 20000
-    c.setRequestProperty("apikey", KEY)
-    c.setRequestProperty("Authorization", "Bearer " + (token ?: KEY))
-    c.setRequestProperty("Content-Type", "application/json")
-    if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) } }
-    val code = c.responseCode
-    val stream = if (code in 200..299) c.inputStream else c.errorStream
-    val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
-    c.disconnect()
-    if (code !in 200..299) throw IllegalStateException("خطای " + code + ": " + text.take(200))
-    return text
+private fun api(context:Context, path:String, method:String="GET", body:String?=null, token:String?=null):String {
+    fun request(bearer:String):Pair<Int,String> {
+        val connection=URL(API+path).openConnection() as HttpURLConnection
+        connection.requestMethod=method
+        connection.connectTimeout=15000
+        connection.readTimeout=20000
+        connection.setRequestProperty("apikey",KEY)
+        connection.setRequestProperty("Authorization","Bearer "+bearer)
+        connection.setRequestProperty("Content-Type","application/json")
+        if(body!=null){connection.doOutput=true;connection.outputStream.use{it.write(body.toByteArray(Charsets.UTF_8))}}
+        val code=connection.responseCode
+        val stream=if(code in 200..299)connection.inputStream else connection.errorStream
+        val response=stream?.bufferedReader()?.use{it.readText()} ?: ""
+        connection.disconnect()
+        return code to response
+    }
+    val current=if(token==null)null else saved(context)
+    var bearer=current?.access ?: token ?: KEY
+    var (code,response)=request(bearer)
+    if(code==401 && current?.refresh?.isNotBlank()==true){
+        val refreshConnection=URL(API+"/auth/v1/token?grant_type=refresh_token").openConnection() as HttpURLConnection
+        refreshConnection.requestMethod="POST"
+        refreshConnection.connectTimeout=15000
+        refreshConnection.readTimeout=20000
+        refreshConnection.setRequestProperty("apikey",KEY)
+        refreshConnection.setRequestProperty("Content-Type","application/json")
+        refreshConnection.doOutput=true
+        val payload=JSONObject().put("refresh_token",current.refresh).toString()
+        refreshConnection.outputStream.use{it.write(payload.toByteArray(Charsets.UTF_8))}
+        val refreshCode=refreshConnection.responseCode
+        val refreshStream=if(refreshCode in 200..299)refreshConnection.inputStream else refreshConnection.errorStream
+        val refreshed=refreshStream?.bufferedReader()?.use{it.readText()} ?: ""
+        refreshConnection.disconnect()
+        if(refreshCode in 200..299){
+            val obj=JSONObject(refreshed)
+            bearer=obj.optString("access_token",bearer)
+            context.getSharedPreferences("native_account",0).edit().putString("session",refreshed).apply()
+            val retry=request(bearer)
+            code=retry.first
+            response=retry.second
+        }
+    }
+    if(code !in 200..299)throw IllegalStateException("خطای "+code+": "+response.take(240))
+    return response
 }
-
 private fun categoryIcon(category:String):String = when(category) {
     "املاک" -> "🏠"
     "خودرو و موتور" -> "🚗"
@@ -146,7 +174,7 @@ private fun Marketplace(context:Context) {
         loading = true; error = ""
         pool.execute {
             try {
-                val result = readAds(api("/rest/v1/ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit=200"))
+                val result = readAds(api(context,"/rest/v1/ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit=200"))
                 (context as ComponentActivity).runOnUiThread { ads = result; loading = false }
             } catch (e:Exception) {
                 (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false }
@@ -160,7 +188,7 @@ private fun Marketplace(context:Context) {
         myAdsLoading=true; myAdsError=""
         pool.execute {
             try {
-                val result=readAds(api("/rest/v1/ads?select=*&owner_id=eq."+Uri.encode(current.userId)+"&order=created_at.desc&limit=100",token=current.access))
+                val result=readAds(api(context,"/rest/v1/ads?select=*&owner_id=eq."+Uri.encode(current.userId)+"&order=created_at.desc&limit=100",token=current.access))
                 (context as ComponentActivity).runOnUiThread { myAds=result; myAdsLoading=false }
             } catch(e:Exception) {
                 (context as ComponentActivity).runOnUiThread { myAdsError=e.message ?: "دریافت آگهی‌ها ناموفق بود"; myAdsLoading=false }
@@ -194,7 +222,7 @@ private fun Marketplace(context:Context) {
                         pool.execute {
                             try {
                                 val path=if(authMode=="ثبت‌نام") "/auth/v1/signup" else "/auth/v1/token?grant_type=password"
-                                val raw=api(path,"POST",JSONObject().put("email",email.trim()).put("password",password).toString())
+                                val raw=api(context,"/auth/v1/"+path.removePrefix("/auth/v1/"),"POST",JSONObject().put("email",email.trim()).put("password",password).toString())
                                 val o=JSONObject(raw)
                                 if(o.has("access_token")){
                                     context.getSharedPreferences("native_account",0).edit().putString("session",raw).apply()
@@ -239,7 +267,7 @@ private fun Marketplace(context:Context) {
                                     .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon",categoryIcon(postCategory))
                                     .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
                                     .put("p_idempotency_key",java.util.UUID.randomUUID().toString())
-                                api("/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
+                                api(context,"/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
                                 (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی برای بررسی مدیر ارسال شد.";title="";price="";description="";load()}
                             } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=e.message ?: "ثبت آگهی ناموفق بود"}}
                         }
