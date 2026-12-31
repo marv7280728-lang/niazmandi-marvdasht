@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -56,6 +57,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
@@ -1150,15 +1154,25 @@ private fun Marketplace(context:Context) {
                 else -> Scaffold(
                     containerColor=Pale,
                     bottomBar={
-                        NavigationBar(containerColor=SurfaceBlack, tonalElevation=10.dp) {
-                            listOf(Triple("خانه",Icons.Default.Home,"خانه"),Triple("ذخیره‌ها",Icons.Default.Favorite,"علاقه‌مندی"),Triple("ثبت آگهی",Icons.Default.AddCircle,"ثبت آگهی"),Triple("حساب من",Icons.Default.AccountCircle,"حساب")).forEach{(label,icon,key)->
-                                NavigationBarItem(
-                                    selected=tab==key,
-                                    onClick={if(key=="ثبت آگهی")postOpenedAt=System.currentTimeMillis();tab=key},
-                                    icon={Icon(icon,null)},
-                                    label={Text(label,fontSize=10.sp,fontWeight=if(tab==key)FontWeight.Bold else FontWeight.Normal)},
-                                    colors=NavigationBarItemDefaults.colors(selectedIconColor=GoldPrimary,selectedTextColor=GoldPrimary,indicatorColor=Mint)
-                                )
+                        Surface(color=SurfaceBlack, shadowElevation=14.dp) {
+                            Row(
+                                Modifier.fillMaxWidth().navigationBarsPadding().height(70.dp).padding(horizontal=7.dp),
+                                verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.SpaceAround
+                            ) {
+                                PremiumNavItem("خانه",Icons.Default.Home,tab=="خانه",Modifier.weight(1f)) { tab="خانه" }
+                                PremiumNavItem("ذخیره‌ها",Icons.Default.Favorite,tab=="علاقه‌مندی",Modifier.weight(1f)) { tab="علاقه‌مندی" }
+                                Column(
+                                    Modifier.weight(1f).fillMaxHeight().clickable { postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی" }.padding(top=4.dp),
+                                    horizontalAlignment=Alignment.CenterHorizontally,
+                                    verticalArrangement=Arrangement.Center
+                                ) {
+                                    Box(Modifier.size(43.dp).background(GoldMetal,CircleShape).border(1.dp,GoldLight.copy(alpha=.5f),CircleShape),contentAlignment=Alignment.Center) {
+                                        Icon(Icons.Default.AddCircle,"ثبت آگهی",tint=Color(0xFF080808),modifier=Modifier.size(25.dp))
+                                    }
+                                    Text("ثبت آگهی",fontSize=10.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                }
+                                PremiumNavItem("حساب من",Icons.Default.AccountCircle,tab=="حساب",Modifier.weight(1f)) { tab="حساب" }
                             }
                         }
                     }
@@ -1253,7 +1267,7 @@ private fun Marketplace(context:Context) {
                             }
                         }
                         when {
-                            loading -> item { Box(Modifier.fillMaxWidth().height(180.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=GoldPrimary)} }
+                            loading -> item { ListingSkeletons() }
                             error.isNotBlank() -> item { BlankState(error,"تلاش دوباره"){load()} }
                             visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
                             else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})}
@@ -1319,6 +1333,7 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
             placeholder={Text("چی لازم داری؟ جست‌وجو کن…",color=Color(0xFF9D9583),fontSize=13.sp)},
             leadingIcon={Icon(Icons.Default.Search,null,tint=GoldPrimary)},
             shape=RoundedCornerShape(17.dp),
+            trailingIcon={ if(query.isNotBlank()) IconButton(onClick={onQueryChange("")}) { Icon(Icons.Default.Close,"پاک‌کردن جست‌وجو",tint=Ink) } },
             colors=OutlinedTextFieldDefaults.colors(
                 focusedContainerColor=SurfaceRaised,unfocusedContainerColor=SurfaceRaised,
                 focusedBorderColor=GoldPrimary,unfocusedBorderColor=BorderGold,
@@ -1573,8 +1588,59 @@ private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Uni
     }
 }
 @Composable
+private fun PremiumNavItem(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,selected:Boolean,modifier:Modifier=Modifier,onClick:()->Unit){
+    Column(
+        modifier.fillMaxHeight().clickable(onClick=onClick).padding(vertical=9.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,
+        verticalArrangement=Arrangement.Center
+    ) {
+        Icon(icon,contentDescription=label,tint=if(selected)GoldLight else Ink.copy(alpha=.72f),modifier=Modifier.size(if(selected)24.dp else 22.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(label,fontSize=9.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=if(selected)GoldLight else Ink.copy(alpha=.72f))
+    }
+}
+
+@Composable
+private fun ListingSkeletons(){
+    val transition=rememberInfiniteTransition(label="listingSkeleton")
+    val shimmer by transition.animateFloat(
+        initialValue=.28f,
+        targetValue=.68f,
+        animationSpec=infiniteRepeatable(animation=tween(850),repeatMode=RepeatMode.Reverse),
+        label="listingSkeletonAlpha"
+    )
+    Column(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
+        repeat(3){
+            Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=SurfaceBlack,border=BorderStroke(1.dp,SurfaceRaised)){
+                Row(Modifier.padding(11.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+                    Box(Modifier.size(108.dp,116.dp).clip(RoundedCornerShape(15.dp)).background(SurfaceRaised.copy(alpha=shimmer)))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                        Box(Modifier.fillMaxWidth(.42f).height(13.dp).clip(RoundedCornerShape(8.dp)).background(Mint.copy(alpha=shimmer)))
+                        Box(Modifier.fillMaxWidth(.88f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(SurfaceRaised.copy(alpha=shimmer)))
+                        Box(Modifier.fillMaxWidth(.62f).height(12.dp).clip(RoundedCornerShape(7.dp)).background(SurfaceRaised.copy(alpha=shimmer)))
+                        Spacer(Modifier.height(4.dp))
+                        Box(Modifier.fillMaxWidth(.52f).height(15.dp).clip(RoundedCornerShape(7.dp)).background(Mint.copy(alpha=shimmer)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BlankState(text:String,action:String,onAction:()->Unit){
-    Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center){
-        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(text,color=Dark,fontWeight=FontWeight.Bold);Spacer(Modifier.height(10.dp));OutlinedButton(onClick=onAction){Text(action)}}
+    Box(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=28.dp),contentAlignment=Alignment.Center){
+        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(23.dp),color=SurfaceBlack,border=BorderStroke(1.dp,BorderGold),shadowElevation=3.dp){
+            Column(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=25.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(11.dp)){
+                Box(Modifier.size(58.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center){
+                    Icon(Icons.Default.Search,null,tint=GoldLight,modifier=Modifier.size(28.dp))
+                }
+                Text("اینجا هنوز نتیجه‌ای نیست",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                Text(text,fontSize=12.sp,color=Ink,lineHeight=20.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                Button(onClick=onAction,modifier=Modifier.fillMaxWidth(.78f).height(47.dp).background(GoldMetal,RoundedCornerShape(14.dp)),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))){
+                    Text(action,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                }
+            }
+        }
     }
 }
