@@ -935,6 +935,14 @@ assert(
       "The account sheet must scroll independently while the background remains fixed.");
     report.push("Modal scroll isolation: background page remains fixed on backdrop gestures while the account sheet scrolls independently.");
     await authPage.evaluate(()=>document.querySelector("[data-scroll-lock-test-filler]")?.remove());
+    await authPage.locator('#accountModal [data-close="accountModal"]').click();
+    await authPage.locator("#accountModal.show").waitFor({state:"hidden"});
+    await authPage.waitForFunction(()=>getComputedStyle(document.body).position!=="fixed");
+    assert(!await authPage.locator("html").evaluate(el=>el.classList.contains("modal-scroll-locked")) &&
+      await authPage.evaluate(()=>window.scrollY)===pageScrollBeforeModalWheel,
+      "Closing the final modal did not restore document scrolling at the original position.");
+    await authPage.locator('#bottomNav [data-nav="account"]').click();
+    await authPage.locator("#accountModal.show").waitFor({state:"visible"});
     await authPage.locator('#accountAuthChoices [data-auth-mode="signup"]').click();
     assert(await authPage.locator("#accountAuthChoices").isHidden() &&
       await authPage.locator("#accountForm").isVisible() &&
