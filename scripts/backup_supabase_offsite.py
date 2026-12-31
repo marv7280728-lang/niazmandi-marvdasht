@@ -541,6 +541,10 @@ def main():
         if not isinstance(bucket_info,list): raise RuntimeError("Could not read Storage bucket configuration")
         selected=[b for b in bucket_info if b.get("id")==BUCKET or b.get("name")==BUCKET]
         if not selected: raise RuntimeError("Required ad-images bucket was not found")
+        unexpected=[str(b.get("id") or b.get("name") or "unknown") for b in bucket_info
+                    if b.get("id")!=BUCKET and b.get("name")!=BUCKET]
+        if unexpected:
+            raise RuntimeError("Unexpected Storage bucket(s) found; refusing an incomplete backup until they are included: "+", ".join(unexpected))
         (stage/"storage-bucket-config.json").write_text(json.dumps(selected[0],ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 
         items=list_objects_from_database(dburl, env)
@@ -583,15 +587,29 @@ def main():
 
         release=github_json(api_base+"/releases","POST",token,{
           "tag_name":tag,"target_commitish":"main","name":"Encrypted Supabase Backup "+now.strftime("%Y-%m-%d %H:%M UTC"),
-          "body":"Automated encrypted Supabase database and Storage snapshot.\n\nOnly the encrypted asset is attached; the decryption private key is kept offline."
+          "body":("Automated encrypted Supabase database and Storage snapshot.\n\n"
+                 +"Storage inventory: "+str(len(manifest))+" objects in "+BUCKET+" ("+str(total)+" bytes).\n"
+                 +"Only the encrypted asset is attached; the decryption private key is kept offline.")
         })
         asset=upload_release_asset(release["upload_url"],asset_name,encrypted,token)
         server_digest=verify_release_asset(asset,size,digest)
         prune_backup_releases(token,tag)
-        print(json.dumps({"status":"success","release_url":release.get("html_url"),"tag":tag,
+        result={"status":"success","release_url":release.get("html_url"),"tag":tag,
           "asset_name":asset_name,"encrypted_bytes":size,"sha256":digest,"server_digest":server_digest,
-          "storage_objects":len(manifest),"storage_bytes":total,"retention":RETENTION,
-          "database_restore_test":"passed","github_readback_verified":True},ensure_ascii=False))
+          "storage_bucket":BUCKET,"storage_objects":len(manifest),"storage_bytes":total,
+          "storage_megabytes":round(total/1_000_000,2),"retention":RETENTION,
+          "database_restore_test":"passed","github_readback_verified":True}
+        print(json.dumps(result,ensure_ascii=False))
+        summary_path=os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            with open(summary_path,"a",encoding="utf-8") as summary:
+                summary.write("## Supabase off-site backup succeeded\n\n")
+                summary.write("- Storage bucket: `"+BUCKET+"`\n")
+                summary.write("- Storage objects: "+str(len(manifest))+"\n")
+                summary.write("- Storage size: "+format(total/1_000_000,",.2f")+" MB\n")
+                summary.write("- Database restore test: passed\n")
+                summary.write("- Encrypted GitHub read-back verification: passed\n")
+                summary.write("- Retention: last "+str(RETENTION)+" successful backups\n")
 
 if __name__=="__main__":
     try: main()
