@@ -63,8 +63,31 @@ function denied(result, label) {
     "Admin analytics RPC"
   );
 
+  denied(
+    await rpc("submit_ad_guarded", {
+      p_title: "Guest posting must be blocked",
+      p_category: "سایر",
+      p_price: "توافقی",
+      p_area: "مرودشت",
+      p_description: "",
+      p_seller: "Guest",
+      p_phone: "09123456789",
+      p_icon: "📦",
+      p_details: {},
+      p_website: "",
+      p_form_started_at: new Date(Date.now() - 5000).toISOString(),
+      p_idempotency_key: crypto.randomUUID(),
+    }),
+    "Anonymous ad submission RPC"
+  );
+
+  denied(
+    await rpc("lookup_ad_submission", { p_idempotency_key: crypto.randomUUID() }),
+    "Anonymous ad submission lookup RPC"
+  );
+
   console.log(
-    "Live RLS smoke passed: anonymous visitors see no pending/rejected ads, cannot read private analytics, messages, conversations, reports, sync state or push subscriptions, and cannot execute admin analytics."
+    "Live RLS smoke passed: anonymous visitors see only approved ads, cannot create or look up ad submissions, cannot read private analytics, messages, conversations, reports, sync state or push subscriptions, and cannot execute admin analytics."
   );
 })().catch(error => {
   console.error(error);
