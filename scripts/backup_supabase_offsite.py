@@ -167,7 +167,12 @@ def verify_release_asset(asset, expected_size, expected_digest):
 
 def prune_backup_releases(token, current_tag):
     base="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]
-    releases=github_json(base+"/releases?per_page=100&page=1","GET",token) or []
+    releases=[]; page=1
+    while True:
+        batch=github_json(base+"/releases?per_page=100&page="+str(page),"GET",token) or []
+        releases.extend(batch)
+        if len(batch)<100: break
+        page+=1
     backups=[r for r in releases if str(r.get("tag_name","")).startswith("supabase-backup-")]
     backups.sort(key=lambda r:r.get("created_at",""),reverse=True)
     for old in backups[RETENTION:]:
@@ -191,8 +196,9 @@ def main():
     env.update({"SUPABASE_TELEMETRY_DISABLED":"1","DO_NOT_TRACK":"1"})
     now=dt.datetime.now(dt.timezone.utc); date=now.strftime("%Y-%m-%d")
     stamp=now.strftime("%Y%m%d-%H%M%S")
-    tag="supabase-backup-"+stamp
-    asset_name="supabase-backup-"+stamp+".tar.gz.gpg"
+    run_id=need("GITHUB_RUN_ID")
+    tag="supabase-backup-"+stamp+"-"+run_id
+    asset_name="supabase-backup-"+stamp+"-"+run_id+".tar.gz.gpg"
     api_base="https://api.github.com/repos/"+repository
 
     with tempfile.TemporaryDirectory(prefix="marvdasht-backup-") as temp:
