@@ -91,7 +91,15 @@ assert(
     }
     assert(homeResponse && homeResponse.status() === 200, "Homepage did not return HTTP 200 after 3 attempts; last status: " + (homeResponse?.status() ?? "no response"));
     const shellHtml = await homeResponse.text();
-    assert(shellHtml.includes("app.css?v=20261231-reduced-motion1") &&
+    assert(shellHtml.includes("href=\"#main-content\"") && shellHtml.includes("<main id=\"main-content\" tabindex=\"-1\">"), "Keyboard skip link or main-content target is missing.");
+    await desktop.keyboard.press("Tab");
+    assert(await desktop.evaluate(() => document.activeElement?.classList.contains("skip-link")), "The skip link is not the first keyboard focus target.");
+    await desktop.keyboard.press("Enter");
+    await desktop.waitForFunction(() => location.hash === "#main-content");
+    assert(await desktop.locator("#main-content").evaluate(el => document.activeElement === el), "Activating the skip link did not move focus to main content.");
+    report.push("Keyboard accessibility: first-tab skip link moves focus to main content.");
+    await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert(shellHtml.includes("app.css?v=20261231-skip-link1") &&
       shellHtml.includes("app.js?v=20261230-myads-pages1"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
