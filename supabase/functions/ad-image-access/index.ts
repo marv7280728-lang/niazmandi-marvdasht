@@ -32,7 +32,9 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: ad, error: adError } = await admin.from("ads")
       .select("id, owner_id, status, image_paths").eq("id", match[1]).maybeSingle();
-    if (adError || !ad || !Array.isArray(ad.image_paths) || !ad.image_paths.includes(path)) {\n      return reply(404, { error: "image_not_found" });\n    }
+    if (adError || !ad || !Array.isArray(ad.image_paths) || !ad.image_paths.includes(path)) {
+      return reply(404, { error: "image_not_found" });
+    }
 
     let userId: string | null = null;
     let isAdmin = false;
