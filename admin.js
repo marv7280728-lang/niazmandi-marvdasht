@@ -270,9 +270,9 @@ $("#approveAllPending").addEventListener("click",async()=>{
 });
 $("#editForm").onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,d=Object.fromEntries(new FormData(f)),id=d.id;delete d.id;const phone=String(d.phone||"").replace(/[۰-۹٠-٩]/g,ch=>{const p="۰۱۲۳۴۵۶۷۸۹".indexOf(ch);return String(p<0?"٠١٢٣٤٥٦٧٨٩".indexOf(ch):p)}).replace(/\D/g,"");delete d.contact_consent;if(hasExtendedSchema){try{d.details=JSON.parse(d.details_json||"{}");if(!d.details||Array.isArray(d.details)||typeof d.details!=="object")throw Error("مشخصات باید یک شیء JSON باشد.");delete d.details_json}catch(x){toast("ساختار مشخصات معتبر نیست: "+x.message);return}}else delete d.details_json;if(editingAdSource==="divar"){const allowed=f.elements.contact_consent.checked;if(phone&&!/^09[0-9]{9}$/.test(phone)){toast("شماره موبایل باید ۱۱ رقم باشد.");return}if(phone&&!allowed){toast("برای نمایش شماره دیوار، تأیید صریح اجازه صاحب آگهی الزامی است.");return}if(allowed&&!phone){toast("برای ثبت رضایت، ابتدا شماره معتبر را وارد کنید.");return}d.phone=phone||null;d.contact_consent=!!(phone&&allowed)}else{if(!/^09[0-9]{9}$/.test(phone)){toast("شماره موبایل باید ۱۱ رقم باشد.");return}d.phone=phone}try{await api("/rest/v1/ads?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(d)});$("#editModal").classList.remove("show");toast(editingAdSource==="divar"&&d.contact_consent?"شماره با ثبت اجازه صاحب آگهی ذخیره شد.":"تغییرات ذخیره شد.");await load()}catch(x){err("ویرایش انجام نشد: "+x.message)}};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$("#editModal").classList.remove("show"));$("#editModal").onclick=e=>{if(e.target.id==="editModal")e.currentTarget.classList.remove("show")};
-let adminReportRows=[];
+let adminReportRows=[],reportSearchQuery="",reportStatusFilter="all";
 function renderReports(){
- const panel=$("#reportsPanel"),q=(panel.querySelector("#reportSearch")?.value||"").trim().toLocaleLowerCase("fa-IR"),filter=panel.querySelector("#reportStatusFilter")?.value||"all";
+ const panel=$("#reportsPanel"),q=reportSearchQuery.trim().toLocaleLowerCase("fa-IR"),filter=reportStatusFilter;
  const pending=adminReportRows.filter(r=>r.status==="pending").length,reviewed=adminReportRows.filter(r=>r.status==="reviewed").length,dismissed=adminReportRows.filter(r=>r.status==="dismissed").length;
  const tab=$("#reportsTab");if(tab)tab.textContent=pending?"گزارش تخلف · "+pending.toLocaleString("fa-IR"):"گزارش تخلف";
  const counts=new Map();adminReportRows.forEach(r=>counts.set(String(r.ad_id),(counts.get(String(r.ad_id))||0)+1));
@@ -285,9 +285,8 @@ function renderReports(){
   return '<article class="report-card '+(r.status==="pending"?"report-open":"")+'"><div class="report-card-head"><div><span class="report-id">گزارش #'+esc(String(r.id).slice(0,8))+'</span><span class="pill '+(r.status==="pending"?"pending":r.status==="reviewed"?"approved":"rejected")+'">'+statusLabel+'</span></div><time>'+esc(date(r.created_at))+'</time></div><h3>'+esc(r.ads?.title||ad?.title||"آگهی حذف‌شده")+'</h3><div class="report-tags"><span>'+esc(r.ads?.category||ad?.category||"دسته نامشخص")+'</span><span>شناسه آگهی: '+esc(r.ad_id)+'</span>'+(duplicate>1?'<strong> '+duplicate.toLocaleString("fa-IR")+' گزارش برای این آگهی</strong>':"")+'</div><div class="report-reason"><small>دلیل گزارش</small><b>'+esc(reason)+'</b><p>'+esc(reportText)+'</p></div><div class="report-ad-facts"><div><small>قیمت</small><b>'+esc(ad?displayPrice(ad.price):"اطلاعات آگهی در دسترس نیست")+'</b></div><div><small>محدوده</small><b>'+esc(ad?.area||"ثبت نشده")+'</b></div><div><small>وضعیت آگهی</small><b>'+esc(ad?({pending:"در انتظار",approved:"منتشرشده",rejected:"ردشده",sold:"فروخته‌شده"}[ad.status]||ad.status):"آگهی یافت نشد")+'</b></div><div><small>آگهی‌دهنده</small><b>'+esc(ad?.seller||"ثبت نشده")+'</b></div></div>'+(r.admin_note?'<div class="report-admin-note"><small>آخرین یادداشت مدیر</small><p>'+esc(r.admin_note)+'</p></div>':"")+'<div class="report-actions">'+(ad?'<button class="btn ghost" data-report-ad="'+esc(r.ad_id)+'">مشاهده آگهی در پنل</button>':"")+(r.status==="pending"?'<button class="btn green" data-report-act="reviewed" data-report-id="'+esc(r.id)+'">ثبت رسیدگی</button><button class="btn red" data-report-act="dismissed" data-report-id="'+esc(r.id)+'">بستن گزارش</button>':'<span class="report-done">این گزارش تعیین‌تکلیف شده است</span>')+'</div></article>';
  }).join(""):'<div class="empty report-empty">'+(adminReportRows.length?"گزارشی با این فیلتر پیدا نشد.":"هنوز گزارشی ثبت نشده است.")+'</div>';
  panel.innerHTML=stats+controls+'<div class="reports-list">'+cards+'</div>';
- panel.querySelector("#reportSearch").addEventListener("input",renderReports);
- panel.querySelector("#reportStatusFilter").addEventListener("change",renderReports);
- panel.querySelector("#refreshReports").addEventListener("click",loadReports);
+ panel.querySelector("#reportSearch").value=reportSearchQuery;
+ panel.querySelector("#reportStatusFilter").value=reportStatusFilter;
 }
 async function loadReports(){
  $("#cards").classList.add("hidden");$("#bulkToolbar").classList.add("hidden");$("#reportsPanel").classList.remove("hidden");$("#reportsPanel").innerHTML='<div class="empty">در حال دریافت و دسته‌بندی گزارش‌ها…</div>';
@@ -299,6 +298,8 @@ async function loadReports(){
 }
 $("#reportsTab")?.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.id==="reportsTab"));loadReports()});
 $("#tabs")?.addEventListener("click",e=>{if(e.target.closest("[data-status]")){$("#reportsPanel").classList.add("hidden");$("#bulkToolbar").classList.remove("hidden");$("#cards").classList.remove("hidden")}});
+$("#reportsPanel")?.addEventListener("input",e=>{if(e.target.id==="reportSearch"){reportSearchQuery=e.target.value;renderReports()}});
+$("#reportsPanel")?.addEventListener("change",e=>{if(e.target.id==="reportStatusFilter"){reportStatusFilter=e.target.value;renderReports()}});
 $("#reportsPanel")?.addEventListener("click",async e=>{
  const adButton=e.target.closest("[data-report-ad]");
  if(adButton){
