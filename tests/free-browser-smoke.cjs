@@ -683,7 +683,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV132: worker.includes("niazmandi-marvdasht-v134"),
+        cacheV134: worker.includes("niazmandi-marvdasht-v134"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV132: app.includes('sw.js?v=133'),
@@ -693,13 +693,13 @@ assert(
       };
     });
     assert(accountAndWorker.activeScript.includes("sw.js?v=133"),
-      "Live site is not running the updated Service Worker v133: " + accountAndWorker.activeScript);
+      "Live site is not running the updated Service Worker v134: " + accountAndWorker.activeScript);
     assert(accountAndWorker.workerStatus === 200 && accountAndWorker.appStatus === 200 &&
-      accountAndWorker.cacheV132 && accountAndWorker.noMissingAccountCss &&
+      accountAndWorker.cacheV134 && accountAndWorker.noMissingAccountCss &&
       accountAndWorker.appRegistersV132 && accountAndWorker.accountMarkupPresent &&
       accountAndWorker.notificationMarkupPresent && accountAndWorker.notificationStylesPresent && accountAndWorker.bottomNavModern,
-      "Live account center or Service Worker v133 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
-    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v133 is active and its shell references only available assets.");
+      "Live account center or Service Worker v134 / notification UI assets are incomplete: " + JSON.stringify(accountAndWorker));
+    report.push("Account center: profile, statistics and recovery UI are present; live Service Worker v134 is active and its shell references only available assets.");
     report.push("Bottom navigation: modern dock, accessible active state and five-way modal switching verified in desktop journey.");
     report.push("Web Push: opt-in control is present; service worker is active; no permission is requested automatically.");
     await mobile.locator('#bottomNav [data-nav="messages"]').click();
