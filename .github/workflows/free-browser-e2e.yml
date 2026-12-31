@@ -62,7 +62,7 @@ jobs:
           BASE_URL: https://marv7280728-lang.github.io/niazmandi-marvdasht
         run: |
           for attempt in $(seq 1 36); do
-            if curl -fsS "$BASE_URL/" | grep -q '20261230-myads-pages1' &&
+            if curl -fsS "$BASE_URL/" | grep -q '20261231-private-images1' &&
                curl -fsS "$BASE_URL/sw.js" | grep -q 'niazmandi-marvdasht-v130'; then
               echo "The deployed site now serves the current account pagination and ad editor updates."
               exit 0
