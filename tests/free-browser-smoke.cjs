@@ -479,7 +479,7 @@ assert(
       await ownerPage.locator("#editCurrentPhotos [data-move-current-edit-photo]").count() === 4,
       "Existing listing photos do not expose accessible remove and reorder controls.");
     await ownerPage.locator('#editCurrentPhotos [data-move-current-edit-photo="1"][data-move-direction="-1"]').click();
-    assert((await ownerPage.locator("#editCurrentPhotos img").first().getAttribute("src")).includes("123e4567-e89b-12d3-a456-426614174002.webp") &&
+    assert((await ownerPage.locator("#editCurrentPhotos img").first().getAttribute("data-private-image")).includes("123e4567-e89b-12d3-a456-426614174002.webp") &&
       (await ownerPage.locator("#editCurrentPhotos .edit-photo-card span").first().textContent()).includes("اصلی"),
       "Moving a photo up did not change the cover image.");
     await ownerPage.locator('#editCurrentPhotos [data-remove-current-edit-photo="1"]').click();
