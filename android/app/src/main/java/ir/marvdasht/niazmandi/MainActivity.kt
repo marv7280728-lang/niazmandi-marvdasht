@@ -150,7 +150,7 @@ private fun Marketplace(context:Context) {
     var selectedConversation by remember { mutableStateOf<Conversation?>(null) }
     var chatBody by remember { mutableStateOf("") }
     var chatBusy by remember { mutableStateOf(false) }
-    var chatError by remember { mutableStateOf("") }
+    var chatError by remember { mutableStateOf("") }\n    var reportTarget by remember { mutableStateOf<Ad?>(null) }\n    var reportReason by remember { mutableStateOf("اطلاعات نادرست") }\n    var reportDescription by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -271,7 +271,7 @@ private fun Marketplace(context:Context) {
             when {
                 detail != null -> DetailPage(detail!!, { detail=null }, {
                     toggleFavorite(detail!!.id)
-                }, { startConversation(detail!!) })
+                }, { startConversation(detail!!) }, {\n                    if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportTarget=detail;reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}\n                })
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.Center) {
                     Text("حساب کاربری", fontSize=25.sp, fontWeight=FontWeight.ExtraBold, color=Green)
                     Text("برای ثبت آگهی وارد حساب شوید.", color=Color.Gray)
@@ -297,6 +297,32 @@ private fun Marketplace(context:Context) {
                         }
                     },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال انجام…" else authMode)}
                     TextButton(onClick={authMode=if(authMode=="ورود")"ثبت‌نام" else "ورود"}){Text(if(authMode=="ورود")"ساخت حساب جدید" else "بازگشت به ورود")}
+                }
+                tab == "گزارش" && reportTarget != null -> Column(Modifier.fillMaxSize().background(Pale).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick={tab="خانه";detail=reportTarget}){Icon(Icons.Default.ArrowBack,"بازگشت")};Text("گزارش آگهی",fontSize=22.sp,fontWeight=FontWeight.ExtraBold,color=Green)}
+                    Text(reportTarget!!.title,fontWeight=FontWeight.Bold,color=Dark,maxLines=2)
+                    Text("چه مشکلی مشاهده کردی؟",fontWeight=FontWeight.Bold,color=Dark)
+                    listOf("اطلاعات نادرست","آگهی تکراری","کلاهبرداری یا مورد مشکوک","محتوای نامناسب","سایر").forEach{reason->
+                        Row(Modifier.fillMaxWidth().clickable{reportReason=reason}.background(Color.White,RoundedCornerShape(12.dp)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+                            RadioButton(selected=reportReason==reason,onClick={reportReason=reason})
+                            Text(reason,color=Dark,modifier=Modifier.padding(start=8.dp))
+                        }
+                    }
+                    OutlinedTextField(reportDescription,{reportDescription=it.take(500)},Modifier.fillMaxWidth(),label={Text("توضیحات بیشتر (اختیاری)")},minLines=3,maxLines=5)
+                    Text("گزارش شما محرمانه است و برای بررسی مدیر ارسال می‌شود.",fontSize=12.sp,color=Color.Gray)
+                    Button(onClick={
+                        val target=reportTarget;val current=session
+                        if(target==null || current==null){tab="حساب";return@Button}
+                        if(chatBusy)return@Button
+                        chatBusy=true;chatError=""
+                        pool.execute {
+                            try{
+                                api(context,"/rest/v1/rpc/submit_ad_report","POST",JSONObject().put("p_ad_id",target.id).put("p_reason",reportReason).put("p_description",reportDescription.trim()).toString(),current.access)
+                                (context as ComponentActivity).runOnUiThread{chatBusy=false;reportTarget=null;reportDescription="";detail=null;tab="خانه";message="گزارش محرمانه ثبت شد و برای بررسی مدیر ارسال شد."}
+                            }catch(e:Exception){(context as ComponentActivity).runOnUiThread{chatBusy=false;chatError=e.message ?: "ثبت گزارش ناموفق بود"}}
+                        }
+                    },Modifier.fillMaxWidth(),enabled=!chatBusy){Text(if(chatBusy)"در حال ارسال…" else "ارسال گزارش برای بررسی")}
+                    if(chatError.isNotBlank())Text(chatError,color=MaterialTheme.colorScheme.error)
                 }
                 tab == "پیام‌ها" -> Column(Modifier.fillMaxSize().background(Pale)) {
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")};Text("پیام‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green);Spacer(Modifier.weight(1f));IconButton(onClick={loadConversations()}){Icon(Icons.Default.Refresh,"بروزرسانی")}}
@@ -411,7 +437,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
 }
 
 @Composable
-private fun DetailPage(ad:Ad,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit){
+private fun DetailPage(ad:Ad,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit){
     val ctx= LocalContext.current
     Column(Modifier.fillMaxSize().background(Pale)){
         Row(Modifier.fillMaxWidth().background(Color.White).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
