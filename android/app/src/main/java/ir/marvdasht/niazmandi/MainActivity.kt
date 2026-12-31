@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -263,7 +264,7 @@ private fun Marketplace(context:Context) {
                 val raw=api(context,"/rest/v1/ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+Uri.encode(conversation.id)+"&order=created_at.asc&limit=200",token=session?.access)
                 val arr=JSONArray(raw)
                 val result=(0 until arr.length()).map{i->val o=arr.getJSONObject(i);ChatMessage(o.optString("id"),o.optString("sender_id"),o.optString("body"),o.optString("created_at"))}
-                api(context,"/rest/v1/rpc/mark_ad_messages_read","POST",JSONObject().put("p_conversation_id",conversation.id).toString(),session?.access)
+                try{api(context,"/rest/v1/rpc/mark_ad_messages_read","POST",JSONObject().put("p_conversation_id",conversation.id).toString(),session?.access)}catch(_:Exception){}
                 (context as ComponentActivity).runOnUiThread{messages=result;chatBusy=false}
             }catch(e:Exception){(context as ComponentActivity).runOnUiThread{chatError=e.message ?: "دریافت پیام‌ها ناموفق بود";chatBusy=false}}
         }
@@ -288,7 +289,7 @@ private fun Marketplace(context:Context) {
         chatBusy=true;chatError=""
         pool.execute {
             try {
-                api(context,"/rest/v1/rpc/send_ad_message","POST",JSONObject().put("p_conversation_id",conversation.id).put("p_body",body).toString(),current.access)
+                api(context,"/rest/v1/rpc/send_ad_message","POST",JSONObject().put("p_conversation_id",conversation.id).put("p_body",body.take(2000)).toString(),current.access)
                 val raw=api(context,"/rest/v1/ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+Uri.encode(conversation.id)+"&order=created_at.asc&limit=200",token=current.access)
                 val arr=JSONArray(raw);val result=(0 until arr.length()).map{i->val o=arr.getJSONObject(i);ChatMessage(o.optString("id"),o.optString("sender_id"),o.optString("body"),o.optString("created_at"))}
                 (context as ComponentActivity).runOnUiThread{messages=result;chatBody="";chatBusy=false}
@@ -380,10 +381,10 @@ private fun Marketplace(context:Context) {
                     when{chatBusy->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)};chatError.isNotBlank()->BlankState(chatError,"تلاش دوباره"){loadConversations()};conversations.isEmpty()->BlankState("هنوز گفت‌وگویی ندارید.","بازگشت به آگهی‌ها"){tab="خانه"};else->LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(conversations,key={it.id}){conversation->Card(Modifier.fillMaxWidth().clickable{loadMessages(conversation)},colors=CardDefaults.cardColors(containerColor=Color.White)){Column(Modifier.padding(15.dp)){Text(conversation.title,fontWeight=FontWeight.Bold,color=Dark);Text("گفت‌وگو با "+conversation.peer,fontSize=12.sp,color=Color.Gray)}}}}}
                 }
                 tab == "گفتگو" && selectedConversation != null -> Column(Modifier.fillMaxSize().background(Pale)) {
-                    Row(Modifier.fillMaxWidth().background(Color.White).padding(10.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={tab="پیام‌ها";loadConversations()}){Icon(Icons.Default.ArrowBack,"بازگشت")};Column{Text(selectedConversation!!.peer,fontWeight=FontWeight.Bold,color=Green);Text(selectedConversation!!.title,fontSize=11.sp,color=Color.Gray,maxLines=1)}}
+                    Row(Modifier.fillMaxWidth().background(Color.White).padding(10.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={tab="پیام‌ها";loadConversations()}){Icon(Icons.Default.ArrowBack,"بازگشت")};Column{Text(selectedConversation!!.peer,fontWeight=FontWeight.Bold,color=Green);Text(selectedConversation!!.title,fontSize=11.sp,color=Color.Gray,maxLines=1)};Spacer(Modifier.weight(1f));IconButton(onClick={loadMessages(selectedConversation!!)}){Icon(Icons.Default.Refresh,"بروزرسانی پیام‌ها")}}
                     if(chatBusy && messages.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)} else LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(messages,key={it.id}){msg->Row(Modifier.fillMaxWidth(),horizontalArrangement=if(msg.senderId==session?.userId)Arrangement.End else Arrangement.Start){Surface(color=if(msg.senderId==session?.userId)Color(0xFFDDF2E6) else Color.White,shape=RoundedCornerShape(14.dp)){Text(msg.body,Modifier.widthIn(max=290.dp).padding(12.dp),color=Dark)}}}}
                     if(chatError.isNotBlank())Text(chatError,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=12.dp))
-                    Row(Modifier.fillMaxWidth().background(Color.White).padding(8.dp),verticalAlignment=Alignment.CenterVertically){OutlinedTextField(chatBody,{chatBody=it},Modifier.weight(1f),placeholder={Text("پیام خود را بنویسید…")},maxLines=4);IconButton(onClick={sendMessage()},enabled=!chatBusy && chatBody.isNotBlank()){Icon(Icons.Default.AddCircle,"ارسال",tint=Green)}}
+                    Row(Modifier.fillMaxWidth().background(Color.White).padding(8.dp),verticalAlignment=Alignment.CenterVertically){OutlinedTextField(chatBody,{chatBody=it},Modifier.weight(1f),placeholder={Text("پیام خود را بنویسید…")},maxLines=4);IconButton(onClick={sendMessage()},enabled=!chatBusy && chatBody.isNotBlank()){Icon(Icons.Default.Send,"ارسال",tint=Green)}}
                 }
                 tab == "آگهی‌های من" -> Column(Modifier.fillMaxSize().background(Pale)) {
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }
