@@ -158,6 +158,7 @@ private fun Marketplace(context:Context) {
     var chatBusy by remember { mutableStateOf(false) }
     var chatError by remember { mutableStateOf("") }
     var reportTarget by remember { mutableStateOf<Ad?>(null) }
+    var pendingChatAd by remember { mutableStateOf<Ad?>(null) }
     var reportReason by remember { mutableStateOf("اطلاعات نادرست") }
     var reportDescription by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
@@ -230,7 +231,7 @@ private fun Marketplace(context:Context) {
     }
     fun startConversation(ad:Ad) {
         val current=session
-        if(current==null){tab="حساب";message="برای ارسال پیام ابتدا وارد حساب شوید.";return}
+        if(current==null){pendingChatAd=ad;detail=null;tab="حساب";message="برای ارسال پیام ابتدا وارد حساب شوید.";return}
         if(ad.ownerId.isBlank() || ad.ownerId==current.userId){message="امکان شروع گفت‌وگو با آگهی خودتان وجود ندارد.";return}
         chatBusy=true
         pool.execute {
@@ -281,7 +282,7 @@ private fun Marketplace(context:Context) {
                 detail != null -> DetailPage(detail!!, { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, {
-                    if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportTarget=detail;detail=null;reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
+                    reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
                 })
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement=Arrangement.Center) {
                     Text("حساب کاربری", fontSize=25.sp, fontWeight=FontWeight.ExtraBold, color=Green)
@@ -302,7 +303,7 @@ private fun Marketplace(context:Context) {
                                 if(o.has("access_token")){
                                     context.getSharedPreferences("native_account",0).edit().putString("session",raw).apply()
                                     val s=Session(o.getString("access_token"),o.optString("refresh_token"),email.trim(),o.optJSONObject("user")?.optString("id") ?: "")
-                                    (context as ComponentActivity).runOnUiThread{session=s;busy=false;message=""}
+                                    (context as ComponentActivity).runOnUiThread{session=s;busy=false;message="";if(pendingChatAd!=null){val target=pendingChatAd!!;pendingChatAd=null;startConversation(target)}else if(reportTarget!=null){detail=null;tab="گزارش"}}
                                 } else (context as ComponentActivity).runOnUiThread{busy=false;message="ثبت‌نام انجام شد؛ ایمیل را تأیید کنید و سپس وارد شوید."}
                             } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=e.message ?: "ورود ناموفق بود"}}
                         }
