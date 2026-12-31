@@ -1,5 +1,6 @@
 name: Backup tooling static validation
 # Encryption inspection accepts GPG's no-private-key packet status.
+# Keep restore tooling covered whenever its manifest/config handling changes.
 
 on:
   pull_request:
