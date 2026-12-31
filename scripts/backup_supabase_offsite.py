@@ -259,32 +259,53 @@ def main():
         if cat.returncode: raise RuntimeError("Could not export managed-schema supplement: "+cat.stderr.replace(dburl,"[REDACTED]")[-6000:])
         (db/"managed-schema-supplement.json").write_text(cat.stdout.strip()+"\n",encoding="utf-8")
 
-        # Validate database dump by restoring it into an isolated local Supabase stack.
-        local_db=need("LOCAL_RESTORE_DB_URL")
+        # Validate the dumps with the PostgreSQL 17 client inside the pinned
+        # Supabase Postgres container. The runner's distro psql may be older
+        # than pg_dump and cannot reliably parse PostgreSQL 17 dump preambles.
         restore_stages=[
-          ("roles", ["--file",str(db/"roles.sql")]),
-          ("schema", ["--file",str(db/"schema.sql")]),
-          ("data", ["--command","SET session_replication_role = replica","--file",str(db/"data.sql")]),
+          ("roles", db/"roles.sql"),
+          ("schema", db/"schema.sql"),
         ]
-        for stage_name, stage_args in restore_stages:
-            restore=subprocess.run(["psql",local_db,"-X","--single-transaction",
-              "--set","ON_ERROR_STOP=1","--command",r"\\set VERBOSITY verbose",*stage_args],
-              env=env,text=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+        for stage_name, sql_path in restore_stages:
+            with sql_path.open("rb") as source:
+                restore=subprocess.run(["docker","exec","-i","marvdasht-restore-db",
+                  "psql","-U","postgres","-d","postgres","-X","--single-transaction",
+                  "--set","ON_ERROR_STOP=1","--file","-"],
+                  env=env,stdin=source,text=False,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
             if restore.returncode:
-                # Do not emit raw diagnostics: they can contain production row values.
-                diagnostic=next((line for line in (restore.stderr or "").splitlines()
-                  if "ERROR:" in line), "PostgreSQL reported an unspecified restore error")
-                diagnostic=re.sub(r'"[^"]*"','"[identifier]"',diagnostic)
-                diagnostic=re.sub(r"'[^']*'","'[value]'",diagnostic)
-                diagnostic=re.sub(r"\\b[0-9]{4,}\\b","[number]",diagnostic)
-                diagnostic=re.sub(r"\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b","[uuid]",diagnostic)
-                match=re.search(r"\\b([0-9A-Z]{5}):",diagnostic)
-                code=match.group(1) if match else "unavailable"
-                safe=diagnostic[:300]
+                diagnostic=(restore.stderr or b"").decode("utf-8","replace")
+                first=next((line for line in diagnostic.splitlines() if "ERROR:" in line),
+                  "PostgreSQL reported an unspecified restore error")
+                first=re.sub(r'"[^"]*"','"[identifier]"',first)
+                first=re.sub(r"'[^']*'","'[value]'",first)
+                first=re.sub(r"\\b[0-9]{4,}\\b","[number]",first)
+                first=re.sub(r"\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b","[uuid]",first)
                 raise RuntimeError("Local database restore test failed during "+stage_name+
-                  " stage (SQLSTATE "+code+"): "+safe)
+                  " stage: "+first[:300])
             print("Local database restore "+stage_name+" stage passed.",flush=True)
+
+        data_restore=db/"data-restore.sql"
+        with data_restore.open("wb") as out, (db/"data.sql").open("rb") as source:
+            out.write(b"SET session_replication_role = replica;\\n")
+            for chunk in iter(lambda: source.read(1024*1024),b""):
+                out.write(chunk)
+        with data_restore.open("rb") as source:
+            restore=subprocess.run(["docker","exec","-i","marvdasht-restore-db",
+              "psql","-U","postgres","-d","postgres","-X","--single-transaction",
+              "--set","ON_ERROR_STOP=1","--file","-"],
+              env=env,stdin=source,text=False,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+        if restore.returncode:
+            diagnostic=(restore.stderr or b"").decode("utf-8","replace")
+            first=next((line for line in diagnostic.splitlines() if "ERROR:" in line),
+              "PostgreSQL reported an unspecified restore error")
+            first=re.sub(r'"[^"]*"','"[identifier]"',first)
+            first=re.sub(r"'[^']*'","'[value]'",first)
+            first=re.sub(r"\\b[0-9]{4,}\\b","[number]",first)
+            first=re.sub(r"\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b","[uuid]",first)
+            raise RuntimeError("Local database restore test failed during data stage: "+first[:300])
+        print("Local database restore data stage passed.",flush=True)
         print("Local database restore test passed.")
+
 
         bucket_info=api_json(base.rstrip("/")+"/storage/v1/bucket","GET",{"apikey":service,"Authorization":"Bearer "+service})
         if not isinstance(bucket_info,list): raise RuntimeError("Could not read Storage bucket configuration")
