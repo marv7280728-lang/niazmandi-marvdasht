@@ -232,7 +232,7 @@ private fun Marketplace(context:Context) {
                 val raw=api(context,"/rest/v1/rpc/open_ad_conversation","POST",JSONObject().put("p_ad_id",ad.id).toString(),current.access)
                 val id=raw.trim().trim('"')
                 val conversation=Conversation(id,ad.id,ad.title,ad.seller.ifBlank{"آگهی‌دهنده"})
-                (context as ComponentActivity).runOnUiThread{chatBusy=false;loadMessages(conversation)}
+                (context as ComponentActivity).runOnUiThread{detail=null;chatBusy=false;loadMessages(conversation)}
             }catch(e:Exception){(context as ComponentActivity).runOnUiThread{chatBusy=false;message=e.message ?: "شروع گفت‌وگو ناموفق بود"}}
         }
     }
