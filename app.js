@@ -1157,3 +1157,43 @@ if(analyticsSearch)analyticsSearch.addEventListener("keydown",e=>{
   timer=setTimeout(()=>{taps=0},3200);
  });
 })();
+
+
+/* Lock the document behind open dialogs while preserving independent sheet scrolling. */
+(function(){
+ const body=document.body;
+ if(!body||body.dataset.modalScrollLockInit==="1")return;
+ body.dataset.modalScrollLockInit="1";
+ let locked=false,scrollY=0,previousStyles=null;
+ const hasOpenModal=()=>Boolean(document.querySelector(".modal.show"));
+ function syncModalScrollLock(){
+  const shouldLock=hasOpenModal();
+  if(shouldLock&&!locked){
+   locked=true;
+   scrollY=window.scrollY||window.pageYOffset||0;
+   previousStyles={position:body.style.position,top:body.style.top,left:body.style.left,right:body.style.right,width:body.style.width};
+   body.style.position="fixed";
+   body.style.top="-"+scrollY+"px";
+   body.style.left="0";
+   body.style.right="0";
+   body.style.width="100%";
+   document.documentElement.classList.add("modal-scroll-locked");
+   body.classList.add("modal-scroll-locked");
+  }else if(!shouldLock&&locked){
+   locked=false;
+   const styles=previousStyles||{};
+   body.style.position=styles.position||"";
+   body.style.top=styles.top||"";
+   body.style.left=styles.left||"";
+   body.style.right=styles.right||"";
+   body.style.width=styles.width||"";
+   document.documentElement.classList.remove("modal-scroll-locked");
+   body.classList.remove("modal-scroll-locked");
+   previousStyles=null;
+   window.scrollTo(0,scrollY);
+  }
+ }
+ const observer=new MutationObserver(syncModalScrollLock);
+ observer.observe(body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+ syncModalScrollLock();
+})();
