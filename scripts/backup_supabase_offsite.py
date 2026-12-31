@@ -286,7 +286,7 @@ def main():
 
         data_restore=db/"data-restore.sql"
         with data_restore.open("wb") as out, (db/"data.sql").open("rb") as source:
-            out.write(b"SET session_replication_role = replica;\\n")
+            out.write(b"SET session_replication_role = replica;\n")
             for chunk in iter(lambda: source.read(1024*1024),b""):
                 out.write(chunk)
         with data_restore.open("rb") as source:
