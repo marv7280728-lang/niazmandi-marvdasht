@@ -69,6 +69,29 @@ jobs:
           gpg --batch --with-colons --list-keys 62EF38B3FA464C366AACDB18DF9A2C5640E91F83 > "$RUNNER_TEMP/public-key.txt"
           grep -q '^fpr:::::::::62EF38B3FA464C366AACDB18DF9A2C5640E91F83:' "$RUNNER_TEMP/public-key.txt"
 
+      - name: Verify Supabase database credentials before starting local stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys, subprocess, urllib.parse
+          sys.path.insert(0, ".")
+          from scripts.backup_supabase_offsite import normalize_postgres_url
+          url = normalize_postgres_url(os.environ["SUPABASE_DB_URL"])
+          parsed = urllib.parse.urlsplit(url)
+          username = urllib.parse.unquote(parsed.username or "")
+          print(f"Database target: {parsed.hostname}:{parsed.port}/{parsed.path.lstrip('/')} as {username}")
+          result = subprocess.run(
+              ["psql", url, "-X", "-v", "ON_ERROR_STOP=1", "-At", "-c", "SELECT current_user"],
+              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+          )
+          if result.returncode:
+              print("Database authentication preflight failed. Verify the database password and the exact Session Pooler connection string in SUPABASE_DB_URL.")
+              print("\n".join(result.stderr.splitlines()[-5:]))
+              raise SystemExit(1)
+          print("Database authentication passed; server role: " + result.stdout.strip())
+          PY
+
       - name: Start isolated local Supabase database for restore test
         shell: bash
         run: |
