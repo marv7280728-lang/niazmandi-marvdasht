@@ -2,13 +2,12 @@
 """Encrypted off-site Supabase database + Storage backup."""
 from __future__ import annotations
 import datetime as dt, hashlib, json, os, pathlib, subprocess, sys, tarfile, tempfile, time
-import urllib.error, urllib.parse, urllib.request
+import urllib.error, urllib.parse, urllib.request, http.client
 
 PROJECT_REF = "mtelrdfxpwokijvbijot"
 BUCKET = "ad-images"
 RETENTION = 7
 MAX_SOURCE_BYTES = 8_500_000_000
-MAX_R2_BYTES = 8_500_000_000
 PAGE_SIZE = 100
 
 def sha256_file(path):
@@ -109,27 +108,92 @@ def download(base, key, object_key, target):
         time.sleep(min(2 ** attempt, 30))
     raise RuntimeError("Storage download retry limit exceeded")
 
-def aws(args, env):
-    return run(["aws","--endpoint-url",env["R2_ENDPOINT"],"--region","auto",*args],env)
+def github_json(url, method, token, payload=None):
+    headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,
+             "X-GitHub-Api-Version":"2026-03-10","User-Agent":"MarvdashtEncryptedBackup"}
+    data=None if payload is None else json.dumps(payload).encode()
+    req=urllib.request.Request(url,data=data,headers=headers,method=method)
+    try:
+        with urllib.request.urlopen(req,timeout=120) as res:
+            raw=res.read()
+            return json.loads(raw.decode()) if raw else None
+    except urllib.error.HTTPError as e:
+        raise RuntimeError("GitHub API returned HTTP "+str(e.code)+"; response body suppressed") from e
 
-def r2_list(env):
-    raw = aws(["s3api","list-objects-v2","--bucket",env["R2_BUCKET"],"--prefix","marvdasht/daily/","--output","json"],env)
-    return json.loads(raw).get("Contents",[]) or []
+def upload_release_asset(upload_url, name, path, token):
+    parsed=urllib.parse.urlsplit(upload_url.split("{",1)[0])
+    url=parsed.scheme+"://"+parsed.netloc+parsed.path+"?"+urllib.parse.urlencode({"name":name})
+    target=urllib.parse.urlsplit(url)
+    conn=http.client.HTTPSConnection(target.hostname,timeout=900)
+    size=path.stat().st_size
+    conn.putrequest("POST",target.path+"?"+target.query)
+    conn.putheader("Authorization","Bearer "+token)
+    conn.putheader("Accept","application/vnd.github+json")
+    conn.putheader("Content-Type","application/octet-stream")
+    conn.putheader("Content-Length",str(size))
+    conn.putheader("User-Agent","MarvdashtEncryptedBackup")
+    conn.endheaders()
+    try:
+        with path.open("rb") as source:
+            while True:
+                chunk=source.read(1024*1024)
+                if not chunk: break
+                conn.send(chunk)
+        response=conn.getresponse()
+        raw=response.read()
+        if response.status!=201:
+            raise RuntimeError("GitHub release asset upload failed with HTTP "+str(response.status))
+        return json.loads(raw.decode())
+    finally:
+        conn.close()
+
+def verify_release_asset(asset, expected_size, expected_digest):
+    if asset.get("state")!="uploaded" or int(asset.get("size",-1))!=expected_size:
+        raise RuntimeError("GitHub release asset size/state verification failed")
+    server_digest=asset.get("digest")
+    if server_digest and server_digest.lower()!="sha256:"+expected_digest:
+        raise RuntimeError("GitHub server SHA-256 digest mismatch")
+    url=asset.get("browser_download_url")
+    if not url: raise RuntimeError("GitHub release asset download URL missing")
+    h=hashlib.sha256(); total=0
+    with urllib.request.urlopen(url,timeout=900) as response:
+        while True:
+            chunk=response.read(1024*1024)
+            if not chunk: break
+            h.update(chunk); total+=len(chunk)
+    if total!=expected_size or h.hexdigest()!=expected_digest:
+        raise RuntimeError("GitHub release read-back SHA-256 verification failed")
+    return server_digest or ("sha256:"+h.hexdigest())
+
+def prune_backup_releases(token, current_tag):
+    base="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]
+    releases=github_json(base+"/releases?per_page=100&page=1","GET",token) or []
+    backups=[r for r in releases if str(r.get("tag_name","")).startswith("supabase-backup-")]
+    backups.sort(key=lambda r:r.get("created_at",""),reverse=True)
+    for old in backups[RETENTION:]:
+        tag=old.get("tag_name","")
+        if tag==current_tag: continue
+        github_json(base+"/releases/"+str(old["id"]),"DELETE",token)
+        try:
+            github_json(base+"/git/refs/tags/"+urllib.parse.quote(tag,safe=""),"DELETE",token)
+        except Exception:
+            print("WARNING: old backup release deleted but its tag cleanup needs review.")
 
 def main():
     dburl=need("SUPABASE_DB_URL"); service=need("SUPABASE_SERVICE_ROLE_KEY")
-    base=need("SUPABASE_URL"); account=need("R2_ACCOUNT_ID")
-    access=need("R2_ACCESS_KEY_ID"); secret=need("R2_SECRET_ACCESS_KEY"); bucket=need("R2_BUCKET")
+    base=need("SUPABASE_URL"); token=need("GITHUB_TOKEN")
+    repository=need("GITHUB_REPOSITORY")
+    if repository.lower()!="marv7280728-lang/niazmandi-marvdasht": raise RuntimeError("Unexpected GitHub repository; refusing backup destination")
     fingerprint=need("BACKUP_GPG_FINGERPRINT").replace(" ","").upper()
     if len(fingerprint)!=40 or any(c not in "0123456789ABCDEF" for c in fingerprint): raise RuntimeError("Invalid GPG fingerprint")
     if PROJECT_REF not in base: raise RuntimeError("Supabase URL does not match the configured production project")
-    if not bucket or "/" in bucket: raise RuntimeError("R2 bucket must be a bucket name")
     env=os.environ.copy()
-    env.update({"AWS_ACCESS_KEY_ID":access,"AWS_SECRET_ACCESS_KEY":secret,"AWS_DEFAULT_REGION":"auto",
-      "AWS_EC2_METADATA_DISABLED":"true","R2_ENDPOINT":"https://"+account+".r2.cloudflarestorage.com",
-      "R2_BUCKET":bucket,"SUPABASE_TELEMETRY_DISABLED":"1","DO_NOT_TRACK":"1"})
+    env.update({"SUPABASE_TELEMETRY_DISABLED":"1","DO_NOT_TRACK":"1"})
     now=dt.datetime.now(dt.timezone.utc); date=now.strftime("%Y-%m-%d")
-    keypath="marvdasht/daily/"+date+"/backup.tar.gz.gpg"
+    stamp=now.strftime("%Y%m%d-%H%M%S")
+    tag="supabase-backup-"+stamp
+    asset_name="supabase-backup-"+stamp+".tar.gz.gpg"
+    api_base="https://api.github.com/repos/"+repository
 
     with tempfile.TemporaryDirectory(prefix="marvdasht-backup-") as temp:
         root=pathlib.Path(temp); stage=root/"payload"; db=stage/"database"; images=stage/"storage"/BUCKET
@@ -198,27 +262,20 @@ def main():
         run(["gpg","--batch","--yes","--trust-model","always","--recipient",fingerprint,
              "--output",str(encrypted),"--encrypt",str(archive)],env)
         size=encrypted.stat().st_size; digest=sha256_file(encrypted)
+        if size>=2*1024*1024*1024:
+            raise RuntimeError("Encrypted backup exceeds GitHub's 2 GiB per-release-asset limit")
 
-        existing=r2_list(env); others=[o for o in existing if o.get("Key")!=keypath]
-        keep=sorted(others,key=lambda o:o.get("LastModified",""),reverse=True)[:RETENTION-1]
-        projected=size+sum(int(o.get("Size",0)) for o in keep)
-        if projected>MAX_R2_BYTES: raise RuntimeError("Projected retained backup size exceeds 8.5 GB; no older backup was deleted")
-        aws(["s3","cp",str(encrypted),f"s3://{bucket}/{keypath}","--no-progress","--only-show-errors",
-             "--metadata",f"sha256={digest}"],env)
-        head=json.loads(aws(["s3api","head-object","--bucket",bucket,"--key",keypath,"--output","json"],env))
-        if int(head.get("ContentLength",-1))!=size: raise RuntimeError("R2 uploaded object size verification failed")
-        roundtrip=root/"r2-roundtrip.gpg"
-        aws(["s3","cp",f"s3://{bucket}/{keypath}",str(roundtrip),"--no-progress","--only-show-errors"],env)
-        if sha256_file(roundtrip)!=digest: raise RuntimeError("R2 SHA-256 read-back verification failed; retention cleanup skipped")
-
-        after=r2_list(env); ordered=sorted(after,key=lambda o:o.get("LastModified",""),reverse=True)
-        for old in ordered[RETENTION:]:
-            oldkey=old.get("Key","")
-            if oldkey.startswith("marvdasht/daily/"):
-                aws(["s3api","delete-object","--bucket",bucket,"--key",oldkey],env)
-        print(json.dumps({"status":"success","backup_key":keypath,"encrypted_bytes":size,"sha256":digest,
+        release=github_json(api_base+"/releases","POST",token,{
+          "tag_name":tag,"target_commitish":"main","name":"Encrypted Supabase Backup "+now.strftime("%Y-%m-%d %H:%M UTC"),
+          "body":"Automated encrypted Supabase database and Storage snapshot.\n\nOnly the encrypted asset is attached; the decryption private key is kept offline."
+        })
+        asset=upload_release_asset(release["upload_url"],asset_name,encrypted,token)
+        server_digest=verify_release_asset(asset,size,digest)
+        prune_backup_releases(token,tag)
+        print(json.dumps({"status":"success","release_url":release.get("html_url"),"tag":tag,
+          "asset_name":asset_name,"encrypted_bytes":size,"sha256":digest,"server_digest":server_digest,
           "storage_objects":len(manifest),"storage_bytes":total,"retention":RETENTION,
-          "database_restore_test":"passed","r2_roundtrip_verified":True},ensure_ascii=False))
+          "database_restore_test":"passed","github_readback_verified":True},ensure_ascii=False))
 
 if __name__=="__main__":
     try: main()
