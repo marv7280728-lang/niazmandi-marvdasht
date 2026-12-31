@@ -124,8 +124,12 @@ jobs:
           docker run --detach --name marvdasht-restore-db --platform linux/amd64 \
             --restart=no -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=postgres \
             -p 127.0.0.1:54322:5432 "supabase/postgres:${postgres_tag}"
+          # This platform role is intentionally omitted by Supabase's role-only dump
+          # on some projects, but grants in the dump can still reference it.
           for attempt in {1..60}; do
             if docker exec marvdasht-restore-db pg_isready -U postgres -d postgres >/dev/null 2>&1; then
+              docker exec marvdasht-restore-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+                -c 'DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ''supabase_realtime_admin'') THEN CREATE ROLE supabase_realtime_admin NOLOGIN; END IF; END $;'
               echo "Isolated PostgreSQL is ready."
               exit 0
             fi
