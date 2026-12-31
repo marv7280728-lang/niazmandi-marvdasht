@@ -218,7 +218,13 @@ def list_objects(base, key):
     url = base.rstrip("/") + "/storage/v1/object/list/" + BUCKET
     headers = {"apikey":key, "Authorization":"Bearer " + key, "Content-Type":"application/json"}
     found = {}
+    visited_prefixes = set()
+    duplicate_entries = 0
     def scan(prefix):
+        nonlocal duplicate_entries
+        if prefix in visited_prefixes:
+            return
+        visited_prefixes.add(prefix)
         offset = 0
         while True:
             items = api_json(url, "POST", headers, {"prefix":prefix,"limit":PAGE_SIZE,"offset":offset,"sortBy":{"column":"name","order":"asc"}})
@@ -233,12 +239,18 @@ def list_objects(base, key):
                     scan(full.rstrip("/") + "/")
                 else:
                     if full in found:
-                        raise RuntimeError("Duplicate Storage path detected")
+                        previous = found[full]
+                        if previous.get("id") == item.get("id") and previous.get("metadata") == item.get("metadata"):
+                            duplicate_entries += 1
+                            continue
+                        raise RuntimeError("Conflicting duplicate Storage object listing detected")
                     found[full] = item
             if len(items) < PAGE_SIZE:
                 break
             offset += len(items)
     scan("")
+    if duplicate_entries:
+        print("Storage listing returned " + str(duplicate_entries) + " identical duplicate entries; safely deduplicated.", flush=True)
     return [found[k] for k in sorted(found)]
 
 def safe_path(key):
