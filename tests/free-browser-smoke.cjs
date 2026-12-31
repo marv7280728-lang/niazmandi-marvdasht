@@ -186,12 +186,13 @@ assert(
     await guestPostPage.locator("#nativeAdGrowthCta").click();
     await guestPostPage.locator("#formModal.show").waitFor({ state: "visible" });
     await guestPostPage.locator('#form [name="title"]').fill("آگهی آزمایشی مهمان");
-    await guestPostPage.locator('#form [name="seller"]').fill("کاربر آزمایشی");
-    await guestPostPage.locator('#form [name="phone"]').fill("09123456789");
+    await guestPostPage.locator('#form [name="category"]').selectOption({ index: 1 });
     await guestPostPage.locator("#submitAd").click();
     await guestPostPage.locator('[data-post-step="1"]').waitFor({ state: "visible" });
     await guestPostPage.locator("#submitAd").click();
     await guestPostPage.locator('[data-post-step="2"]').waitFor({ state: "visible" });
+    await guestPostPage.locator('#form [name="seller"]').fill("کاربر آزمایشی");
+    await guestPostPage.locator('#form [name="phone"]').fill("09123456789");
     await guestPostPage.locator("#submitAd").click();
     await guestPostPage.locator("#accountModal.show").waitFor({ state: "visible" });
     assert(await guestPostPage.locator("#formModal.show").count() === 0 &&
