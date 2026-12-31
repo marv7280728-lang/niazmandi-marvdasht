@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -777,7 +778,21 @@ private fun Marketplace(context:Context) {
                                 } else (context as ComponentActivity).runOnUiThread{busy=false;message="حساب ساخته شد. صندوق ایمیل را بررسی و ایمیل را تأیید کن؛ سپس وارد شو."}
                             } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=e.message ?: "عملیات ناموفق بود. دوباره تلاش کن."}}
                         }
-                    },Modifier.fillMaxWidth().height(52.dp).background(GoldMetal,RoundedCornerShape(15.dp)),enabled=!busy,shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))) {
+                    },Modifier.fillMaxWidth().height(54.dp)
+                        .shadow(9.dp,RoundedCornerShape(15.dp))
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(GoldMetal,RoundedCornerShape(15.dp))
+                        .border(1.dp,GoldLight.copy(alpha=.82f),RoundedCornerShape(15.dp)),
+                        enabled=!busy,
+                        shape=RoundedCornerShape(15.dp),
+                        elevation=ButtonDefaults.buttonElevation(defaultElevation=0.dp,pressedElevation=0.dp,disabledElevation=0.dp),
+                        colors=ButtonDefaults.buttonColors(
+                            containerColor=Color.Transparent,
+                            contentColor=Color(0xFF080808),
+                            disabledContainerColor=Color.Transparent,
+                            disabledContentColor=Color(0xFF080808).copy(alpha=.72f)
+                        )
+                    ) {
                         Text(if(busy)"در حال انجام…" else if(authMode=="ثبت‌نام")"ساخت حساب کاربری" else "ورود امن",fontWeight=FontWeight.ExtraBold,fontSize=14.sp)
                     }
                     TextButton(onClick={authMode=if(authMode=="ورود")"ثبت‌نام" else "ورود";message="";confirmPassword="";displayName=""},modifier=Modifier.fillMaxWidth()) { Text(if(authMode=="ورود")"حساب نداری؟ ثبت‌نام رایگان" else "قبلاً حساب ساخته‌ای؟ ورود",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Bold) }
@@ -1651,14 +1666,29 @@ private fun FormSection(title:String,subtitle:String,content:@Composable ColumnS
 
 @Composable
 private fun PremiumNavItem(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,selected:Boolean,modifier:Modifier=Modifier,onClick:()->Unit){
+    val iconScale by animateFloatAsState(
+        targetValue=if(selected)1.08f else 1f,
+        animationSpec=spring(dampingRatio=.62f,stiffness=520f),
+        label="navIconScale"
+    )
     Column(
-        modifier.fillMaxHeight().clickable(onClick=onClick).padding(vertical=9.dp),
+        modifier.fillMaxHeight().clickable(onClick=onClick).padding(vertical=5.dp),
         horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.Center
     ) {
-        Icon(icon,contentDescription=label,tint=if(selected)GoldLight else Ink.copy(alpha=.72f),modifier=Modifier.size(if(selected)24.dp else 22.dp))
+        Box(
+            Modifier
+                .size(if(selected)43.dp else 39.dp)
+                .graphicsLayer { scaleX=iconScale; scaleY=iconScale }
+                .shadow(if(selected)8.dp else 4.dp,CircleShape)
+                .background(GoldMetal,CircleShape)
+                .border(1.dp,GoldLight.copy(alpha=if(selected).82f else .48f),CircleShape),
+            contentAlignment=Alignment.Center
+        ) {
+            Icon(icon,contentDescription=label,tint=Color(0xFF080808),modifier=Modifier.size(if(selected)23.dp else 21.dp))
+        }
         Spacer(Modifier.height(3.dp))
-        Text(label,fontSize=9.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=if(selected)GoldLight else Ink.copy(alpha=.72f))
+        Text(label,fontSize=9.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
     }
 }
 
