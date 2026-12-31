@@ -36,8 +36,8 @@ def main():
     except urllib.error.HTTPError as e:
         if e.code!=404: raise
         payload=json.dumps({"id":bucket,"name":bucket,"public":bool(config.get("public",True)),
-          "file_size_limit":config.get("fileSizeLimit",5242880),
-          "allowed_mime_types":config.get("allowedMimeTypes",["image/jpeg","image/png","image/webp"])}).encode()
+          "file_size_limit":config.get("file_size_limit",config.get("fileSizeLimit",5242880)),
+          "allowed_mime_types":config.get("allowed_mime_types",config.get("allowedMimeTypes",["image/jpeg","image/png","image/webp"]))}).encode()
         call(base+"/storage/v1/bucket","POST",key,payload)
     total=0
     for item in manifest["objects"]:
