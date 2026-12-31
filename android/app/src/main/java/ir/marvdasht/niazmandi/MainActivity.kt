@@ -345,9 +345,9 @@ private fun Marketplace(context:Context) {
                     Text("حساب کاربری", fontSize=22.sp, fontWeight=FontWeight.ExtraBold, color=Dark)
                     Text("با ایمیل خودت وارد شو یا یک حساب رایگان بساز.", fontSize=12.sp,color=Color.Gray)
                     Spacer(Modifier.height(16.dp))
-                    OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("ایمیل")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
+                    OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text("ایمیل")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green))
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("گذرواژه")},singleLine=true,visualTransformation=PasswordVisualTransformation())
+                    OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text("گذرواژه")},singleLine=true,visualTransformation=PasswordVisualTransformation(),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green))
                     if(message.isNotBlank()) Text(message,color=MaterialTheme.colorScheme.error)
                     Button(onClick={
                         if(email.isBlank() || password.length<8){message="ایمیل و گذرواژه معتبر را وارد کنید.";return@Button}
