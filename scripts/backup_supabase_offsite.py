@@ -17,135 +17,6 @@ def sha256_file(path):
             h.update(chunk)
     return h.hexdigest()
 
-def quote_ident(value):
-    return '"' + value.replace('"', '""') + '"'
-
-def managed_column_catalog_query():
-    return r"""
-    SELECT COALESCE(json_agg(json_build_object(
-      'schema', n.nspname,
-      'table', c.relname,
-      'column', a.attname,
-      'type', format_type(a.atttypid, a.atttypmod),
-      'not_null', a.attnotnull,
-      'default', pg_get_expr(ad.adbin, ad.adrelid),
-      'identity', a.attidentity,
-      'generated', a.attgenerated,
-      'collation_schema', CASE WHEN a.attcollation <> ty.typcollation THEN cn.nspname END,
-      'collation_name', CASE WHEN a.attcollation <> ty.typcollation THEN co.collname END
-    ) ORDER BY n.nspname, c.relname, a.attnum), '[]'::json)::text
-    FROM pg_attribute a
-    JOIN pg_class c ON c.oid = a.attrelid
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    JOIN pg_type ty ON ty.oid = a.atttypid
-    LEFT JOIN pg_attrdef ad ON ad.adrelid = c.oid AND ad.adnum = a.attnum
-    LEFT JOIN pg_collation co ON co.oid = a.attcollation
-    LEFT JOIN pg_namespace cn ON cn.oid = co.collnamespace
-    WHERE n.nspname IN ('auth', 'storage')
-      AND c.relkind IN ('r', 'p')
-      AND a.attnum > 0
-      AND NOT a.attisdropped;
-    """
-
-def managed_catalog_from_local():
-    sql = managed_column_catalog_query()
-    return run([
-        "docker", "exec", "-e", "PGPASSWORD=postgres", "marvdasht-restore-db",
-        "psql", "-U", "supabase_admin", "-d", "postgres", "-X", "-A", "-t",
-        "-v", "ON_ERROR_STOP=1", "-c", sql
-    ], os.environ.copy()).strip()
-
-def prepare_managed_restore_columns(dburl, env):
-    """Align only missing auth/storage table columns for a faithful data COPY test.
-
-    Never drops or excludes source data. Missing tables, incompatible existing
-    types, identity columns, and generated columns fail closed.
-    """
-    sql = managed_column_catalog_query()
-    remote_raw = run([
-        "psql", dburl, "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", sql
-    ], env, dburl).strip()
-    local_raw = managed_catalog_from_local()
-    source = json.loads(remote_raw)
-    local = json.loads(local_raw)
-    source_tables = {(x["schema"], x["table"]) for x in source}
-    local_tables = {(x["schema"], x["table"]) for x in local}
-    missing_tables = sorted(source_tables - local_tables)
-    if missing_tables:
-        first = ", ".join(schema + "." + table for schema, table in missing_tables[:8])
-        raise RuntimeError("Isolated restore image is missing managed source tables: " + first)
-    local_by_key = {(x["schema"], x["table"], x["column"]): x for x in local}
-    additions = []
-    for col in source:
-        key = (col["schema"], col["table"], col["column"])
-        existing = local_by_key.get(key)
-        if existing:
-            if existing["type"] != col["type"]:
-                raise RuntimeError("Managed column type mismatch: " + ".".join(key) +
-                                   " (source " + col["type"] + ", restore " + existing["type"] + ")")
-            if existing["identity"] != col["identity"] or existing["generated"] != col["generated"]:
-                raise RuntimeError("Managed column identity/generated mismatch: " + ".".join(key))
-            continue
-        if col["identity"] or col["generated"]:
-            raise RuntimeError("Cannot safely synthesize missing identity/generated column: " + ".".join(key))
-        additions.append(col)
-
-    if additions:
-        ddl = []
-        for col in additions:
-            table = quote_ident(col["schema"]) + "." + quote_ident(col["table"])
-            column = quote_ident(col["column"])
-            statement = "ALTER TABLE " + table + " ADD COLUMN " + column + " " + col["type"]
-            if col.get("collation_schema") and col.get("collation_name"):
-                statement += " COLLATE " + quote_ident(col["collation_schema"]) + "." + quote_ident(col["collation_name"])
-            ddl.append(statement + ";")
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
-            handle.write("\n".join(ddl) + "\n")
-            ddl_path = pathlib.Path(handle.name)
-        try:
-            with ddl_path.open("rb") as source_file:
-                result = subprocess.run([
-                    "docker", "exec", "-e", "PGPASSWORD=postgres", "-i", "marvdasht-restore-db",
-                    "psql", "-U", "supabase_admin", "-d", "postgres", "-X",
-                    "--single-transaction", "-v", "ON_ERROR_STOP=1", "-f", "-"
-                ], env=env, stdin=source_file, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-            if result.returncode:
-                raise RuntimeError("Could not align managed restore columns: " +
-                                   (result.stderr or b"").decode("utf-8", "replace").splitlines()[-1][:250])
-        finally:
-            ddl_path.unlink(missing_ok=True)
-    print("Managed restore compatibility: added " + str(len(additions)) +
-          " missing auth/storage columns; no source data was excluded.", flush=True)
-    return additions
-
-def finalize_managed_restore_columns(additions, env):
-    ddl = []
-    for col in additions:
-        table = quote_ident(col["schema"]) + "." + quote_ident(col["table"])
-        column = quote_ident(col["column"])
-        if col.get("default") is not None:
-            ddl.append("ALTER TABLE " + table + " ALTER COLUMN " + column +
-                       " SET DEFAULT " + col["default"] + ";")
-        if col.get("not_null"):
-            ddl.append("ALTER TABLE " + table + " ALTER COLUMN " + column + " SET NOT NULL;")
-    if not ddl:
-        return
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
-        handle.write("\n".join(ddl) + "\n")
-        ddl_path = pathlib.Path(handle.name)
-    try:
-        with ddl_path.open("rb") as source_file:
-            result = subprocess.run([
-                "docker", "exec", "-e", "PGPASSWORD=postgres", "-i", "marvdasht-restore-db",
-                "psql", "-U", "supabase_admin", "-d", "postgres", "-X",
-                "--single-transaction", "-v", "ON_ERROR_STOP=1", "-f", "-"
-            ], env=env, stdin=source_file, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        if result.returncode:
-            raise RuntimeError("Could not finalize managed restore column constraints: " +
-                               (result.stderr or b"").decode("utf-8", "replace").splitlines()[-1][:250])
-    finally:
-        ddl_path.unlink(missing_ok=True)
-
 def need(name):
     value = os.environ.get(name, "").strip()
     if not value:
@@ -364,8 +235,9 @@ def main():
         dump_cmds=[
           ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"roles.sql"),"--role-only"],
           ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"schema.sql")],
+          ["supabase","db","dump",f"--db-url={dburl}","--schema=auth,storage","-f",str(db/"managed-schema.sql")],
           ["supabase","db","dump",f"--db-url={dburl}","-f",str(db/"data.sql"),"--data-only","--use-copy","-x","storage.buckets_vectors","-x","storage.vector_indexes"]]
-        dump_labels = ["database roles dump", "database schema dump", "database data dump"]
+        dump_labels = ["database roles dump", "database schema dump", "managed auth/storage schema dump", "database data dump"]
         for label, cmd in zip(dump_labels, dump_cmds):
             print("Starting " + label + ".", flush=True)
             run(cmd, env, dburl)
@@ -388,14 +260,25 @@ def main():
         if cat.returncode: raise RuntimeError("Could not export managed-schema supplement: "+cat.stderr.replace(dburl,"[REDACTED]")[-6000:])
         (db/"managed-schema-supplement.json").write_text(cat.stdout.strip()+"\n",encoding="utf-8")
 
-        # Restore against the same Supabase PostgreSQL build as production.
-        # The base dump intentionally excludes platform-managed auth/storage DDL;
-        # align any missing managed columns from the live catalog before COPY.
+        # Restore platform-managed schemas from the live project first, then
+        # the ordinary application schema. The image defaults are discarded
+        # only inside this disposable restore-test database.
         restore_stages=[
           ("roles", db/"roles.sql"),
+          ("managed auth/storage schema", db/"managed-schema.sql"),
           ("schema", db/"schema.sql"),
         ]
         for stage_name, sql_path in restore_stages:
+            if stage_name == "managed auth/storage schema":
+                drop = subprocess.run([
+                    "docker", "exec", "-e", "PGPASSWORD=postgres", "marvdasht-restore-db",
+                    "psql", "-U", "supabase_admin", "-d", "postgres", "-X",
+                    "-v", "ON_ERROR_STOP=1", "-c",
+                    "DROP SCHEMA IF EXISTS storage CASCADE; DROP SCHEMA IF EXISTS auth CASCADE;"
+                ], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                if drop.returncode:
+                    raise RuntimeError("Could not prepare isolated managed-schema restore: " +
+                                       (drop.stderr or b"").decode("utf-8", "replace").splitlines()[-1][:250])
             with sql_path.open("rb") as source:
                 restore=subprocess.run(["docker","exec","-e","PGPASSWORD=postgres","-i","marvdasht-restore-db",
                   "psql","-U","supabase_admin","-d","postgres","-X","--single-transaction",
@@ -424,7 +307,6 @@ def main():
                   " stage: "+first[:300])
             print("Local database restore "+stage_name+" stage passed.",flush=True)
 
-        managed_additions = prepare_managed_restore_columns(dburl, env)
         data_restore=db/"data-restore.sql"
         with data_restore.open("wb") as out, (db/"data.sql").open("rb") as source:
             out.write(b"SET session_replication_role = replica;\n")
@@ -451,8 +333,6 @@ def main():
             first=re.sub(r"\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b","[uuid]",first)
             raise RuntimeError("Local database restore test failed during data stage: "+first[:300])
         print("Local database restore data stage passed.",flush=True)
-        finalize_managed_restore_columns(managed_additions, env)
-        print("Managed restore column constraints finalized.",flush=True)
         print("Local database restore test passed.")
 
 
@@ -477,7 +357,7 @@ def main():
         (stage/"storage-manifest.json").write_text(json.dumps({"bucket":BUCKET,"object_count":len(manifest),
           "total_bytes":total,"objects":manifest},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         meta={"project_ref":PROJECT_REF,"created_at_utc":now.isoformat(),
-          "database_dump_files":["database/roles.sql","database/schema.sql","database/data.sql","database/managed-schema-supplement.json"],
+          "database_dump_files":["database/roles.sql","database/schema.sql","database/managed-schema.sql","database/data.sql","database/managed-schema-supplement.json"],
           "storage_bucket":BUCKET,"storage_object_count":len(manifest),"storage_bytes":total,
           "retention_successful_snapshots":RETENTION,"encryption":"GPG public-key encryption; private key remains offline"}
         (stage/"backup-meta.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
