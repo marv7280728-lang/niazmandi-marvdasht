@@ -365,7 +365,7 @@ assert(
         { id: "filter-tara-auto", title: "تارا اتوماتیک مدل ۱۴۰۱", category: "خودرو و موتور", price: "۱۳۰۰۰۰۰۰۰۰", area: "مرودشت", description: "خودرو سالم", seller: "آزمایشی", icon: "🚗", source: "local", status: "approved", created_at: "2026-12-28T10:00:00Z", published_at: "2026-12-28T10:00:00Z", details: { "برند خودرو": "ایران‌خودرو", "مدل خودرو": "تارا", "گیربکس": "اتوماتیک" }, image_paths: [] }
       ]) })
     );
-    await filterPage.addInitScript(() => { if (!localStorage.getItem("nm_saved_searches")) localStorage.setItem("nm_saved_searches", JSON.stringify([{ name: "تارای من", q: "تارا", category: "خودرو و موتور", min: "", max: "", area: "", filters: {}, sort: "new", favoritesOnly: false, recentOnly: false, localAdsOnly: false, seenAdIds: ["filter-tara-manual"], newAdIds: [] }])); });
+    await filterPage.addInitScript(() => { if (!localStorage.getItem("nm_saved_searches")) localStorage.setItem("nm_saved_searches", JSON.stringify([{ name: "تارای من", q: "تارا", category: "خودرو و موتور", min: "", max: "", area: "", filters: {}, sort: "new", favoritesOnly: false, recentOnly: false, localAdsOnly: false, seenAdIds: ["filter-tara-manual"], newAdIds: [] }])); if (!localStorage.getItem("nm_favorites")) localStorage.setItem("nm_favorites", JSON.stringify(["filter-tara-manual"])); });
     await filterPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     await filterPage.waitForFunction(() => {
       const text = document.querySelector("#connection")?.textContent || "";
@@ -419,6 +419,16 @@ assert(
     await filterPage.locator("#savedSearchSelect").selectOption("1");
     assert(await filterPage.locator("#savedSearchNotice").isHidden(), "Opening a saved search did not clear its new-ad alert.");
     report.push("Saved search regression: inline naming, structured filters, sort restoration, same-device persistence and new-ad alerts all passed.");
+    await filterPage.locator("#favoriteFilter").click();
+    assert(await filterPage.locator("#ads .ad").count() === 1 &&
+      (await filterPage.locator("#ads .ad h3").innerText()).includes("دنده‌ای"),
+      "Favorites filter did not restrict results to the locally saved listing.");
+    assert(await filterPage.locator("#favoriteFilter").getAttribute("class").then(value => value.includes("active")),
+      "Favorites filter did not expose its active state.");
+    await filterPage.locator("#favoriteFilter").click();
+    assert(await filterPage.locator("#ads .ad").count() === 2,
+      "Disabling the favorites filter did not restore the full result set.");
+    report.push("Favorites: saved listing filter and active-state toggle passed with isolated local data.");
     report.push("Category-specific filter regression: transmission choices correctly narrow results; global search includes structured ad details.");
     await filterPage.close();
 
@@ -854,6 +864,56 @@ assert(
       "Synthetic admin pagination test unexpectedly attempted an unmocked write: " + unexpectedAdminWrites);
     report.push("No-op approval: empty database response produced a visible error and no success toast; all database traffic remained mocked.");
 
+
+
+    // Registration and password-recovery journeys are isolated from production Auth.
+    const authPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    authPage.on("pageerror", error => errors.push("auth: " + error.message));
+    const authRequests = [];
+    await authPage.route("https://mtelrdfxpwokijvbijot.supabase.co/auth/v1/**", async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const body = JSON.parse(request.postData() || "{}");
+      authRequests.push({ path: url.pathname, body });
+      if (url.pathname.endsWith("/signup")) {
+        return route.fulfill({ status: 200, contentType: "application/json",
+          body: JSON.stringify({ id: "synthetic-signup-user", email: body.email }) });
+      }
+      if (url.pathname.endsWith("/recover")) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+      }
+      return route.fulfill({ status: 400, contentType: "application/json",
+        body: JSON.stringify({ msg: "Unexpected synthetic Auth request." }) });
+    });
+    await authPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await authPage.locator('#bottomNav [data-nav="account"]').click();
+    await authPage.locator("#accountModal.show").waitFor({ state: "visible" });
+    await authPage.locator('#accountForm [name="email"]').fill("qa-signup@example.invalid");
+    await authPage.locator('#accountForm [name="password"]').fill("short1");
+    await authPage.locator('#accountForm [name="mode"]').selectOption("signup");
+    await authPage.locator("#accountSubmit").click();
+    assert(authRequests.length === 0,
+      "A password shorter than eight characters reached the Auth endpoint.");
+    await authPage.locator('#accountForm [name="password"]').fill("safe-test-password-2026");
+    authPage.once("dialog", dialog => dialog.accept());
+    await authPage.locator("#accountSubmit").click();
+    assert(authRequests.length === 1 && authRequests[0].path.endsWith("/signup") &&
+      authRequests[0].body.email === "qa-signup@example.invalid" &&
+      authRequests[0].body.password === "safe-test-password-2026",
+      "Free email registration did not send the expected isolated Auth payload.");
+    assert(await authPage.locator("#accountModal.show").isVisible() &&
+      await authPage.locator("#accountDashboard").isHidden(),
+      "Email-confirmation signup should not create a logged-in client session without an access token.");
+    authPage.once("dialog", dialog => dialog.accept());
+    await authPage.locator("#accountForgotPassword").click();
+    assert(authRequests.length === 2 && authRequests[1].path.endsWith("/recover") &&
+      authRequests[1].body.email === "qa-signup@example.invalid" &&
+      authRequests[1].body.redirect_to === new URL(BASE + "/").origin + new URL(BASE + "/").pathname,
+      "Password recovery did not send the entered email and same-site redirect.");
+    assert(await authPage.locator("#accountForgotPassword").isEnabled(),
+      "Password-recovery control remained disabled after the request completed.");
+    report.push("Account Auth: short-password rejection, email signup, confirmation-required state and password recovery passed with mocked Auth; no real account was created.");
+    await authPage.close();
 
     assert(errors.length === 0, "Uncaught browser errors: " + errors.join(" | "));
     report.push("Uncaught JavaScript page errors: none.");
