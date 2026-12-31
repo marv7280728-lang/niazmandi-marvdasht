@@ -1,6 +1,7 @@
 # اپلیکیشن اندروید Native
 
-- شناسه بسته: `ir.marvdasht.niazmandi`
+- شناسه بسته نسخه آزمایشی: `ir.marvdasht.niazmandi.native` (نصب هم‌زمان کنار نسخه قبلی)
+- شناسه بسته نسخه نهایی: `ir.marvdasht.niazmandi`
 - فناوری رابط: Kotlin + Jetpack Compose
 - حداقل Android: 6.0 (API 23)
 - ارتباط داده: Supabase REST/Auth با کلید Publishable و نشست کاربر
