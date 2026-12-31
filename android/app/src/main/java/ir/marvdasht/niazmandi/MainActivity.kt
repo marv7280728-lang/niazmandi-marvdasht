@@ -51,6 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
@@ -1031,13 +1037,21 @@ private fun Marketplace(context:Context) {
                     Spacer(Modifier.weight(1f))
                     OutlinedButton(onClick={context.getSharedPreferences("native_account",0).edit().clear().apply();session=null},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("خروج از حساب")}
                 }
-                tab == "ثبت آگهی" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=GoldPrimary) }
-                        Text("بازگشت به خانه",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                tab == "ثبت آگهی" && session == null -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Pale,SurfaceBlack,Color(0xFF241A0A)))).padding(22.dp),contentAlignment=Alignment.Center) {
+                    Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(15.dp),modifier=Modifier.fillMaxWidth()) {
+                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                            Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF21180D),Color(0xFF3B2A16)))).padding(horizontal=24.dp,vertical=30.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(13.dp)) {
+                                Text("✦",fontSize=34.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                Text("ثبت آگهی در مرودشت",fontSize=22.sp,fontWeight=FontWeight.Black,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                Text("برای ثبت آگهی رایگان و مدیریت آن، ابتدا وارد حساب کاربری‌ات شو یا یک حساب جدید بساز.",fontSize=13.sp,color=Ink,lineHeight=23.sp)
+                                Box(Modifier.fillMaxWidth(.42f).height(2.dp).background(GoldMetal))
+                                Button(onClick={tab="حساب"},modifier=Modifier.fillMaxWidth().height(52.dp).background(GoldMetal,RoundedCornerShape(15.dp)),shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))) {
+                                    Text("ورود یا ثبت‌نام",fontWeight=FontWeight.ExtraBold,fontSize=15.sp)
+                                }
+                                TextButton(onClick={tab="خانه"}) { Text("فعلاً بازگشت به آگهی‌ها",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.SemiBold) }
+                            }
+                        }
                     }
-                    Text("برای ثبت آگهی، ابتدا وارد حساب شوید.",fontWeight=FontWeight.Bold)
-                    Button(onClick={tab="حساب"}){Text("ورود یا ثبت‌نام")}
                 }
                 tab == "ثبت آگهی" -> LazyColumn(Modifier.fillMaxSize().background(Pale).padding(horizontal=16.dp),contentPadding=PaddingValues(top=16.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
                     item {
