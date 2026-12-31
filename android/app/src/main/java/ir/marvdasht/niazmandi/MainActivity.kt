@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
@@ -1243,7 +1244,22 @@ private fun SectionHeading(title:String,subtitle:String){
 }
 
 @Composable
+private fun GoldCornerRibbons(modifier:Modifier=Modifier) {
+    Box(modifier) {
+        Box(Modifier.align(Alignment.TopStart).offset(x=(-34).dp,y=20.dp).rotate(-45f).width(138.dp).height(5.dp)
+            .background(Brush.horizontalGradient(listOf(Color.Transparent,GoldDeep,GoldLight,Color.Transparent))))
+        Box(Modifier.align(Alignment.TopStart).offset(x=(-28).dp,y=37.dp).rotate(-45f).width(112.dp).height(2.dp)
+            .background(Brush.horizontalGradient(listOf(Color.Transparent,GoldDeep,GoldLight,Color.Transparent))))
+        Box(Modifier.align(Alignment.BottomEnd).offset(x=34.dp,y=(-20).dp).rotate(-45f).width(138.dp).height(5.dp)
+            .background(Brush.horizontalGradient(listOf(Color.Transparent,GoldDeep,GoldLight,Color.Transparent))))
+        Box(Modifier.align(Alignment.BottomEnd).offset(x=28.dp,y=(-37).dp).rotate(-45f).width(112.dp).height(2.dp)
+            .background(Brush.horizontalGradient(listOf(Color.Transparent,GoldDeep,GoldLight,Color.Transparent))))
+    }
+}
+
+@Composable
 private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Unit,onPost:()->Unit){
+    Box {
     Column(
         Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF1A160D),Color(0xFF3A2A10))))
             .padding(start=20.dp,end=20.dp,top=18.dp,bottom=22.dp),
@@ -1290,6 +1306,8 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
             }
         }
     }
+    GoldCornerRibbons(Modifier.matchParentSize())
+    }
 }
 
 @Composable
@@ -1307,6 +1325,7 @@ private fun LuxurySplashScreen() {
         // Restrained architectural framing keeps the launch screen premium without a large lettermark.
         Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 34.dp).border(1.dp, gold.copy(alpha = .30f), RoundedCornerShape(28.dp)))
         Box(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 42.dp).border(1.dp, paleGold.copy(alpha = .10f), RoundedCornerShape(23.dp)))
+        GoldCornerRibbons(Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 38.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
