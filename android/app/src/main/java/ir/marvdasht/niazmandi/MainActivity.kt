@@ -229,6 +229,7 @@ private fun Marketplace(context:Context) {
     var tab by remember { mutableStateOf("خانه") }
     var detail by remember { mutableStateOf<Ad?>(null) }
     var soldConfirmation by remember { mutableStateOf<Ad?>(null) }
+    var deleteConfirmation by remember { mutableStateOf<Ad?>(null) }
     var session by remember { mutableStateOf(saved(context)) }
     var favorites by remember { mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
     fun toggleFavorite(id:String) {
@@ -368,6 +369,26 @@ private fun Marketplace(context:Context) {
             }
         }
     }
+    fun deleteMineAd(ad:Ad) {
+        val current=session ?: run { tab="حساب";message="برای حذف آگهی وارد حساب شوید.";return }
+        if(busy)return
+        busy=true;message=""
+        pool.execute {
+            try {
+                api(context,"/rest/v1/ads?id=eq."+Uri.encode(ad.id)+"&owner_id=eq."+Uri.encode(current.userId),"DELETE",token=current.access)
+                (context as ComponentActivity).runOnUiThread {
+                    busy=false;deleteConfirmation=null
+                    message="آگهی حذف شد."
+                    loadMyAds();load()
+                }
+            } catch(e:Exception) {
+                (context as ComponentActivity).runOnUiThread {
+                    busy=false
+                    message="حذف آگهی انجام نشد: "+(e.message ?: "خطای ارتباط")
+                }
+            }
+        }
+    }
     val sourceAds = if(tab=="آگهی‌های من") myAds else ads
     val normalizedQuery=normalizeSearch(query)
     val minValue=parseToman(minPrice)
@@ -394,7 +415,7 @@ private fun Marketplace(context:Context) {
             if(soldConfirmation!=null) {
                 val target=soldConfirmation!!
                 AlertDialog(
-                    onDismissRequest={soldConfirmation=null},
+                    onDismissRequest={if(!busy)soldConfirmation=null},
                     title={Text("تأیید وضعیت آگهی")},
                     text={
                         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -403,7 +424,23 @@ private fun Marketplace(context:Context) {
                         }
                     },
                     confirmButton={TextButton(onClick={markMineSold(target)},enabled=!busy){Text(if(busy)"در حال ثبت…" else "بله، فروخته شد",color=Green)}},
-                    dismissButton={TextButton(onClick={soldConfirmation=null}){Text("انصراف")}}
+                    dismissButton={TextButton(onClick={soldConfirmation=null},enabled=!busy){Text("انصراف")}}
+                )
+            }
+            if(deleteConfirmation!=null) {
+                val target=deleteConfirmation!!
+                AlertDialog(
+                    onDismissRequest={if(!busy)deleteConfirmation=null},
+                    title={Text("حذف آگهی")},
+                    text={
+                        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text("«"+target.title+"» برای همیشه حذف شود؟ این عملیات قابل بازگشت نیست.")
+                            Text("حذف فقط برای آگهی‌های در انتظار بررسی، ردشده یا فروخته‌شده مجاز است.",fontSize=11.sp,color=Color.Gray)
+                            if(message.startsWith("حذف آگهی انجام نشد")) Text(message,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
+                        }
+                    },
+                    confirmButton={TextButton(onClick={deleteMineAd(target)},enabled=!busy){Text(if(busy)"در حال حذف…" else "حذف قطعی",color=MaterialTheme.colorScheme.error)}},
+                    dismissButton={TextButton(onClick={deleteConfirmation=null},enabled=!busy){Text("انصراف")}}
                 )
             }
             when {
@@ -552,14 +589,23 @@ private fun Marketplace(context:Context) {
                             items(myAds,key={it.id}){ad->
                                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                                     AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})
-                                    if(ad.status=="approved") {
-                                        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.End) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
+                                        if(ad.status=="approved") {
                                             OutlinedButton(
                                                 onClick={soldConfirmation=ad},
                                                 enabled=!busy,
                                                 shape=RoundedCornerShape(12.dp),
                                                 colors=ButtonDefaults.outlinedButtonColors(contentColor=Green)
                                             ){Text("علامت‌گذاری به‌عنوان فروخته‌شده",fontSize=11.sp)}
+                                        }
+                                        if(ad.status in listOf("pending","rejected","sold")) {
+                                            Spacer(Modifier.width(7.dp))
+                                            OutlinedButton(
+                                                onClick={deleteConfirmation=ad;message=""},
+                                                enabled=!busy,
+                                                shape=RoundedCornerShape(12.dp),
+                                                colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error)
+                                            ){Text("حذف آگهی",fontSize=11.sp)}
                                         }
                                     }
                                 }
