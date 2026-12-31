@@ -130,9 +130,12 @@ private fun readAds(raw:String):List<Ad> {
             val v = d.optString(k, "")
             if (v.isBlank() || v == "null") null else k + ": " + v
         }.joinToString(" • ")
+        val paths=o.optJSONArray("image_paths")
+        val firstPath=if(paths!=null && paths.length()>0) paths.optString(0) else ""
+        val imageUrl=if(firstPath.isNotBlank()) API+"/storage/v1/object/public/ad-images/"+firstPath else ""
         Ad(o.optString("id"), o.optString("title","آگهی بدون عنوان"), o.optString("category","سایر"),
             o.optString("price","توافقی"), o.optString("area","مرودشت"), o.optString("description",""),
-            o.optString("seller",""), o.optString("phone",""), details, o.optString("status","approved"),o.optString("owner_id",""))
+            o.optString("seller",""), o.optString("phone",""), details, o.optString("status","approved"),o.optString("owner_id",""),imageUrl)
     }
 }
 
@@ -428,7 +431,8 @@ private fun CategoryChips(selected:String,onSelect:(String)->Unit,options:List<S
 @Composable
 private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
     Card(Modifier.fillMaxWidth().clickable{onOpen()},shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(1.dp)){
-        Column(Modifier.padding(14.dp)){
+        Column(Modifier.padding(12.dp)){
+            if(ad.imageUrl.isNotBlank()) AsyncImage(model=ad.imageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(13.dp)),contentScale=ContentScale.Crop)
             Row(verticalAlignment=Alignment.CenterVertically){
                 Text(ad.category,color=Green,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.background(Color(0xFFEAF4EE),RoundedCornerShape(8.dp)).padding(horizontal=8.dp,vertical=5.dp))
                 Spacer(Modifier.weight(1f))
@@ -456,6 +460,7 @@ private fun DetailPage(ad:Ad,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit
             item{
                 Card(shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
                     Column(Modifier.padding(17.dp)){
+                        if(ad.imageUrl.isNotBlank()) AsyncImage(model=ad.imageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp)),contentScale=ContentScale.Crop)
                         Text(ad.category,color=Green,fontWeight=FontWeight.Bold)
                         Text(ad.title,fontSize=22.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
                         Text(if(ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=18.sp,color=Green,fontWeight=FontWeight.Bold)
