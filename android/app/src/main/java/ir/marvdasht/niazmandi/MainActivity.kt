@@ -71,6 +71,19 @@ private data class Ad(val id:String, val title:String, val category:String, val 
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String)
+private data class DetailFieldSpec(val label:String,val kind:String="text",val options:List<String> = emptyList())
+
+private fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(category) {
+    "املاک" -> listOf(DetailFieldSpec("نوع معامله","select",listOf("فروش","رهن و اجاره","رهن کامل","اجاره")),DetailFieldSpec("نوع ملک","select",listOf("آپارتمان","خانه ویلایی","زمین","مغازه","باغ","باغچه","سوله","دفتر کار")),DetailFieldSpec("متراژ (متر مربع)","number"),DetailFieldSpec("تعداد اتاق","select",listOf("بدون اتاق","۱","۲","۳","۴","۵ یا بیشتر")),DetailFieldSpec("سن بنا","select",listOf("نوساز","۱ تا ۵ سال","۶ تا ۱۰ سال","۱۱ تا ۲۰ سال","بیش از ۲۰ سال")),DetailFieldSpec("طبقه"))
+    "خودرو و موتور" -> listOf(DetailFieldSpec("برند خودرو"),DetailFieldSpec("مدل خودرو"),DetailFieldSpec("سال ساخت","number"),DetailFieldSpec("کارکرد (کیلومتر)","number"),DetailFieldSpec("گیربکس","select",listOf("دنده‌ای","اتوماتیک","CVT")),DetailFieldSpec("وضعیت بدنه","select",listOf("سالم و بی‌رنگ","یک لکه رنگ","چند لکه رنگ","تمام‌رنگ","تصادفی")),DetailFieldSpec("نوع سوخت","select",listOf("بنزینی","دوگانه‌سوز","گازسوز","هیبریدی","برقی")))
+    "استخدام" -> listOf(DetailFieldSpec("عنوان شغلی"),DetailFieldSpec("نوع همکاری","select",listOf("تمام‌وقت","پاره‌وقت","پروژه‌ای","دورکاری")),DetailFieldSpec("حقوق ماهانه (تومان)"),DetailFieldSpec("سابقه موردنیاز","select",listOf("بدون سابقه","کمتر از ۲ سال","۲ تا ۵ سال","بیش از ۵ سال")))
+    "خانه و زندگی" -> listOf(DetailFieldSpec("نوع کالا","select",listOf("لوازم آشپزخانه","مبلمان و دکوراسیون","لوازم خانگی برقی","فرش و موکت","ابزار و تجهیزات","ظروف و لوازم پذیرایی","کالای خواب","سایر")),DetailFieldSpec("وضعیت کالا","select",listOf("نو","در حد نو","کارکرده")),DetailFieldSpec("برند"),DetailFieldSpec("مدل"),DetailFieldSpec("گارانتی","select",listOf("دارای گارانتی","بدون گارانتی","گارانتی منقضی شده")))
+    "موبایل و دیجیتال" -> listOf(DetailFieldSpec("نوع دستگاه","select",listOf("گوشی موبایل","تبلت","لپ‌تاپ","کامپیوتر و قطعات","ساعت هوشمند","کنسول بازی","لوازم جانبی")),DetailFieldSpec("برند"),DetailFieldSpec("مدل"),DetailFieldSpec("حافظه داخلی","select",listOf("۳۲","۶۴","۱۲۸","۲۵۶","۵۱۲ گیگابایت","۱ ترابایت")),DetailFieldSpec("حافظه RAM","select",listOf("۲","۳","۴","۶","۸","۱۲","۱۶","۳۲ گیگابایت")),DetailFieldSpec("وضعیت","select",listOf("آکبند","در حد نو","کارکرده")),DetailFieldSpec("گارانتی","select",listOf("دارای گارانتی","بدون گارانتی","گارانتی منقضی شده")))
+    "خدمات" -> listOf(DetailFieldSpec("نوع خدمت"),DetailFieldSpec("محدوده ارائه خدمت","select",listOf("مرودشت","شهرک‌ها و روستاهای اطراف","تمام شهرستان")),DetailFieldSpec("زمان ارائه","select",listOf("همه‌روزه","روزهای کاری","آخر هفته","با هماهنگی")),DetailFieldSpec("سابقه کار","select",listOf("تازه‌کار","۱ تا ۳ سال","۳ تا ۵ سال","بیش از ۵ سال")))
+    "کشاورزی" -> listOf(DetailFieldSpec("گروه محصول","select",listOf("بذر","کود","سم و آفت‌کش","ابزار و ادوات","ماشین‌آلات","محصولات کشاورزی","آبیاری و تجهیزات")),DetailFieldSpec("محصول یا نهاده"),DetailFieldSpec("رقم یا نوع"),DetailFieldSpec("مقدار","number"),DetailFieldSpec("واحد","select",listOf("کیلوگرم","گرم","لیتر","تن","عدد","بسته","هکتار")),DetailFieldSpec("کیفیت یا وضعیت","select",listOf("نو","کارکرده سالم","کارکرده نیازمند تعمیر")))
+    "خرید و فروش" -> listOf(DetailFieldSpec("گروه کالا","select",listOf("پوشاک و کیف و کفش","وسایل نقلیه","لوازم شخصی","کتاب و لوازم‌التحریر","ورزش و سرگرمی","ابزار و تجهیزات","سایر")),DetailFieldSpec("وضعیت کالا","select",listOf("نو","در حد نو","کارکرده")),DetailFieldSpec("برند"),DetailFieldSpec("تحویل","select",listOf("حضوری در مرودشت","ارسال با هماهنگی")))
+    else -> listOf(DetailFieldSpec("وضعیت","select",listOf("نو","کارکرده","سایر")))
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -239,7 +252,8 @@ private fun Marketplace(context:Context) {
     var editPhone by remember { mutableStateOf("") }
     var editDescription by remember { mutableStateOf("") }
     var editConsent by remember { mutableStateOf(false) }
-    var editDetailFields by remember { mutableStateOf<List<Pair<String,String>>>(emptyList()) }
+    var editCategory by remember { mutableStateOf("املاک") }
+    var editDetailValues by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var editError by remember { mutableStateOf("") }
     var session by remember { mutableStateOf(saved(context)) }
     var favorites by remember { mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
@@ -259,6 +273,7 @@ private fun Marketplace(context:Context) {
     var seller by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var postDetailValues by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var photoUris by remember { mutableStateOf(run {
         val raw=context.getSharedPreferences("native_pending_ad",0).getString("photo_uris","[]") ?: "[]"
         val a=JSONArray(raw);(0 until a.length()).map{Uri.parse(a.getString(it))}
@@ -363,9 +378,9 @@ private fun Marketplace(context:Context) {
     fun openEditAd(ad:Ad) {
         editingAd=ad;editTitle=ad.title;editPrice=ad.price;editArea=ad.area
         editSeller=ad.seller;editPhone=ad.phone;editDescription=ad.description
-        editConsent=ad.contactConsent
+        editConsent=ad.contactConsent;editCategory=ad.category
         val detailObject=try{JSONObject(ad.detailsJson)}catch(_:Exception){JSONObject()}
-        editDetailFields=detailObject.keys().asSequence().map{key->key to detailObject.optString(key,"")}.toList()
+        editDetailValues=detailObject.keys().asSequence().associateWith{key->detailObject.optString(key,"")}
         editError="";tab="ویرایش آگهی"
     }
     fun saveEditedAd() {
@@ -375,12 +390,12 @@ private fun Marketplace(context:Context) {
         if(editTitle.trim().length !in 3..70 || editSeller.trim().length !in 2..60 || !Regex("^09[0-9]{9}$").matches(editPhone.trim())) {
             editError="عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.";return
         }
-        val detailsObject=JSONObject().apply{editDetailFields.forEach{(key,value)->put(key,value)}}
+        val detailsObject=JSONObject().apply{editDetailValues.forEach{(key,value)->put(key,value)}}
         busy=true;editError=""
         pool.execute {
             try {
                 val payload=JSONObject().put("p_ad_id",target.id).put("p_title",editTitle.trim())
-                    .put("p_category",target.category).put("p_price",editPrice.trim())
+                    .put("p_category",editCategory).put("p_price",editPrice.trim())
                     .put("p_area",editArea.trim()).put("p_description",editDescription.trim())
                     .put("p_seller",editSeller.trim()).put("p_phone",editPhone.trim())
                     .put("p_details",detailsObject).put("p_contact_consent",editConsent)
@@ -646,12 +661,9 @@ private fun Marketplace(context:Context) {
                         OutlinedTextField(editSeller,{editSeller=it},modifier=Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},singleLine=true)
                         OutlinedTextField(editPhone,{editPhone=it.filter{ch->ch.isDigit() || ch=='+'}.take(13)},modifier=Modifier.fillMaxWidth(),label={Text("شماره تماس")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
                         OutlinedTextField(editDescription,{editDescription=it},modifier=Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4,maxLines=8)
-                        if(editDetailFields.isNotEmpty()) {
-                            Text("جزئیات تخصصی دسته‌بندی",fontWeight=FontWeight.Bold,color=Green,fontSize=14.sp)
-                            editDetailFields.forEachIndexed { index, field ->
-                                OutlinedTextField(value=field.second,onValueChange={value->editDetailFields=editDetailFields.toMutableList().also{it[index]=field.first to value}},modifier=Modifier.fillMaxWidth(),label={Text(field.first)},singleLine=true)
-                            }
-                        }
+                        Text("دسته‌بندی آگهی",fontWeight=FontWeight.Bold,color=Dark,fontSize=13.sp)
+                        CategoryChips(editCategory,{next->if(next!=editCategory){editCategory=next;val allowed=categoryDetailSpecs(next).map{it.label}.toSet();editDetailValues=editDetailValues.filterKeys{it in allowed}}},Cats.drop(1))
+                        CategoryDetailEditor(editCategory,editDetailValues,{editDetailValues=it})
                         if(editingAd!!.source=="divar" && !editingAd!!.sourceSyncManaged) {
                             Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE2E9E4))) {
                                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -748,7 +760,8 @@ private fun Marketplace(context:Context) {
                     item { Text("اطلاعات آگهی",fontSize=16.sp,fontWeight=FontWeight.ExtraBold,color=Dark,modifier=Modifier.padding(top=4.dp)) }
                     item { OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
                     item { Text("دسته‌بندی") }
-                    item { CategoryChips(postCategory,{postCategory=it},Cats.drop(1)) }
+                    item { CategoryChips(postCategory,{next->if(next!=postCategory){postCategory=next;postDetailValues=emptyMap()}},Cats.drop(1)) }
+                    item { CategoryDetailEditor(postCategory,postDetailValues,{postDetailValues=it}) }
                     item { OutlinedTextField(price,{price=it},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
                     item { OutlinedTextField(area,{area=it},Modifier.fillMaxWidth(),label={Text("محدوده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
                     item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
@@ -785,7 +798,7 @@ private fun Marketplace(context:Context) {
                                         .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
                                         .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
                                         .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon",categoryIcon(postCategory))
-                                        .put("p_details",JSONObject()).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
+                                        .put("p_details",JSONObject().apply{postDetailValues.forEach{(key,value)->put(key,value)}}).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
                                         .put("p_idempotency_key",submissionKey)
                                     val raw=api(context,"/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
                                     adId=raw.trim().trim('"')
@@ -816,7 +829,7 @@ private fun Marketplace(context:Context) {
                                     api(context,"/rest/v1/rpc/attach_ad_images","POST",JSONObject().put("p_ad_id",adId).put("p_paths",JSONArray(uploadedPaths)).toString(),session!!.access)
                                 }
                                 context.getSharedPreferences("native_pending_ad",0).edit().clear().apply()
-                                (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی و تصاویر برای بررسی مدیر ارسال شد.";title="";price="";description="";photoUris=emptyList();uploadedPaths=emptyList();photoIndex=0;pendingAdId="";submissionKey=java.util.UUID.randomUUID().toString();load()}
+                                (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی و تصاویر برای بررسی مدیر ارسال شد.";title="";price="";description="";postDetailValues=emptyMap();photoUris=emptyList();uploadedPaths=emptyList();photoIndex=0;pendingAdId="";submissionKey=java.util.UUID.randomUUID().toString();load()}
                             } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=(if(pendingAdId.isNotBlank())"آگهی ثبت شده؛ برای تکمیل بارگذاری تصاویر دوباره تلاش کنید. " else "")+(e.message ?: "ثبت آگهی ناموفق بود")}}
                         }
                     },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال ثبت و بارگذاری…" else if(pendingAdId.isNotBlank())"ادامه تکمیل آگهی" else "ارسال آگهی برای بررسی")}
@@ -1014,6 +1027,30 @@ private fun CategoryChips(selected:String,onSelect:(String)->Unit,options:List<S
                 border=FilterChipDefaults.filterChipBorder(enabled=true,selected=selected==c,borderColor=Color(0xFFE1E8E3),selectedBorderColor=Green),
                 colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Mint,selectedLabelColor=Green,containerColor=Color.White,labelColor=Ink)
             )
+        }
+    }
+}
+
+@Composable
+private fun CategoryDetailEditor(category:String,values:Map<String,String>,onChange:(Map<String,String>)->Unit){
+    val fields=categoryDetailSpecs(category)
+    if(fields.isEmpty())return
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Text("مشخصات تکمیلی",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Green)
+        fields.forEach { field ->
+            if(field.kind=="select") {
+                var expanded by remember(category,field.label){mutableStateOf(false)}
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=Ink)) {
+                        Text(field.label+": "+(values[field.label]?.ifBlank{"انتخاب نشده"} ?: "انتخاب نشده"),modifier=Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Start)
+                    }
+                    DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
+                        field.options.forEach { option -> DropdownMenuItem(text={Text(option)},onClick={onChange(values+(field.label to option));expanded=false}) }
+                    }
+                }
+            } else {
+                OutlinedTextField(value=values[field.label] ?: "",onValueChange={onChange(values+(field.label to it.take(80)))},modifier=Modifier.fillMaxWidth(),label={Text(field.label)},singleLine=true,keyboardOptions=if(field.kind=="number")KeyboardOptions(keyboardType=KeyboardType.Number) else KeyboardOptions.Default)
+            }
         }
     }
 }
