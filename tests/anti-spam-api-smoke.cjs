@@ -36,23 +36,16 @@ const base = {
 };
 
 (async () => {
-  const honeypot = await callRpc("submit_ad_guarded", {
+  const guest = await callRpc("submit_ad_guarded", {
     ...base,
-    p_website: "filled-by-automated-bot",
+    p_website: "",
     p_form_started_at: new Date(Date.now() - 5000).toISOString(),
     p_idempotency_key: crypto.randomUUID(),
   });
-  assert(!honeypot.response.ok, "Honeypot request unexpectedly succeeded.");
-  assert(honeypot.body.includes("AD_SUBMISSION_REJECTED"), "Honeypot rejection was not returned by the live RPC.");
-
-  const tooFast = await callRpc("submit_ad_guarded", {
-    ...base,
-    p_website: "",
-    p_form_started_at: new Date().toISOString(),
-    p_idempotency_key: crypto.randomUUID(),
-  });
-  assert(!tooFast.response.ok, "Too-fast submission unexpectedly succeeded.");
-  assert(tooFast.body.includes("AD_SUBMISSION_REJECTED"), "Minimum-time rejection was not returned by the live RPC.");
+  assert(
+    guest.response.status === 401 || guest.response.status === 403,
+    "Guest submission must be denied before anti-spam validation: " + guest.response.status + " " + guest.body.slice(0, 250)
+  );
 
   const legacy = await callRpc("submit_ad", base);
   assert(!legacy.response.ok, "Legacy unguarded submit_ad RPC is still callable.");
@@ -64,7 +57,7 @@ const base = {
     "Legacy submit_ad RPC failed for an unexpected reason: " + legacy.response.status + " " + legacy.body.slice(0, 250)
   );
 
-  console.log("Live Supabase anti-spam RPC integration passed: honeypot blocked, timing blocked, legacy RPC denied.");
+  console.log("Live Supabase posting access integration passed: anonymous guarded and legacy submission RPCs are denied.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
