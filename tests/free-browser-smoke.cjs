@@ -66,6 +66,9 @@ assert(adFormSource.includes('trackEvent("native_post_cta_click"') && adFormSour
 assert(adFormSource.includes('metadata:{entry_point:"direct_campaign_link"}'), "Campaign form opens do not record their entry point.");
 assert(adFormSource.includes('rpc/submit_ad_guarded'), "Ad form does not use the guarded submission RPC.");
 assert(adFormSource.includes("p_form_started_at:d.form_started_at"), "Ad form start timestamp is not sent to the server.");
+assert(adFormSource.includes('if(!session?.access_token){') && adFormSource.includes('برای ثبت آگهی حساب لازم است'), "Guest ad submission must be redirected to account signup/login before any RPC call.");
+const authMigrationSource = fs.readFileSync(path.join(process.cwd(), "supabase/migrations/20261231_authenticated_ad_posting.sql"), "utf8");
+assert(authMigrationSource.includes("before insert on public.ads") && authMigrationSource.includes("if auth.uid() is null") && authMigrationSource.includes("from public, anon"), "Database must reject anonymous ad inserts and revoke anonymous submission RPC access.");
 assert(adFormHtml.includes('name="company_site"'), "Ad form honeypot field is missing.");
 assert(adFormHtml.includes('id="postStartedAt"'), "Ad form start timestamp field is missing.");
 
@@ -99,8 +102,8 @@ assert(
     assert(await desktop.locator("#main-content").evaluate(el => document.activeElement === el), "Activating the skip link did not move focus to main content.");
     report.push("Keyboard accessibility: first-tab skip link moves focus to main content.");
     await desktop.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
-    assert(shellHtml.includes("app.css?v=20261231-mobile-touch-scroll-lock2") &&
-      shellHtml.includes("app.js?v=20261231-mobile-touch-scroll-lock2"),
+    assert(shellHtml.includes("app.css?v=20261231-authenticated-ad-posting") &&
+      shellHtml.includes("app.js?v=20261231-authenticated-ad-posting"),
       "Ad form CSS/JS cache-busting versions are not current.");
     assert(await desktop.locator("#editDivarConsent").count() === 1,
       "Owner-consent reconfirmation control is missing from the edit form.");
@@ -114,7 +117,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v133"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v134"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -652,7 +655,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV132: worker.includes("niazmandi-marvdasht-v133"),
+        cacheV132: worker.includes("niazmandi-marvdasht-v134"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV132: app.includes('sw.js?v=133'),
