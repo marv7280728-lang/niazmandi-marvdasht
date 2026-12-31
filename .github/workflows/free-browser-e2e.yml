@@ -1,4 +1,5 @@
 name: Free browser smoke tests
+# Re-run after repairing the smoke-test assertion syntax.
 
 on:
   push:
