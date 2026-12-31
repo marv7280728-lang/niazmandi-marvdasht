@@ -496,8 +496,23 @@ private fun Marketplace(context:Context) {
                     item { OutlinedTextField(seller,{seller=it},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
                     item { OutlinedTextField(phone,{phone=it},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
                     item { OutlinedTextField(description,{description=it},Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=4,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Green,focusedLabelColor=Green)) }
-                    item { OutlinedButton(onClick={photoPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth(),enabled=pendingAdId.isBlank()){Text("انتخاب تصاویر آگهی ("+photoUris.size+"/۵)") } }
-                    if(photoUris.isNotEmpty()) item { Text(photoUris.size.toString()+" تصویر انتخاب شده؛ تصاویر پیش از بارگذاری فشرده می‌شوند.",fontSize=12.sp,color=Color.Gray) }
+                    item {
+                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=Color.White,border=BorderStroke(1.dp,Color(0xFFE5EBE6))) {
+                            Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                                Text("تصاویر آگهی",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
+                                Text("عکس‌های روشن و واقعی، اعتماد بیشتری می‌سازند. حداکثر ۵ تصویر.",fontSize=10.sp,color=Color.Gray)
+                                if(photoUris.isNotEmpty()) LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    items(photoUris) { uri -> AsyncImage(model=uri,contentDescription="پیش‌نمایش تصویر آگهی",modifier=Modifier.size(76.dp).clip(RoundedCornerShape(11.dp)),contentScale=ContentScale.Crop) }
+                                }
+                                OutlinedButton(onClick={photoPicker.launch(arrayOf("image/*"))},modifier=Modifier.fillMaxWidth(),enabled=pendingAdId.isBlank(),shape=RoundedCornerShape(12.dp)) {
+                                    Icon(Icons.Default.AddCircle,null,tint=Green)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text("انتخاب تصویر  ("+photoUris.size+"/۵)")
+                                }
+                                if(photoUris.isNotEmpty()) Text("تصاویر پیش از بارگذاری فشرده می‌شوند.",fontSize=10.sp,color=Green)
+                            }
+                        }
+                    }
                     item { Text("آگهی پس از تأیید مدیر منتشر می‌شود.",fontSize=12.sp,color=Color.Gray) }
                     if(message.isNotBlank()) item { Text(message,color=if(message.contains("ناموفق"))MaterialTheme.colorScheme.error else Green) }
                     item { Button(onClick={
