@@ -353,8 +353,7 @@ def main():
             missing_role=re.search(r'role "([^"]+)" does not exist',first,re.I)
             if missing_role:
                 first="PostgreSQL restore references missing role: "+missing_role.group(1)
-            else:
-# Preserve quoted relation/column identifiers; they are schema metadata, not row data.
+            # Preserve quoted relation/column identifiers; they are schema metadata, not row data.
             first=re.sub(r"'[^']*'","'[value]'",first)
             first=re.sub(r"\\b[0-9]{4,}\\b","[number]",first)
             first=re.sub(r"\\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\\b","[uuid]",first)
