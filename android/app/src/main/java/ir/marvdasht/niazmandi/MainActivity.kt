@@ -1316,7 +1316,7 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
                 Text("چیزی برای آگهی‌کردن داری؟",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Color.White)
                 Text("رایگان ثبت کن و به همشهری‌ها برس",fontSize=10.sp,color=Color.White.copy(alpha=.78f))
             }
-            Button(onClick=onPost,shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color(0xFF080808)),contentPadding=PaddingValues(horizontal=15.dp,vertical=10.dp)){
+            Button(onClick=onPost,modifier=Modifier.background(GoldMetal,RoundedCornerShape(13.dp)),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808)),contentPadding=PaddingValues(horizontal=15.dp,vertical=10.dp)){
                 Icon(Icons.Default.AddCircle,null,modifier=Modifier.size(17.dp))
                 Spacer(Modifier.width(5.dp))
                 Text("ثبت آگهی",fontWeight=FontWeight.ExtraBold,fontSize=12.sp)
@@ -1340,7 +1340,7 @@ private fun LuxurySplashScreen() {
         contentAlignment = Alignment.Center
     ) {
         // Restrained architectural framing keeps the launch screen premium without a large lettermark.
-        Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 34.dp).border(1.dp, gold.copy(alpha = .30f), RoundedCornerShape(28.dp)))
+        Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 34.dp).border(1.dp, GoldMetal, RoundedCornerShape(28.dp)))
         Box(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 42.dp).border(1.dp, paleGold.copy(alpha = .10f), RoundedCornerShape(23.dp)))
         GoldCornerRibbons(Modifier.fillMaxSize())
         Column(
@@ -1352,14 +1352,14 @@ private fun LuxurySplashScreen() {
             Spacer(Modifier.height(22.dp))
             Box(
                 Modifier.size(142.dp)
-                    .border(1.5.dp, gold.copy(alpha = .85f), RoundedCornerShape(topStart = 72.dp, topEnd = 72.dp, bottomStart = 24.dp, bottomEnd = 24.dp))
+                    .border(1.5.dp, GoldMetal, RoundedCornerShape(topStart = 72.dp, topEnd = 72.dp, bottomStart = 24.dp, bottomEnd = 24.dp))
                     .padding(9.dp)
                     .border(1.dp, gold.copy(alpha = .35f), RoundedCornerShape(topStart = 64.dp, topEnd = 64.dp, bottomStart = 18.dp, bottomEnd = 18.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("⌂", fontSize = 54.sp, color = paleGold, fontWeight = FontWeight.Light)
-                    Box(Modifier.width(48.dp).height(1.dp).background(gold.copy(alpha = .85f)))
+                    Box(Modifier.width(48.dp).height(2.dp).background(GoldMetal))
                     Text("MARVDASHT", fontSize = 8.sp, color = gold, letterSpacing = 2.2.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -1369,7 +1369,7 @@ private fun LuxurySplashScreen() {
             Text("بازار محلی مردم مرودشت", fontSize = 13.sp, color = Color.White.copy(alpha = .78f), fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(25.dp))
             Row(Modifier.fillMaxWidth(.62f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Box(Modifier.weight(1f).height(1.dp).background(gold.copy(alpha = .55f)))
+                Box(Modifier.weight(1f).height(2.dp).background(GoldMetal))
                 Text("  ✧  ", fontSize = 13.sp, color = gold)
                 Box(Modifier.weight(1f).height(1.dp).background(gold.copy(alpha = .55f)))
             }
