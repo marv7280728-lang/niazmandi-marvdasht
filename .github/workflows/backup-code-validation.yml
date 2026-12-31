@@ -81,6 +81,8 @@ jobs:
           grep -q 'contents: write' .github/workflows/supabase-offsite-backup.yml
           grep -q '^      GITHUB_TOKEN:' .github/workflows/supabase-offsite-backup.yml
           grep -q '2 GiB' scripts/backup_supabase_offsite.py
+          grep -q 'Unexpected Storage bucket' scripts/backup_supabase_offsite.py
+          grep -q 'GITHUB_STEP_SUMMARY' scripts/backup_supabase_offsite.py
       - name: Ensure backup workflow cannot run on untrusted PR code
         run: |
           ! grep -Eq '^[[:space:]]*pull_request:' .github/workflows/supabase-offsite-backup.yml
