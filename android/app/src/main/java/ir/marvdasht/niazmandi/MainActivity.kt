@@ -477,8 +477,17 @@ private fun Marketplace(context:Context) {
                     Text("برای ثبت آگهی، ابتدا وارد حساب شوید.",fontWeight=FontWeight.Bold)
                     Button(onClick={tab="حساب"}){Text("ورود یا ثبت‌نام")}
                 }
-                tab == "ثبت آگهی" -> LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                    item { Text("ثبت آگهی رایگان",fontSize=24.sp,fontWeight=FontWeight.ExtraBold,color=Green) }
+                tab == "ثبت آگهی" -> LazyColumn(Modifier.fillMaxSize().background(Pale).padding(horizontal=16.dp),contentPadding=PaddingValues(top=16.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+                    item {
+                        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),color=Green) {
+                            Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF36A18B)))).padding(19.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Text("یک آگهی تازه در مرودشت",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
+                                Text("چند قدم ساده تا دیده‌شدن بین همشهری‌ها",fontSize=11.sp,color=Color.White.copy(alpha=.86f))
+                                Text("ثبت آگهی رایگان  •  بررسی پیش از انتشار",fontSize=10.sp,color=Color(0xFFFFD39B),fontWeight=FontWeight.Bold)
+                            }
+                        }
+                    }
+                    item { Text("اطلاعات آگهی",fontSize=16.sp,fontWeight=FontWeight.ExtraBold,color=Dark,modifier=Modifier.padding(top=4.dp)) }
                     item { OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("عنوان آگهی")}) }
                     item { Text("دسته‌بندی") }
                     item { CategoryChips(postCategory,{postCategory=it},Cats.drop(1)) }
