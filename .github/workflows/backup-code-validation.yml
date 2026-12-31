@@ -42,7 +42,8 @@ jobs:
           gpg --batch --yes --trust-model always \
             --recipient 62EF38B3FA464C366AACDB18DF9A2C5640E91F83 \
             --output "$RUNNER_TEMP/test.gpg" --encrypt "$RUNNER_TEMP/plain.txt"
-          gpg --list-packets "$RUNNER_TEMP/test.gpg" | grep -q 'pubkey enc packet'
+          gpg --list-packets "$RUNNER_TEMP/test.gpg" > "$RUNNER_TEMP/packets.txt"
+          grep -q 'pubkey enc packet' "$RUNNER_TEMP/packets.txt"
       - name: Verify live-project restore guard
         run: |
           set -euo pipefail
