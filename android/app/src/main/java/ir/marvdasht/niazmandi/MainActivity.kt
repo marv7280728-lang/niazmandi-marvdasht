@@ -11,6 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -53,9 +56,12 @@ import java.util.concurrent.Executors
 
 private const val API = "https://mtelrdfxpwokijvbijot.supabase.co"
 private const val KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4"
-private val Green = Color(0xFF126B50)
-private val Pale = Color(0xFFF3F7F4)
-private val Dark = Color(0xFF17372C)
+private val Green = Color(0xFF087E70)
+private val Pale = Color(0xFFF5F6F2)
+private val Dark = Color(0xFF172B2A)
+private val Ink = Color(0xFF253B39)
+private val Mint = Color(0xFFE4F3EF)
+private val Amber = Color(0xFFFFB65C)
 private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
 private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val status:String, val ownerId:String, val imageUrl:String)
@@ -467,29 +473,56 @@ private fun Marketplace(context:Context) {
                     }
                 }
                 else -> Scaffold(
-                    topBar={Column(Modifier.background(Color.White).padding(horizontal=16.dp,vertical=10.dp)){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Column(Modifier.weight(1f)){Text("نیازمندی‌های مرودشت",fontSize=21.sp,fontWeight=FontWeight.ExtraBold,color=Green);Text("بازار آگهی‌های محلی",fontSize=11.sp,color=Color.Gray)}
-                            IconButton(onClick={load()}){Icon(Icons.Default.Refresh,"بروزرسانی",tint=Green)}
-                        }
-                        OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("جست‌وجوی آگهی‌ها…")},leadingIcon={Icon(Icons.Default.Search,null)},shape=RoundedCornerShape(15.dp))
-                    }},
-                    bottomBar={NavigationBar(containerColor=Color.White){
-                        listOf(Triple("خانه",Icons.Default.Home,"خانه"),Triple("علاقه‌مندی",Icons.Default.Favorite,"علاقه‌مندی"),Triple("ثبت آگهی",Icons.Default.AddCircle,"ثبت آگهی"),Triple("حساب",Icons.Default.AccountCircle,"حساب")).forEach{(label,icon,key)->
-                            NavigationBarItem(selected=tab==key,onClick={if(key=="ثبت آگهی")postOpenedAt=System.currentTimeMillis();tab=key},icon={Icon(icon,null)},label={Text(label,fontSize=10.sp)})
-                        }
-                    }}
-                ){ padding ->
-                    Column(Modifier.padding(padding)){
-                        CategoryChips(category,{category=it})
-                        when {
-                            loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}
-                            error.isNotBlank() -> BlankState(error,"تلاش دوباره"){load()}
-                            visible.isEmpty() -> BlankState("آگهی‌ای پیدا نشد","پاک‌کردن فیلترها"){query="";category="همه";tab="خانه"}
-                            else -> LazyColumn(contentPadding=PaddingValues(horizontal=13.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-                                item{Text(visible.size.toString()+" آگهی منتشرشده",color=Color.Gray,fontSize=12.sp)}
-                                items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})}
+                    containerColor=Pale,
+                    bottomBar={
+                        NavigationBar(containerColor=Color.White, tonalElevation=10.dp) {
+                            listOf(Triple("خانه",Icons.Default.Home,"خانه"),Triple("ذخیره‌ها",Icons.Default.Favorite,"علاقه‌مندی"),Triple("ثبت آگهی",Icons.Default.AddCircle,"ثبت آگهی"),Triple("حساب من",Icons.Default.AccountCircle,"حساب")).forEach{(label,icon,key)->
+                                NavigationBarItem(
+                                    selected=tab==key,
+                                    onClick={if(key=="ثبت آگهی")postOpenedAt=System.currentTimeMillis();tab=key},
+                                    icon={Icon(icon,null)},
+                                    label={Text(label,fontSize=10.sp,fontWeight=if(tab==key)FontWeight.Bold else FontWeight.Normal)},
+                                    colors=NavigationBarItemDefaults.colors(selectedIconColor=Green,selectedTextColor=Green,indicatorColor=Mint)
+                                )
                             }
+                        }
+                    }
+                ){ padding ->
+                    LazyColumn(
+                        Modifier.fillMaxSize().padding(padding),
+                        contentPadding=PaddingValues(bottom=18.dp),
+                        verticalArrangement=Arrangement.spacedBy(14.dp)
+                    ){
+                        item {
+                            HomeHero(
+                                query=query,
+                                onQueryChange={query=it},
+                                onRefresh={load()},
+                                onPost={postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی"}
+                            )
+                        }
+                        item {
+                            Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                                SectionHeading("دسته‌بندی‌ها","سریع‌تر به چیزی که می‌خواهی برس")
+                                CategoryChips(category,{category=it})
+                            }
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(if(tab=="علاقه‌مندی")"آگهی‌های ذخیره‌شده" else "تازه‌های مرودشت",fontSize=19.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                                    Text(if(query.isBlank())"چیزهای تازه‌ای برای کشف کردن" else "نتایج جست‌وجوی «$query»",fontSize=11.sp,color=Color.Gray)
+                                }
+                                Surface(color=Mint,shape=RoundedCornerShape(30.dp)) {
+                                    Text(visible.size.toString()+" آگهی",Modifier.padding(horizontal=12.dp,vertical=7.dp),color=Green,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                                }
+                            }
+                        }
+                        when {
+                            loading -> item { Box(Modifier.fillMaxWidth().height(180.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)} }
+                            error.isNotBlank() -> item { BlankState(error,"تلاش دوباره"){load()} }
+                            visible.isEmpty() -> item { BlankState("هنوز آگهی‌ای اینجا نیست.","پاک‌کردن فیلترها"){query="";category="همه";tab="خانه"} }
+                            else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})}
                         }
                     }
                 }
@@ -500,28 +533,117 @@ private fun Marketplace(context:Context) {
 }
 
 @Composable
+private fun SectionHeading(title:String,subtitle:String){
+    Column(Modifier.padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
+        Text(title,fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+        Text(subtitle,fontSize=11.sp,color=Color.Gray)
+    }
+}
+
+@Composable
+private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Unit,onPost:()->Unit){
+    Column(
+        Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF0D8877),Color(0xFF39A58A))))
+            .padding(start=20.dp,end=20.dp,top=18.dp,bottom=22.dp),
+        verticalArrangement=Arrangement.spacedBy(15.dp)
+    ){
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Surface(shape=RoundedCornerShape(15.dp),color=Color.White.copy(alpha=.16f),border=BorderStroke(1.dp,Color.White.copy(alpha=.22f))) {
+                Box(Modifier.size(46.dp),contentAlignment=Alignment.Center){Text("م",fontSize=27.sp,fontWeight=FontWeight.Black,color=Color.White)}
+            }
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
+                Text("نیازمندی‌های مرودشت",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
+                Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=15.sp,color=Color(0xFFFFD39B));Text("مرودشت، فارس",fontSize=11.sp,color=Color.White.copy(alpha=.82f))}
+            }
+            IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,"به‌روزرسانی",tint=Color.White)}
+        }
+        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Text("هر چیزی که دنبالش هستی،",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Color.White)
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Text("همین نزدیکی‌هاست",fontSize=23.sp,fontWeight=FontWeight.Black,color=Color(0xFFFFD39B))
+                Spacer(Modifier.width(7.dp))
+                Text("✦",fontSize=19.sp,color=Color(0xFFFFD39B))
+            }
+            Text("خرید، فروش و خدمات؛ از مردم شهر خودت",fontSize=12.sp,color=Color.White.copy(alpha=.85f))
+        }
+        OutlinedTextField(
+            value=query,onValueChange=onQueryChange,
+            modifier=Modifier.fillMaxWidth(),
+            singleLine=true,
+            placeholder={Text("چی لازم داری؟ جست‌وجو کن…",color=Color(0xFF778783),fontSize=13.sp)},
+            leadingIcon={Icon(Icons.Default.Search,null,tint=Green)},
+            shape=RoundedCornerShape(17.dp),
+            colors=OutlinedTextFieldDefaults.colors(
+                focusedContainerColor=Color.White,unfocusedContainerColor=Color.White,
+                focusedBorderColor=Color.White,unfocusedBorderColor=Color.White,
+                focusedTextColor=Dark,unfocusedTextColor=Dark,cursorColor=Green
+            )
+        )
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){
+                Text("چیزی برای آگهی‌کردن داری؟",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Color.White)
+                Text("رایگان ثبت کن و به همشهری‌ها برس",fontSize=10.sp,color=Color.White.copy(alpha=.78f))
+            }
+            Button(onClick=onPost,shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFFC477),contentColor=Color(0xFF51351C)),contentPadding=PaddingValues(horizontal=15.dp,vertical=10.dp)){
+                Icon(Icons.Default.AddCircle,null,modifier=Modifier.size(17.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("ثبت آگهی",fontWeight=FontWeight.ExtraBold,fontSize=12.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun CategoryChips(selected:String,onSelect:(String)->Unit,options:List<String> = Cats){
-    LazyRow(contentPadding=PaddingValues(horizontal=12.dp,vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        items(options){c->FilterChip(selected==c,{onSelect(c)},label={Text(c,fontSize=11.sp)})}
+    LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        items(options){c->
+            FilterChip(
+                selected=selected==c,onClick={onSelect(c)},
+                label={Text(c,fontSize=12.sp,fontWeight=if(selected==c)FontWeight.Bold else FontWeight.Medium)},
+                shape=RoundedCornerShape(13.dp),
+                border=FilterChipDefaults.filterChipBorder(enabled=true,selected=selected==c,borderColor=Color(0xFFE1E8E3),selectedBorderColor=Green),
+                colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Mint,selectedLabelColor=Green,containerColor=Color.White,labelColor=Ink)
+            )
+        }
     }
 }
 
 @Composable
 private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
-    Card(Modifier.fillMaxWidth().clickable{onOpen()},shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(1.dp)){
-        Column(Modifier.padding(12.dp)){
-            if(ad.imageUrl.isNotBlank()) AsyncImage(model=ad.imageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxWidth().height(155.dp).clip(RoundedCornerShape(13.dp)),contentScale=ContentScale.Crop)
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Text(ad.category,color=Green,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.background(Color(0xFFEAF4EE),RoundedCornerShape(8.dp)).padding(horizontal=8.dp,vertical=5.dp))
-                Spacer(Modifier.weight(1f))
-                Text(ad.area.ifBlank{"مرودشت"},color=Color.Gray,fontSize=11.sp)
-                IconButton(onClick=onFavorite,modifier=Modifier.size(34.dp)){Icon(Icons.Default.Favorite,null,tint=if(favorite)Color(0xFFE34D68) else Color.LightGray)}
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal=16.dp).clickable{onOpen()},
+        shape=RoundedCornerShape(21.dp),
+        colors=CardDefaults.cardColors(containerColor=Color.White),
+        elevation=CardDefaults.cardElevation(defaultElevation=2.dp)
+    ){
+        Row(Modifier.padding(11.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+            Box(Modifier.size(width=116.dp,height=122.dp).clip(RoundedCornerShape(16.dp)).background(Mint),contentAlignment=Alignment.Center){
+                if(ad.imageUrl.isNotBlank()){
+                    AsyncImage(model=ad.imageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                }else{
+                    Text(categoryIcon(ad.category),fontSize=35.sp)
+                }
+                if(ad.status!="approved"){
+                    Surface(Modifier.align(Alignment.BottomCenter).padding(5.dp),color=Color(0xFFFFE8C5),shape=RoundedCornerShape(7.dp)){
+                        Text(when(ad.status){"pending"->"در انتظار تأیید";"rejected"->"رد شده";"sold"->"فروخته‌شده";else->ad.status},Modifier.padding(horizontal=6.dp,vertical=3.dp),fontSize=8.sp,color=Color(0xFF81521D))
+                    }
+                }
             }
-            Text(ad.title,fontSize=17.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
-            if(ad.status!="approved") Text(when(ad.status){"pending"->"در انتظار بررسی مدیر";"rejected"->"رد شده";"sold"->"فروخته‌شده";else->ad.status},fontSize=11.sp,color=Color(0xFF9A6A16),modifier=Modifier.padding(top=4.dp))
-            Spacer(Modifier.height(7.dp))
-            Text(if(ad.price.isBlank() || ad.price=="توافقی")"توافقی" else ad.price+" تومان",color=Green,fontWeight=FontWeight.ExtraBold)
-            Text("جزئیات و اطلاعات آگهی ←",fontSize=11.sp,color=Color.Gray,modifier=Modifier.padding(top=6.dp))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Surface(color=Mint,shape=RoundedCornerShape(7.dp)){Text(ad.category,Modifier.padding(horizontal=7.dp,vertical=4.dp),fontSize=9.sp,color=Green,fontWeight=FontWeight.Bold)}
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick=onFavorite,modifier=Modifier.size(30.dp)){Icon(Icons.Default.Favorite,null,tint=if(favorite)Color(0xFFE65A72) else Color(0xFFBBC5C0),modifier=Modifier.size(19.dp))}
+                }
+                Text(ad.title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis,lineHeight=20.sp)
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Text("⌖",fontSize=14.sp,color=Color(0xFF9AA7A1))
+                    Text(ad.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color.Gray,maxLines=1)
+                }
+                Spacer(Modifier.height(1.dp))
+                Text(if(ad.price.isBlank() || ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=13.sp,color=Green,fontWeight=FontWeight.ExtraBold)
+            }
         }
     }
 }
