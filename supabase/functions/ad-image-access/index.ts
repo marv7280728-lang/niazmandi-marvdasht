@@ -27,8 +27,8 @@ Deno.serve(async (req: Request) => {
 
     const payload = await req.json().catch(() => ({}));
     const batchRequest = Array.isArray(payload.paths);
-    const requested = batchRequest
-      ? payload.paths.filter((value: unknown): value is string => typeof value === "string")
+    const requested: string[] = batchRequest
+      ? (payload.paths as unknown[]).filter((value): value is string => typeof value === "string")
       : typeof payload.path === "string" ? [payload.path] : [];
     if (!requested.length || requested.length > 50) return reply(400, { error: "invalid_image_paths" });
 
@@ -69,9 +69,11 @@ Deno.serve(async (req: Request) => {
 
     const { data: signed, error: signError } = await admin.storage.from("ad-images").createSignedUrls(authorizedPaths, 3600);
     if (signError || !Array.isArray(signed)) return reply(404, { error: "image_not_found" });
-    const signedUrls = signed.filter((item: {path?:string;signedUrl?:string}) =>
+    const signedUrls = signed.flatMap(item =>
       typeof item.path === "string" && typeof item.signedUrl === "string"
-    ).map((item: {path:string;signedUrl:string}) => ({ path: item.path, signedUrl: item.signedUrl }));
+        ? [{ path: item.path, signedUrl: item.signedUrl }]
+        : []
+    );
     if (!signedUrls.length) return reply(404, { error: "image_not_found" });
 
     if (!batchRequest) {
