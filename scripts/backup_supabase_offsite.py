@@ -23,6 +23,26 @@ def need(name):
         raise RuntimeError("Missing required secret/environment variable: " + name)
     return value
 
+def normalize_postgres_url(value):
+    """Percent-encode PostgreSQL URL credentials, including raw reserved characters."""
+    if "://" not in value or "@" not in value:
+        raise RuntimeError("SUPABASE_DB_URL must be a PostgreSQL connection URL")
+    scheme, rest = value.split("://", 1)
+    userinfo, hostpath = rest.rsplit("@", 1)
+    username, sep, password = userinfo.partition(":")
+    if not sep or not username or not password or not hostpath:
+        raise RuntimeError("SUPABASE_DB_URL has an invalid credential/host structure")
+    username = urllib.parse.quote(urllib.parse.unquote(username), safe="")
+    password = urllib.parse.quote(urllib.parse.unquote(password), safe="")
+    normalized = scheme + "://" + username + ":" + password + "@" + hostpath
+    try:
+        parsed = urllib.parse.urlsplit(normalized)
+        if not parsed.hostname or parsed.port is None:
+            raise ValueError("missing host or port")
+    except ValueError as exc:
+        raise RuntimeError("SUPABASE_DB_URL is malformed after credential encoding") from exc
+    return normalized
+
 def run(args, env, secret=None):
     p = subprocess.run(args, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = p.stdout or ""
@@ -193,7 +213,7 @@ def prune_backup_releases(token, current_tag):
             print("WARNING: old backup release deleted but its tag cleanup needs review.")
 
 def main():
-    dburl=need("SUPABASE_DB_URL"); service=need("SUPABASE_SERVICE_ROLE_KEY")
+    dburl=normalize_postgres_url(need("SUPABASE_DB_URL")); service=need("SUPABASE_SERVICE_ROLE_KEY")
     base=need("SUPABASE_URL"); token=need("GITHUB_TOKEN")
     repository=need("GITHUB_REPOSITORY")
     if repository.lower()!="marv7280728-lang/niazmandi-marvdasht": raise RuntimeError("Unexpected GitHub repository; refusing backup destination")
