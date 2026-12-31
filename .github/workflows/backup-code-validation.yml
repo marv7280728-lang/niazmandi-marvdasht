@@ -1,0 +1,61 @@
+name: Backup tooling static validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/backup_supabase_offsite.py"
+      - "scripts/restore_supabase_database.sh"
+      - "scripts/restore_supabase_storage.py"
+      - "backup/backup-public-key.asc"
+      - ".github/workflows/supabase-offsite-backup.yml"
+      - ".github/workflows/backup-code-validation.yml"
+      - "docs/backup-and-restore.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate Python and shell syntax
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/backup_supabase_offsite.py scripts/restore_supabase_storage.py
+          bash -n scripts/restore_supabase_database.sh
+      - name: Validate workflow YAML
+        run: |
+          ruby -e 'require "yaml"; ARGV.each { |f| YAML.load_file(f, aliases: true); puts "YAML OK: #{f}" }' \
+            .github/workflows/supabase-offsite-backup.yml \
+            .github/workflows/backup-code-validation.yml
+      - name: Verify encryption key and encrypt a test payload
+        run: |
+          set -euo pipefail
+          gpg --batch --import backup/backup-public-key.asc
+          printf 'marvdasht-backup-encryption-test\n' > "$RUNNER_TEMP/plain.txt"
+          gpg --batch --yes --trust-model always \
+            --recipient 62EF38B3FA464C366AACDB18DF9A2C5640E91F83 \
+            --output "$RUNNER_TEMP/test.gpg" --encrypt "$RUNNER_TEMP/plain.txt"
+          gpg --list-packets "$RUNNER_TEMP/test.gpg" | grep -q 'pubkey enc packet'
+      - name: Verify live-project restore guard
+        run: |
+          set -euo pipefail
+          set +e
+          output="$(BACKUP_DIR="$RUNNER_TEMP" \
+            RESTORE_DB_URL='postgresql://postgres.mt elrdfxpwokijvbijot@pooler.invalid/postgres' \
+            RESTORE_TARGET_PROJECT_REF='mtelrdfxpwokijvbijot' \
+            RESTORE_CONFIRM='YES-I-UNDERSTAND-THIS-RESTORES-DATA' \
+            bash scripts/restore_supabase_database.sh 2>&1)"
+          status=$?
+          set -e
+          test "$status" -ne 0
+          grep -q 'live production project' <<< "$output"
+      - name: Ensure backup workflow cannot run on untrusted PR code
+        run: |
+          ! grep -Eq '^[[:space:]]*(pull_request|push):' .github/workflows/supabase-offsite-backup.yml
