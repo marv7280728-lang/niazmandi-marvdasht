@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun api(context:Context, path:String, method:String="GET", body:String?=null, token:String?=null):String {
+private fun api(context:Context, path:String, method:String="GET", body:String?=null, token:String?=null, prefer:String?=null):String {
     fun request(bearer:String):Pair<Int,String> {
         val connection=URL(API+path).openConnection() as HttpURLConnection
         connection.requestMethod=method
@@ -90,6 +90,7 @@ private fun api(context:Context, path:String, method:String="GET", body:String?=
         connection.setRequestProperty("apikey",KEY)
         connection.setRequestProperty("Authorization","Bearer "+bearer)
         connection.setRequestProperty("Content-Type","application/json")
+        if(prefer!=null)connection.setRequestProperty("Prefer",prefer)
         if(body!=null){connection.doOutput=true;connection.outputStream.use{it.write(body.toByteArray(Charsets.UTF_8))}}
         val code=connection.responseCode
         val stream=if(code in 200..299)connection.inputStream else connection.errorStream
@@ -417,7 +418,8 @@ private fun Marketplace(context:Context) {
         busy=true;message=""
         pool.execute {
             try {
-                api(context,"/rest/v1/ads?id=eq."+Uri.encode(ad.id)+"&owner_id=eq."+Uri.encode(current.userId),"DELETE",token=current.access)
+                val deleted=api(context,"/rest/v1/ads?id=eq."+Uri.encode(ad.id)+"&owner_id=eq."+Uri.encode(current.userId),"DELETE",token=current.access,prefer="return=representation")
+                if(JSONArray(deleted).length()==0)throw IllegalStateException("آگهی حذف نشد؛ ممکن است وضعیت آن قابل حذف نباشد یا به‌روزرسانی شده باشد.")
                 (context as ComponentActivity).runOnUiThread {
                     busy=false;deleteConfirmation=null
                     message="آگهی حذف شد."
