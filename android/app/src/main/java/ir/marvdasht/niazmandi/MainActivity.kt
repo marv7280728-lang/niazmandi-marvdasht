@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -64,7 +66,7 @@ private val Mint = Color(0xFFE4F3EF)
 private val Amber = Color(0xFFFFB65C)
 private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
-private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val status:String, val ownerId:String, val imageUrl:String)
+private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl))
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String)
@@ -160,11 +162,14 @@ private fun readAds(raw:String):List<Ad> {
             if (v.isBlank() || v == "null") null else k + ": " + v
         }.joinToString(" • ")
         val paths=o.optJSONArray("image_paths")
-        val firstPath=if(paths!=null && paths.length()>0) paths.optString(0) else ""
-        val imageUrl=if(firstPath.isNotBlank()) API+"/storage/v1/object/public/ad-images/"+firstPath else ""
+        val imageUrls=if(paths!=null) (0 until paths.length()).mapNotNull { index ->
+            val path=paths.optString(index)
+            if(path.isBlank() || path=="null") null else API+"/storage/v1/object/public/ad-images/"+path
+        } else emptyList()
+        val imageUrl=imageUrls.firstOrNull() ?: ""
         Ad(o.optString("id"), o.optString("title","آگهی بدون عنوان"), o.optString("category","سایر"),
             o.optString("price","توافقی"), o.optString("area","مرودشت"), o.optString("description",""),
-            o.optString("seller",""), o.optString("phone",""), details, o.optString("status","approved"),o.optString("owner_id",""),imageUrl)
+            o.optString("seller",""), o.optString("phone",""), details, o.optString("status","approved"),o.optString("owner_id",""),imageUrl,imageUrls)
     }
 }
 
@@ -761,12 +766,21 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
 private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit){
     val ctx=LocalContext.current
     Column(Modifier.fillMaxSize().background(Pale)){
+        val galleryState=rememberPagerState(pageCount={ad.imageUrls.size})
         Box(Modifier.fillMaxWidth().height(280.dp).background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF38A58A))))){
-            if(ad.imageUrl.isNotBlank()) AsyncImage(model=ad.imageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-            else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text(categoryIcon(ad.category),fontSize=76.sp)}
+            if(ad.imageUrls.isNotEmpty()) {
+                HorizontalPager(state=galleryState,modifier=Modifier.fillMaxSize()) { page ->
+                    AsyncImage(model=ad.imageUrls[page],contentDescription=ad.title+" - تصویر "+(page+1),modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                }
+            } else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text(categoryIcon(ad.category),fontSize=76.sp)}
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.25f),Color.Transparent,Color.Black.copy(alpha=.30f)))))
             IconButton(onClick=onBack,modifier=Modifier.align(Alignment.TopStart).padding(10.dp).background(Color.Black.copy(alpha=.28f),CircleShape)){Icon(Icons.Default.ArrowBack,"بازگشت",tint=Color.White)}
             Surface(Modifier.align(Alignment.BottomEnd).padding(16.dp),color=Color.White.copy(alpha=.94f),shape=RoundedCornerShape(10.dp)){Text(ad.category,Modifier.padding(horizontal=11.dp,vertical=7.dp),fontSize=11.sp,color=Green,fontWeight=FontWeight.Bold)}
+            if(ad.imageUrls.size>1) Row(Modifier.align(Alignment.BottomCenter).padding(bottom=15.dp).background(Color.Black.copy(alpha=.28f),RoundedCornerShape(20.dp)).padding(horizontal=9.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
+                ad.imageUrls.indices.forEach { page ->
+                    Box(Modifier.size(if(galleryState.currentPage==page)16.dp else 6.dp,6.dp).clip(CircleShape).background(if(galleryState.currentPage==page)Color.White else Color.White.copy(alpha=.55f)))
+                }
+            }
         }
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=18.dp,end=18.dp,top=18.dp,bottom=20.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
             item{
