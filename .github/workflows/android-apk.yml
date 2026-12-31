@@ -67,6 +67,8 @@ jobs:
           grep -Fq 'postDetailValues' MainActivity.kt
           grep -Fq 'SESSION_KEY_ALIAS' MainActivity.kt
           grep -Fq 'AES/GCM/NoPadding' MainActivity.kt
+          grep -Fq '/functions/v1/ad-image-access' MainActivity.kt
+          ! grep -Fq '/storage/v1/object/public/ad-images/' MainActivity.kt
           grep -Fq 'return=representation' MainActivity.kt
 
       - name: Build installable APK
