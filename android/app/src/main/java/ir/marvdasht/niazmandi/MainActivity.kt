@@ -97,8 +97,8 @@ internal fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(c
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(7,92,88)
-        window.navigationBarColor = android.graphics.Color.rgb(7,92,88)
+        window.statusBarColor = android.graphics.Color.rgb(8,19,33)
+        window.navigationBarColor = android.graphics.Color.rgb(8,19,33)
         setContent { Marketplace(this) }
     }
 }
@@ -306,6 +306,7 @@ private fun Marketplace(context:Context) {
     var reportReason by remember { mutableStateOf("اطلاعات نادرست") }
     var reportDescription by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
+    var splashMinElapsed by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("همه") }
@@ -393,6 +394,7 @@ private fun Marketplace(context:Context) {
         }
     }
     LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1300); splashMinElapsed = true }
     fun loadConversations() {
         val current=session
         if(current==null){tab="حساب";return}
@@ -650,6 +652,8 @@ private fun Marketplace(context:Context) {
                 }
             }
             when {
+                !splashMinElapsed && ads.isEmpty() && error.isBlank() && tab == "خانه" && detail == null -> LuxurySplashScreen()
+                loading && ads.isEmpty() && error.isBlank() && tab == "خانه" && detail == null -> LuxurySplashScreen()
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, {
@@ -1194,6 +1198,71 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
                 Text("ثبت آگهی",fontWeight=FontWeight.ExtraBold,fontSize=12.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun LuxurySplashScreen() {
+    val midnight = Color(0xFF081321)
+    val navy = Color(0xFF10243A)
+    val gold = Color(0xFFD9B56D)
+    val paleGold = Color(0xFFF3DDAA)
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF172B43), midnight, Color(0xFF050B14)))
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        // Restrained architectural framing keeps the launch screen premium without a large lettermark.
+        Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 34.dp).border(1.dp, gold.copy(alpha = .30f), RoundedCornerShape(28.dp)))
+        Box(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 42.dp).border(1.dp, paleGold.copy(alpha = .10f), RoundedCornerShape(23.dp)))
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 38.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("✦", fontSize = 22.sp, color = paleGold)
+            Spacer(Modifier.height(22.dp))
+            Box(
+                Modifier.size(142.dp)
+                    .border(1.5.dp, gold.copy(alpha = .85f), RoundedCornerShape(topStart = 72.dp, topEnd = 72.dp, bottomStart = 24.dp, bottomEnd = 24.dp))
+                    .padding(9.dp)
+                    .border(1.dp, gold.copy(alpha = .35f), RoundedCornerShape(topStart = 64.dp, topEnd = 64.dp, bottomStart = 18.dp, bottomEnd = 18.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("⌂", fontSize = 54.sp, color = paleGold, fontWeight = FontWeight.Light)
+                    Box(Modifier.width(48.dp).height(1.dp).background(gold.copy(alpha = .85f)))
+                    Text("MARVDASHT", fontSize = 8.sp, color = gold, letterSpacing = 2.2.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(30.dp))
+            Text("نیازمندی‌های مرودشت", fontSize = 27.sp, color = paleGold, fontWeight = FontWeight.ExtraBold, letterSpacing = .2.sp)
+            Spacer(Modifier.height(9.dp))
+            Text("بازار محلی مردم مرودشت", fontSize = 13.sp, color = Color.White.copy(alpha = .78f), fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(25.dp))
+            Row(Modifier.fillMaxWidth(.62f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Box(Modifier.weight(1f).height(1.dp).background(gold.copy(alpha = .55f)))
+                Text("  ✧  ", fontSize = 13.sp, color = gold)
+                Box(Modifier.weight(1f).height(1.dp).background(gold.copy(alpha = .55f)))
+            }
+            Spacer(Modifier.height(35.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.size(25.dp),
+                color = gold,
+                trackColor = Color.White.copy(alpha = .13f),
+                strokeWidth = 2.dp
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("در حال آماده‌سازی بازار شهر…", fontSize = 11.sp, color = Color.White.copy(alpha = .66f))
+        }
+        Text(
+            "خرید  •  فروش  •  خدمات",
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 58.dp),
+            fontSize = 10.sp,
+            color = gold.copy(alpha = .72f),
+            letterSpacing = 1.sp
+        )
     }
 }
 
