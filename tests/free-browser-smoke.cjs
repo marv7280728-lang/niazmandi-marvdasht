@@ -151,6 +151,13 @@ assert(
     assert(!connection.includes("خطای دریافت آگهی"), "Ads API failed: " + connection);
     const initialCards = await desktop.locator("#ads .ad").count();
     assert(initialCards > 0 && initialCards <= 24, "Initial listing render should show between 1 and 24 cards. Status: " + connection + "; cards: " + initialCards);
+    const privateListingImage = desktop.locator("#ads img[data-private-image]").first();
+    assert(await privateListingImage.count() > 0, "No private-image listing thumbnail rendered.");
+    await desktop.waitForFunction(() => {
+      const img = document.querySelector("#ads img[data-private-image]");
+      return !!img && img.complete && img.naturalWidth > 0;
+    }, null, { timeout: 20000 });
+    report.push("Private image delivery: listing thumbnail loaded through the access-controlled signed URL endpoint.");
     const loadMore = desktop.locator("#loadMoreAds");
     if (await loadMore.isVisible()) {
       await loadMore.click();
