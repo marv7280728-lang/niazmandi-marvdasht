@@ -650,41 +650,50 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
 
 @Composable
 private fun DetailPage(ad:Ad,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit){
-    val ctx= LocalContext.current
+    val ctx=LocalContext.current
     Column(Modifier.fillMaxSize().background(Pale)){
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
-            IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"بازگشت")}
-            Text("جزئیات آگهی",fontSize=18.sp,fontWeight=FontWeight.Bold,color=Green)
+        Box(Modifier.fillMaxWidth().height(280.dp).background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF38A58A))))){
+            if(ad.imageUrl.isNotBlank()) AsyncImage(model=ad.imageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text(categoryIcon(ad.category),fontSize=76.sp)}
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.25f),Color.Transparent,Color.Black.copy(alpha=.30f)))))
+            IconButton(onClick=onBack,modifier=Modifier.align(Alignment.TopStart).padding(10.dp).background(Color.Black.copy(alpha=.28f),CircleShape)){Icon(Icons.Default.ArrowBack,"بازگشت",tint=Color.White)}
+            Surface(Modifier.align(Alignment.BottomEnd).padding(16.dp),color=Color.White.copy(alpha=.94f),shape=RoundedCornerShape(10.dp)){Text(ad.category,Modifier.padding(horizontal=11.dp,vertical=7.dp),fontSize=11.sp,color=Green,fontWeight=FontWeight.Bold)}
         }
-        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=18.dp,end=18.dp,top=18.dp,bottom=20.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
             item{
-                Card(shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White)){
-                    Column(Modifier.padding(17.dp)){
-                        if(ad.imageUrl.isNotBlank()) AsyncImage(model=ad.imageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp)),contentScale=ContentScale.Crop)
-                        Text(ad.category,color=Green,fontWeight=FontWeight.Bold)
-                        Text(ad.title,fontSize=22.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
-                        Text(if(ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=18.sp,color=Green,fontWeight=FontWeight.Bold)
-                        Text("محدوده: "+ad.area,color=Color.Gray)
-                        HorizontalDivider(Modifier.padding(vertical=10.dp))
-                        Text(ad.description.ifBlank{"توضیحی ثبت نشده است."},lineHeight=24.sp)
-                        if(ad.details.isNotBlank())Text(ad.details,modifier=Modifier.padding(top=10.dp),lineHeight=22.sp)
-                        if(ad.seller.isNotBlank())Text("آگهی‌دهنده: "+ad.seller,color=Color.Gray,modifier=Modifier.padding(top=10.dp))
+                Text(ad.title,fontSize=23.sp,fontWeight=FontWeight.ExtraBold,color=Dark,lineHeight=31.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=17.sp,color=Green);Text(ad.area.ifBlank{"مرودشت"},fontSize=12.sp,color=Color.Gray);Spacer(Modifier.weight(1f));Text("آگهی محلی",fontSize=10.sp,color=Green,fontWeight=FontWeight.Bold)}
+            }
+            item{
+                Surface(color=Color.White,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,Color(0xFFE8ECE8))){
+                    Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+                        Column(Modifier.weight(1f)){Text("قیمت پیشنهادی",fontSize=11.sp,color=Color.Gray);Text(if(ad.price.isBlank()||ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=20.sp,color=Green,fontWeight=FontWeight.Black)}
+                        OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Favorite,null);Text("ذخیره")}
                     }
                 }
             }
             item{
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Button(onClick=onFavorite,modifier=Modifier.weight(1f)){Icon(Icons.Default.Favorite,null);Text("ذخیره")}
-                    if(ad.ownerId.isNotBlank())OutlinedButton(onClick=onChat,modifier=Modifier.weight(1f)){Text("پیام")}
-                    OutlinedButton(onClick=onReport,modifier=Modifier.weight(1f)){Text("گزارش")}
-                    if(ad.phone.matches(Regex("09[0-9]{9}")))OutlinedButton(onClick={ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+ad.phone)))},modifier=Modifier.weight(1f)){Text("تماس")}
+                Surface(color=Color.White,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,Color(0xFFE8ECE8))){
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                        Text("درباره این آگهی",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                        Text(ad.description.ifBlank{"آگهی‌دهنده توضیحی اضافه نکرده است."},fontSize=13.sp,color=Ink,lineHeight=24.sp)
+                        if(ad.details.isNotBlank())Text(ad.details,fontSize=12.sp,color=Color.Gray,lineHeight=22.sp)
+                        if(ad.seller.isNotBlank())Text("آگهی‌دهنده: "+ad.seller,fontSize=11.sp,color=Color.Gray)
+                    }
                 }
             }
-            item{Text("پیش از پرداخت یا بیعانه، کالا و مدارک را حضوری بررسی کنید. رمز یک‌بارمصرف و اطلاعات بانکی را در اختیار دیگران نگذارید.",color=Color.Gray,fontSize=12.sp,lineHeight=20.sp)}
+            item{Surface(color=Color(0xFFFFF5E8),shape=RoundedCornerShape(14.dp)){Text("برای امنیت خود، پیش از پرداخت یا بیعانه کالا و مدارک را حضوری بررسی کن. رمز یک‌بارمصرف و اطلاعات بانکی را در اختیار دیگران نگذار.",Modifier.padding(13.dp),fontSize=11.sp,color=Color(0xFF76552D),lineHeight=19.sp)}}
+        }
+        Surface(color=Color.White,shadowElevation=12.dp){
+            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=11.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                if(ad.phone.matches(Regex("09[0-9]{9}"))) Button(onClick={ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+ad.phone)))},modifier=Modifier.weight(1.2f),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=Green)){Text("تماس با آگهی‌دهنده",fontWeight=FontWeight.Bold)}
+                if(ad.ownerId.isNotBlank()) OutlinedButton(onClick=onChat,modifier=Modifier.weight(1f),shape=RoundedCornerShape(13.dp)){Text("پیام")}
+                OutlinedButton(onClick=onReport,shape=RoundedCornerShape(13.dp)){Text("گزارش")}
+            }
         }
     }
 }
-
 @Composable
 private fun BlankState(text:String,action:String,onAction:()->Unit){
     Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center){
