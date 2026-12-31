@@ -4,12 +4,12 @@ Automated daily backup for Supabase project `mtelrdfxpwokijvbijot`.
 
 ## What is protected
 
-- PostgreSQL custom roles, schema and table data through the official Supabase CLI backup sequence. The data dump includes sensitive account records such as `auth.users`; it is encrypted before upload.
-- Every object in Storage bucket `ad-images`, including nested paths. Each image is size-checked and SHA-256 hashed.
+- PostgreSQL custom roles, schema and table data through `pg_dump` / `pg_dumpall` tools inside a PostgreSQL image matching the live Supabase version. The data dump includes sensitive account records such as `auth.users`; it is encrypted before upload.
+- Every object in Storage bucket `ad-images`, including nested paths. Each image is size-checked and SHA-256 hashed. If another Storage bucket is added, the workflow fails closed instead of silently omitting it; extend the backup/restore implementation before relying on it.
 - Bucket configuration plus custom RLS policies and non-internal triggers in managed `auth` / `storage` schemas as a recovery supplement.
 - A manifest containing project ref, timestamp, object count, byte totals and per-object checksums.
 
-The workflow restores the database dumps into a temporary local Supabase stack first. A failed restore test prevents upload. It then encrypts the package with GPG, uploads the ciphertext as a GitHub Release asset, downloads it again and verifies SHA-256. Old backup releases are removed only after the new asset passes read-back verification.
+The workflow restores the database dumps into an isolated temporary PostgreSQL container matching the live major/minor image first. A failed restore test prevents upload. It then encrypts the package with GPG, uploads the ciphertext as a GitHub Release asset, downloads it again and verifies SHA-256. Old backup releases are removed only after the new asset passes read-back verification. The release notes and GitHub Actions job summary include the Storage object count and byte total.
 
 ## Storage destination and privacy
 
@@ -22,7 +22,7 @@ The workflow restores the database dumps into a temporary local Supabase stack f
 
 ## Security
 
-- Workflow triggers are schedule and manual dispatch only. There is no PR or push trigger, so untrusted pull requests do not receive production secrets.
+- Workflow triggers are the daily schedule, manual dispatch, and a narrowly scoped push to `main` when the backup script or its workflow changes. There is no pull-request trigger, so untrusted pull requests do not receive production secrets.
 - The workflow has only `contents: write` permission, required to create and rotate backup releases. Checkout credentials are not persisted.
 - Supabase `service_role` is required to list and download Storage objects because the current bucket does not grant anonymous SELECT on `storage.objects`. It is a powerful project-wide credential; keep it only in GitHub Actions secrets.
 - The backup is not considered successful until the local database restore test passes, the encrypted asset is uploaded, and a complete read-back hash matches the local SHA-256.
