@@ -871,6 +871,7 @@ assert(
     const authPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
     authPage.on("pageerror", error => errors.push("auth: " + error.message));
     const authRequests = [];
+    authPage.on("dialog", async dialog => { await dialog.accept(); });
     await authPage.route("https://mtelrdfxpwokijvbijot.supabase.co/auth/v1/**", async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -896,7 +897,6 @@ assert(
     assert(authRequests.length === 0,
       "A password shorter than eight characters reached the Auth endpoint.");
     await authPage.locator('#accountForm [name="password"]').fill("safe-test-password-2026");
-    authPage.once("dialog", dialog => dialog.accept());
     await authPage.locator("#accountSubmit").click();
     assert(authRequests.length === 1 && authRequests[0].path.endsWith("/signup") &&
       authRequests[0].body.email === "qa-signup@example.invalid" &&
@@ -905,7 +905,6 @@ assert(
     assert(await authPage.locator("#accountModal.show").isVisible() &&
       await authPage.locator("#accountDashboard").isHidden(),
       "Email-confirmation signup should not create a logged-in client session without an access token.");
-    authPage.once("dialog", dialog => dialog.accept());
     await authPage.locator("#accountForgotPassword").click();
     assert(authRequests.length === 2 && authRequests[1].path.endsWith("/recover") &&
       authRequests[1].body.email === "qa-signup@example.invalid" &&
