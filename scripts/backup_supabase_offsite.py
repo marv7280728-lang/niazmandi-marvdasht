@@ -73,6 +73,33 @@ def get_application_schemas(dburl, env):
         raise RuntimeError("Could not identify the application schemas, or public schema is missing")
     return schemas
 
+def filter_existing_restore_roles(roles_path, env):
+    """Keep only role definitions not already provided by the Supabase restore image."""
+    result = subprocess.run([
+        "docker", "exec", "-e", "PGPASSWORD=postgres", "marvdasht-restore-db",
+        "psql", "-U", "supabase_admin", "-d", "postgres", "-X", "-A", "-t",
+        "-v", "ON_ERROR_STOP=1", "-c", "SELECT rolname FROM pg_roles"
+    ], env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError("Could not inspect isolated restore roles")
+    existing = set(result.stdout.splitlines())
+    lines = roles_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    kept = []
+    skipped = 0
+    role_stmt = re.compile(r'^(?:CREATE ROLE|ALTER ROLE|COMMENT ON ROLE)\s+("(?:[^"]|"")*"|[^\s;]+)')
+    for line in lines:
+        match = role_stmt.match(line.strip())
+        if match:
+            token = match.group(1)
+            name = token[1:-1].replace('""', '"') if token.startswith('"') else token
+            if name in existing:
+                skipped += 1
+                continue
+        kept.append(line)
+    roles_path.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    print("Restore roles dump filtered: skipped " + str(skipped) +
+          " definitions already supplied by the matching Supabase image.", flush=True)
+
 def dump_managed_schema_sections(dburl, env, db_dir):
     """Dump live auth/storage schema in ordered PostgreSQL sections."""
     parsed = urllib.parse.urlsplit(dburl)
@@ -324,6 +351,7 @@ def main():
             "-l", dbname, "--roles-only", "--no-role-passwords"
         ], db/"roles.sql")
         print("Completed database roles dump.", flush=True)
+        filter_existing_restore_roles(db/"roles.sql", env)
         print("Starting database schema dump.", flush=True)
         schema_args = ["-d", dbname]
         schema_args.extend("--schema=" + schema for schema in schemas)
