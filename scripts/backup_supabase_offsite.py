@@ -252,7 +252,7 @@ def main():
             'name',t.tgname,'definition',pg_get_triggerdef(t.oid),'function_definition',pg_get_functiondef(t.tgfoid))
             ORDER BY n.nspname,c.relname,t.tgname)
             FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
-            WHERE NOT t.tgisinternal AND n.nspname IN ('auth','storage')),'[]'::jsonb));
+            WHERE NOT t.tgisinternal AND n.nspname IN ('auth','storage')),'[]'::jsonb)));
         """
         cat=subprocess.run(["psql",dburl,"-X","-A","-t","-v","ON_ERROR_STOP=1","-c",catalog_sql],
           env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
