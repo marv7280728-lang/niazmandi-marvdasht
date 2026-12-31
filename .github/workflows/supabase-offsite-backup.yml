@@ -95,7 +95,7 @@ jobs:
                   time.sleep(20)
           if result.returncode:
               print("Database authentication preflight failed after bounded retries. Verify the exact database password and Session Pooler connection string in SUPABASE_DB_URL.")
-              print("\\n".join(result.stderr.splitlines()[-5:]))
+              print("\n".join(result.stderr.splitlines()[-5:]))
               raise SystemExit(1)
           print("Database authentication passed; server role: " + result.stdout.strip())
           PY
