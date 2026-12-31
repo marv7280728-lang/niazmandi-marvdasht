@@ -47,8 +47,8 @@ private val Pale = Color(0xFFF3F7F4)
 private val Dark = Color(0xFF17372C)
 private val Cats = listOf("همه", "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی", "موبایل و دیجیتال", "خدمات", "کشاورزی", "خرید و فروش", "سایر")
 
-private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String)
-private data class Session(val access:String, val refresh:String, val email:String)
+private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val status:String)
+private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,19 +99,22 @@ private fun readAds(raw:String):List<Ad> {
         }.joinToString(" • ")
         Ad(o.optString("id"), o.optString("title","آگهی بدون عنوان"), o.optString("category","سایر"),
             o.optString("price","توافقی"), o.optString("area","مرودشت"), o.optString("description",""),
-            o.optString("seller",""), o.optString("phone",""), details)
+            o.optString("seller",""), o.optString("phone",""), details, o.optString("status","approved"))
     }
 }
 
 private fun saved(context:Context):Session? = try {
     val o = JSONObject(context.getSharedPreferences("native_account",0).getString("session","") ?: "")
-    Session(o.getString("access_token"),o.optString("refresh_token"),o.optJSONObject("user")?.optString("email") ?: "")
+    Session(o.getString("access_token"),o.optString("refresh_token"),o.optJSONObject("user")?.optString("email") ?: "",o.optJSONObject("user")?.optString("id") ?: "")
 } catch (_:Exception) { null }
 
 @Composable
 private fun Marketplace(context:Context) {
     val pool = remember { Executors.newSingleThreadExecutor() }
     var ads by remember { mutableStateOf<List<Ad>>(emptyList()) }
+    var myAds by remember { mutableStateOf<List<Ad>>(emptyList()) }
+    var myAdsLoading by remember { mutableStateOf(false) }
+    var myAdsError by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -151,7 +154,21 @@ private fun Marketplace(context:Context) {
         }
     }
     LaunchedEffect(Unit) { load() }
-    val visible = ads.filter { a ->
+    fun loadMyAds() {
+        val current = session
+        if(current == null || current.userId.isBlank()) { myAdsError="برای مشاهده آگهی‌های خود وارد حساب شوید."; return }
+        myAdsLoading=true; myAdsError=""
+        pool.execute {
+            try {
+                val result=readAds(api("/rest/v1/ads?select=*&owner_id=eq."+Uri.encode(current.userId)+"&order=created_at.desc&limit=100",token=current.access))
+                (context as ComponentActivity).runOnUiThread { myAds=result; myAdsLoading=false }
+            } catch(e:Exception) {
+                (context as ComponentActivity).runOnUiThread { myAdsError=e.message ?: "دریافت آگهی‌ها ناموفق بود"; myAdsLoading=false }
+            }
+        }
+    }
+    val sourceAds = if(tab=="آگهی‌های من") myAds else ads
+    val visible = sourceAds.filter { a ->
         (category == "همه" || a.category == category) &&
         (query.isBlank() || (a.title + " " + a.description + " " + a.area + " " + a.details).contains(query.trim(),true)) &&
         (tab != "علاقه‌مندی" || favorites.contains(a.id))
@@ -181,7 +198,7 @@ private fun Marketplace(context:Context) {
                                 val o=JSONObject(raw)
                                 if(o.has("access_token")){
                                     context.getSharedPreferences("native_account",0).edit().putString("session",raw).apply()
-                                    val s=Session(o.getString("access_token"),o.optString("refresh_token"),email.trim())
+                                    val s=Session(o.getString("access_token"),o.optString("refresh_token"),email.trim(),o.optJSONObject("user")?.optString("id") ?: "")
                                     (context as ComponentActivity).runOnUiThread{session=s;busy=false;message=""}
                                 } else (context as ComponentActivity).runOnUiThread{busy=false;message="ثبت‌نام انجام شد؛ ایمیل را تأیید کنید و سپس وارد شوید."}
                             } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=e.message ?: "ورود ناموفق بود"}}
@@ -189,7 +206,7 @@ private fun Marketplace(context:Context) {
                     },Modifier.fillMaxWidth(),enabled=!busy){Text(if(busy)"در حال انجام…" else authMode)}
                     TextButton(onClick={authMode=if(authMode=="ورود")"ثبت‌نام" else "ورود"}){Text(if(authMode=="ورود")"ساخت حساب جدید" else "بازگشت به ورود")}
                 }
-                tab == "حساب" -> Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+                tab == "آگهی‌های من" -> Column(Modifier.fillMaxSize().background(Pale)) {\n                    Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically){ IconButton(onClick={tab="حساب"}){Icon(Icons.Default.ArrowBack,"بازگشت")}; Text("آگهی‌های من",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Green); Spacer(Modifier.weight(1f)); IconButton(onClick={loadMyAds()}){Icon(Icons.Default.Refresh,"بروزرسانی")} }\n                    when { myAdsLoading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Green)}; myAdsError.isNotBlank() -> BlankState(myAdsError,"تلاش دوباره"){loadMyAds()}; myAds.isEmpty() -> BlankState("هنوز آگهی ثبت نکرده‌اید.","ثبت آگهی"){tab="ثبت آگهی"}; else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){ items(myAds,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})} } }\n                }\n                tab == "حساب" -> Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
                     Icon(Icons.Default.AccountCircle,null,tint=Green,modifier=Modifier.size(70.dp))
                     Text("حساب کاربری",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Green)
                     Text(session!!.email,color=Color.Gray)
@@ -278,7 +295,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
                 Text(ad.area.ifBlank{"مرودشت"},color=Color.Gray,fontSize=11.sp)
                 IconButton(onClick=onFavorite,modifier=Modifier.size(34.dp)){Icon(Icons.Default.Favorite,null,tint=if(favorite)Color(0xFFE34D68) else Color.LightGray)}
             }
-            Text(ad.title,fontSize=17.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Text(ad.title,fontSize=17.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)\n            if(ad.status!="approved") Text(when(ad.status){"pending"->"در انتظار بررسی مدیر";"rejected"->"رد شده";"sold"->"فروخته‌شده";else->ad.status},fontSize=11.sp,color=Color(0xFF9A6A16),modifier=Modifier.padding(top=4.dp))
             Spacer(Modifier.height(7.dp))
             Text(if(ad.price.isBlank() || ad.price=="توافقی")"توافقی" else ad.price+" تومان",color=Green,fontWeight=FontWeight.ExtraBold)
             Text("جزئیات و اطلاعات آگهی ←",fontSize=11.sp,color=Color.Gray,modifier=Modifier.padding(top=6.dp))
