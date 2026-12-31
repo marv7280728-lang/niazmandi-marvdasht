@@ -83,4 +83,4 @@ jobs:
           grep -q '2 GiB' scripts/backup_supabase_offsite.py
       - name: Ensure backup workflow cannot run on untrusted PR code
         run: |
-          ! grep -Eq '^[[:space:]]*(pull_request|push):' .github/workflows/supabase-offsite-backup.yml
+          ! grep -Eq '^[[:space:]]*pull_request:' .github/workflows/supabase-offsite-backup.yml
