@@ -173,6 +173,33 @@ assert(
     }
     report.push("Homepage: HTTP 200; static SEO links and native sharing available.");
 
+    // A guest may inspect the form, but final submission must route to account
+    // signup/login and must not call the submission RPC.
+    const guestPostPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    guestPostPage.on("pageerror", error => errors.push("guest-post: " + error.message));
+    let guestSubmissionCalls = 0;
+    guestPostPage.on("request", request => {
+      if (request.url().includes("/rest/v1/rpc/submit_ad_guarded")) guestSubmissionCalls++;
+    });
+    await guestPostPage.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    await guestPostPage.locator("#connection").waitFor({ state: "visible", timeout: 30000 });
+    await guestPostPage.locator("#nativeAdGrowthCta").click();
+    await guestPostPage.locator("#formModal.show").waitFor({ state: "visible" });
+    await guestPostPage.locator('#form [name="title"]').fill("آگهی آزمایشی مهمان");
+    await guestPostPage.locator('#form [name="seller"]').fill("کاربر آزمایشی");
+    await guestPostPage.locator('#form [name="phone"]').fill("09123456789");
+    await guestPostPage.locator("#submitAd").click();
+    await guestPostPage.locator('[data-post-step="1"]').waitFor({ state: "visible" });
+    await guestPostPage.locator("#submitAd").click();
+    await guestPostPage.locator('[data-post-step="2"]').waitFor({ state: "visible" });
+    await guestPostPage.locator("#submitAd").click();
+    await guestPostPage.locator("#accountModal.show").waitFor({ state: "visible" });
+    assert(await guestPostPage.locator("#formModal.show").count() === 0 &&
+      guestSubmissionCalls === 0,
+      "Guest final submission must open account signup/login without calling the submission RPC.");
+    report.push("Guest posting gate: final submit redirects to account signup/login and makes no submission RPC request.");
+    await guestPostPage.close();
+
     const desktopNavGeometry = await desktop.locator("#bottomNav").evaluate(nav => {
       const r = nav.getBoundingClientRect();
       const buttons = [...nav.querySelectorAll("button")].map(b => {
