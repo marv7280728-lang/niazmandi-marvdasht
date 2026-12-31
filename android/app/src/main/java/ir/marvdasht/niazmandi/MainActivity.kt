@@ -328,7 +328,7 @@ private fun Marketplace(context:Context) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Surface(Modifier.fillMaxSize(), color=Pale) {
             when {
-                detail != null -> DetailPage(detail!!, { detail=null }, {
+                detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, {
                     reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
@@ -668,7 +668,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
 }
 
 @Composable
-private fun DetailPage(ad:Ad,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit){
+private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit){
     val ctx=LocalContext.current
     Column(Modifier.fillMaxSize().background(Pale)){
         Box(Modifier.fillMaxWidth().height(280.dp).background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF38A58A))))){
@@ -688,7 +688,7 @@ private fun DetailPage(ad:Ad,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit
                 Surface(color=Color.White,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,Color(0xFFE8ECE8))){
                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
                         Column(Modifier.weight(1f)){Text("قیمت پیشنهادی",fontSize=11.sp,color=Color.Gray);Text(if(ad.price.isBlank()||ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=20.sp,color=Green,fontWeight=FontWeight.Black)}
-                        OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp)){Icon(Icons.Default.Favorite,null);Text("ذخیره")}
+                        OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(favorite)Color(0xFFE65A72) else Green)){Icon(Icons.Default.Favorite,null);Text(if(favorite)"ذخیره شد" else "ذخیره")}
                     }
                 }
             }
