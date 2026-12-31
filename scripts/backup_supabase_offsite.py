@@ -3,6 +3,7 @@
 from __future__ import annotations
 import datetime as dt, hashlib, json, os, pathlib, subprocess, sys, tarfile, tempfile, time, re
 import urllib.error, urllib.parse, urllib.request, http.client
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 PROJECT_REF = "mtelrdfxpwokijvbijot"
 BUCKET = "ad-images"
@@ -252,6 +253,38 @@ def list_objects(base, key):
     if duplicate_entries:
         print("Storage listing returned " + str(duplicate_entries) + " identical duplicate entries; safely deduplicated.", flush=True)
     return [found[k] for k in sorted(found)]
+
+def list_objects_from_database(dburl, env):
+    """Read exact bucket object paths from storage.objects, avoiding slow recursive API listing."""
+    parsed = urllib.parse.urlsplit(dburl)
+    database = parsed.path.lstrip("/") or "postgres"
+    query = """
+    SELECT COALESCE(
+      json_agg(json_build_object(
+        'id', id,
+        'name', name,
+        'metadata', json_build_object('size', metadata->>'size')
+      ) ORDER BY name),
+      '[]'::json
+    )::text
+    FROM storage.objects
+    WHERE bucket_id = 'ad-images';
+    """
+    raw = remote_tool_command(dburl, env, "psql", [
+        "-d", database, "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", query
+    ])
+    items = json.loads(raw)
+    if not isinstance(items, list):
+        raise RuntimeError("Database returned an invalid Storage object manifest")
+    names = set()
+    for item in items:
+        name = item.get("name")
+        if not isinstance(name, str) or not name:
+            raise RuntimeError("Database returned an invalid Storage object path")
+        if name in names:
+            raise RuntimeError("Database returned a duplicate Storage object path")
+        names.add(name)
+    return items
 
 def safe_path(key):
     p = pathlib.PurePosixPath(key)
@@ -510,18 +543,27 @@ def main():
         if not selected: raise RuntimeError("Required ad-images bucket was not found")
         (stage/"storage-bucket-config.json").write_text(json.dumps(selected[0],ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 
-        items=list_objects(base,service)
-        if not items: raise RuntimeError("Storage listing returned zero objects; refusing empty image backup")
+        items=list_objects_from_database(dburl, env)
+        if not items: raise RuntimeError("Storage database listing returned zero objects; refusing empty image backup")
+        print("Storage database manifest contains " + str(len(items)) + " objects.", flush=True)
+        expected_total=sum(int((item.get("metadata") or {}).get("size") or 0) for item in items)
+        if expected_total>MAX_SOURCE_BYTES: raise RuntimeError("Storage snapshot exceeded safety size ceiling")
         manifest=[]; total=0
-        for item in items:
+        def fetch_object(item):
             object_key=item["name"]; rel=safe_path(object_key)
             target=images.joinpath(*rel.parts)
             size,digest=download(base,service,object_key,target)
             expected=(item.get("metadata") or {}).get("size")
             if expected is not None and int(expected)!=size: raise RuntimeError("Storage object size mismatch")
-            total+=size
-            if total>MAX_SOURCE_BYTES: raise RuntimeError("Storage snapshot exceeded safety size ceiling")
-            manifest.append({"path":object_key,"size":size,"sha256":digest})
+            return {"path":object_key,"size":size,"sha256":digest}
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures=[pool.submit(fetch_object,item) for item in items]
+            for future in as_completed(futures):
+                entry=future.result()
+                total+=entry["size"]
+                if total>MAX_SOURCE_BYTES: raise RuntimeError("Storage snapshot exceeded safety size ceiling")
+                manifest.append(entry)
+        manifest.sort(key=lambda item:item["path"])
         (stage/"storage-manifest.json").write_text(json.dumps({"bucket":BUCKET,"object_count":len(manifest),
           "total_bytes":total,"objects":manifest},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         meta={"project_ref":PROJECT_REF,"created_at_utc":now.isoformat(),
