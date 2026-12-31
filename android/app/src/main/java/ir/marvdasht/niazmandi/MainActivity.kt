@@ -643,6 +643,7 @@ private fun Marketplace(context:Context) {
                     tab == "آگهی‌های من" || tab == "علاقه‌مندی" -> tab = "حساب"
                     tab == "ویرایش آگهی" -> { editingAd = null; tab = "آگهی‌های من" }
                     tab == "گزارش" -> { tab = "خانه"; detail = reportTarget }
+                    tab == "حساب" && session == null && authMode == "ثبت‌نام" -> { authMode = "ورود"; message = "" }
                     tab == "حساب" -> { tab = "خانه"; authMode = "ورود"; message = "" }
                     tab == "ثبت آگهی" -> tab = "خانه"
                     else -> tab = "خانه"
@@ -656,8 +657,8 @@ private fun Marketplace(context:Context) {
                 })
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().background(Pale).padding(22.dp), verticalArrangement=Arrangement.Center) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-                        IconButton(onClick={tab="خانه";authMode="ورود";message=""}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=Green) }
-                        Text("بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                        IconButton(onClick={if(authMode=="ثبت‌نام"){authMode="ورود";message=""}else{tab="خانه";message=""}}) { Icon(Icons.Default.ArrowBack,if(authMode=="ثبت‌نام")"بازگشت به ورود" else "بازگشت به خانه",tint=Green) }
+                        Text(if(authMode=="ثبت‌نام")"بازگشت به ورود" else "بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                     }
                     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(25.dp),color=Green) {
                         Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF36A18B)))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
@@ -918,10 +919,20 @@ private fun Marketplace(context:Context) {
                     OutlinedButton(onClick={context.getSharedPreferences("native_account",0).edit().clear().apply();session=null},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("خروج از حساب")}
                 }
                 tab == "ثبت آگهی" && session == null -> Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=Green) }
+                        Text("بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                    }
                     Text("برای ثبت آگهی، ابتدا وارد حساب شوید.",fontWeight=FontWeight.Bold)
                     Button(onClick={tab="حساب"}){Text("ورود یا ثبت‌نام")}
                 }
                 tab == "ثبت آگهی" -> LazyColumn(Modifier.fillMaxSize().background(Pale).padding(horizontal=16.dp),contentPadding=PaddingValues(top=16.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+                    item {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=Green) }
+                            Text("بازگشت به خانه",color=Green,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                        }
+                    }
                     item {
                         Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),color=Green) {
                             Column(Modifier.background(Brush.linearGradient(listOf(Color(0xFF075C58),Color(0xFF36A18B)))).padding(19.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
