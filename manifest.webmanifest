@@ -6,12 +6,12 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#063e34",
-  "theme_color": "#0b5d48",
+  "background_color": "#101a14",
+  "theme_color": "#075b45",
   "icons": [
     {
       "src": "./icons/icon.svg",
-      "sizes": "any",
+      "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
