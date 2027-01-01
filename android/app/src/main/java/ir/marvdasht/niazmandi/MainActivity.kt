@@ -2252,7 +2252,7 @@ private fun FavoriteHeart(favorite:Boolean,onClick:()->Unit,modifier:Modifier=Mo
                     cubicTo(size.width*.94f,size.height*.52f,size.width*.62f,size.height*.78f,size.width*.5f,size.height*.9f)
                     close()
                 }
-                drawPath(heart,if(favorite)GoldMetal else Color(0xFFBBC5C0))
+                if(favorite) drawPath(heart,GoldMetal) else drawPath(heart,Color(0xFFBBC5C0))
                 if(favorite) drawPath(heart,Color(0xFFFFE9A0).copy(alpha=.85f),style=androidx.compose.ui.graphics.drawscope.Stroke(width=size.minDimension*.045f))
             }
         }
