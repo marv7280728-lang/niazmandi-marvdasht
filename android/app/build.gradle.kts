@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 4
+
 android {
     namespace = "ir.marvdasht.niazmandi"
     compileSdk = 35
@@ -11,8 +13,8 @@ android {
         applicationId = "ir.marvdasht.niazmandi"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
     }
 
     buildTypes {
