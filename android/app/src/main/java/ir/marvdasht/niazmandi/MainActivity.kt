@@ -1620,7 +1620,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                             Text("ورود سریع و امن",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
                             Text(if (biometricEnabled) "ورود با اثر انگشت روی این دستگاه فعال است." else "برای ورود سریع در دفعات بعد، اثر انگشت را فعال کن.",fontSize=11.sp,color=Color(0xFFAAA28F))
-                            OutlinedButton(
+                            Button(
                                 onClick = {
                                     if (biometricEnabled) {
                                         context.getSharedPreferences("native_account",0).edit().putBoolean("biometric_enabled",false).apply()
@@ -1634,9 +1634,10 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                         }, { biometricMessage = it })
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
-                            ) { Text(if (biometricEnabled) "غیرفعال‌سازی اثر انگشت" else "فعال‌سازی ورود با اثر انگشت") }
+                                modifier = Modifier.fillMaxWidth().height(48.dp).shadow(6.dp,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(GoldMetal,RoundedCornerShape(12.dp)).border(1.dp,GoldLight.copy(alpha=.8f),RoundedCornerShape(12.dp)),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))
+                            ) { Icon(Icons.Default.Fingerprint,null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(7.dp));Text(if (biometricEnabled) "غیرفعال‌سازی اثر انگشت" else "فعال‌سازی ورود با اثر انگشت",fontWeight=FontWeight.ExtraBold) }
                             if (biometricMessage.isNotBlank()) Text(biometricMessage,fontSize=11.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
                         }
                     }
@@ -2090,7 +2091,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         when {
                             loading && ads.isEmpty() -> item { ListingSkeletons() }
                             error.isNotBlank() && ads.isEmpty() -> item { BlankState(error,"تلاش دوباره"){load()} }
-                            visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
+                            visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";areaFilter="همه محدوده‌ها";detailFilters=emptyMap();onlyWithPhoto=false;sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
                             else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{openAdDetail(ad)},{toggleFavorite(ad.id)})}
                         }
                     }

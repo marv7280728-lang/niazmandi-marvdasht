@@ -57,3 +57,12 @@
 - The selected abstract gold ribbon mark is the shared Native identity for the launcher, Android system splash, in-app header, and Compose loading screen.
 - Pull-to-refresh on the ad feed displays the mark centered over the feed with a restrained rocking and floating animation; the previous lightning-bolt indicator is removed.
 - The splash animation uses a gentle scale, glow, and sway. The app remains black and metallic-gold, without city-specific imagery in the mark.
+
+
+## فیلترهای پیشرفته و ورود بیومتریک
+
+- پنل فیلترهای Native به طراحی جمع‌وجور و قابل‌فهم با محدوده قیمت، محدوده مکانی، مرتب‌سازی، نمایش آگهی‌های تصویردار و فیلترهای ساختاریافته اختصاصی دسته انتخاب‌شده ارتقا یافته است.
+- فیلترهای دسته‌ای از کلیدها و گزینه‌های تعریف‌شده در categoryDetailSpecs استفاده می‌کنند و فقط روی جزئیات ذخیره‌شده در آگهی اعمال می‌شوند؛ فیلترها به‌صورت محلی روی نتایج بارگذاری‌شده اجرا می‌شوند.
+- ورود با ایمیل و گذرواژه همچنان مسیر اصلی حساب است. پس از فعال‌سازی در بخش حساب، گزینه ورود با اثر انگشت در صفحه ورود نیز با دکمه طلایی متالیک نمایش داده می‌شود.
+- احراز هویت بیومتریک با AndroidX BiometricPrompt و کلاس BIOMETRIC_STRONG انجام می‌شود؛ پنجره تأیید خود سیستم اندروید است و ظاهر آن تحت کنترل اپ نیست. نشست رمزنگاری‌شده موجود در Android Keystore فقط پس از تأیید بیومتریک بازیابی می‌شود.
+- منبع قدیمی eye_launcher.xml نیز با نشان روبانی N همسان شد تا در صورت استفاده به‌عنوان fallback، نشان قدیمی نمایش داده نشود.
