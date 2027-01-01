@@ -524,9 +524,19 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var adminError by remember { mutableStateOf("") }
     var adminActionId by remember { mutableStateOf("") }
     fun favoritesStorageKey(userId:String?) = if(userId.isNullOrBlank()) "ids_guest" else "ids_user_$userId"
-    var favorites by remember(session?.userId) {
-        mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet(favoritesStorageKey(session?.userId),emptySet())?.toSet() ?: emptySet())
+    fun loadLocalFavorites(userId:String?):Set<String> {
+        val prefs=context.getSharedPreferences("native_favorites",0)
+        val key=favoritesStorageKey(userId)
+        val current=prefs.getStringSet(key,emptySet())?.toSet() ?: emptySet()
+        val legacy=prefs.getStringSet("ids",emptySet())?.toSet() ?: emptySet()
+        if(legacy.isNotEmpty()) {
+            val merged=current+legacy
+            prefs.edit().putStringSet(key,merged).remove("ids").apply()
+            return merged
+        }
+        return current
     }
+    var favorites by remember(session?.userId) { mutableStateOf(loadLocalFavorites(session?.userId)) }
     var favoritesSyncing by remember { mutableStateOf(false) }
     var favoritesSyncError by remember { mutableStateOf("") }
     fun syncFavorites() {
