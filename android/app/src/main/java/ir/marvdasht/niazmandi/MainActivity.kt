@@ -51,6 +51,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.draw.clip
@@ -1438,19 +1439,6 @@ private fun SectionHeading(title:String,subtitle:String){
 }
 
 @Composable
-private fun GoldCornerRibbons(modifier:Modifier=Modifier) {
-    Box(modifier) {
-        Box(Modifier.align(Alignment.TopStart).offset(x=(-34).dp,y=20.dp).rotate(-45f).width(138.dp).height(5.dp)
-            .background(GoldMetal))
-        Box(Modifier.align(Alignment.TopStart).offset(x=(-28).dp,y=37.dp).rotate(-45f).width(112.dp).height(2.dp)
-            .background(GoldMetal))
-        // The former lower-right ribbon crossed the hero's post-ad button; keep the accent safely above the action row.
-        Box(Modifier.align(Alignment.TopEnd).offset(x=34.dp,y=5.dp).rotate(45f).width(92.dp).height(3.dp)
-            .background(GoldMetal))
-    }
-}
-
-@Composable
 private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Unit,onPost:()->Unit){
     Box {
     Column(
@@ -1459,7 +1447,7 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
         verticalArrangement=Arrangement.spacedBy(11.dp)
     ){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            Image(painter=painterResource(id=R.drawable.marvdasht_logo),contentDescription="نشان نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,modifier=Modifier.size(43.dp))
+            Image(painter=painterResource(id=R.drawable.marvdasht_logo),contentDescription="نشان نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,filterQuality=FilterQuality.High,modifier=Modifier.size(43.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
                 Text("نیازمندی‌های مرودشت",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal,shadow=Shadow(color=GoldPrimary.copy(alpha=.28f),offset=Offset(0f,2f),blurRadius=8f)))
                 Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=15.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal));Text("مرودشت، فارس",fontSize=11.sp,color=Color.White.copy(alpha=.82f))}
@@ -1488,7 +1476,6 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
             }
         }
     }
-    GoldCornerRibbons(Modifier.matchParentSize())
     }
 }
 
@@ -1525,6 +1512,7 @@ private fun LuxurySplashScreen() {
                     painter = painterResource(id = R.drawable.marvdasht_logo),
                     contentDescription = "نشان طلایی نیازمندی‌های مرودشت",
                     contentScale = ContentScale.Fit,
+                    filterQuality = FilterQuality.High,
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         scaleX = pulse
                         scaleY = pulse
