@@ -570,9 +570,12 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     api(context,"/rest/v1/ad_favorites?on_conflict=user_id,ad_id","POST",payload.toString(),token,prefer="resolution=ignore-duplicates,return=minimal")
                     token=saved(context)?.takeIf{it.userId==current.userId}?.access ?: token
                 }
-                prefs.edit().putStringSet(userKey,approvedIds).remove("ids_guest").remove(pendingKey).apply()
+                prefs.edit().putStringSet(userKey,approvedIds).remove(pendingKey).apply()
                 (context as ComponentActivity).runOnUiThread {
-                    if(session?.userId==current.userId) favorites=approvedIds
+                    if(session?.userId==current.userId) {
+                        prefs.edit().remove("ids_guest").apply()
+                        favorites=approvedIds
+                    }
                     favoritesSyncError=""
                     favoritesSyncing=false
                     if(session?.userId!=current.userId && session!=null && hasValidatedInternet) syncFavorites()
