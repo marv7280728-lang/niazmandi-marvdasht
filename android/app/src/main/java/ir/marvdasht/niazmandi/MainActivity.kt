@@ -805,7 +805,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             } catch(e:Exception) { (context as ComponentActivity).runOnUiThread { busy=false;message=e.message ?: "تغییر گذرواژه ناموفق بود." } }
                         }
                     },Modifier.fillMaxWidth().height(54.dp).shadow(8.dp,RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(GoldMetal,RoundedCornerShape(15.dp)),enabled=!busy,shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808),disabledContainerColor=Color.Transparent)){Text(if(busy)"در حال ذخیره…" else "ثبت گذرواژه جدید",fontWeight=FontWeight.ExtraBold)}
-                    TextButton(onClick={recoveryAccessToken=null;recoveryRefreshToken=null;context.getSharedPreferences("native_account",0).edit().remove("recovery_pending").apply();tab="حساب";authMode="ورود";message=""}){Text("بازگشت به ورود",color=GoldLight)}
+                    TextButton(onClick={recoveryAccessToken=null;recoveryRefreshToken=null;context.getSharedPreferences("native_account",0).edit().remove("recovery_pending").remove("session_enc").remove("session").apply();session=null;tab="حساب";authMode="ورود";message=""}){Text("بازگشت به ورود",color=GoldLight)}
                 }
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
