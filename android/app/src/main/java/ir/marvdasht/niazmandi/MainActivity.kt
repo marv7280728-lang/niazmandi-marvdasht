@@ -1328,8 +1328,11 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                 if(uploadedPaths.isNotEmpty()){
                                     api(context,"/rest/v1/rpc/attach_ad_images","POST",JSONObject().put("p_ad_id",adId).put("p_paths",JSONArray(uploadedPaths)).toString(),session!!.access)
                                 }
+                                val moderationRaw=api(context,"/rest/v1/rpc/finalize_ad_submission","POST",JSONObject().put("p_ad_id",adId).toString(),session!!.access)
+                                val moderation=JSONObject(moderationRaw)
+                                val published=moderation.optString("status")=="approved"
                                 context.getSharedPreferences("native_pending_ad",0).edit().clear().apply()
-                                (context as ComponentActivity).runOnUiThread{busy=false;message="آگهی و تصاویر برای بررسی مدیر ارسال شد.";title="";price="";description="";postDetailValues=emptyMap();photoUris=emptyList();uploadedPaths=emptyList();photoIndex=0;pendingAdId="";submissionKey=java.util.UUID.randomUUID().toString();load()}
+                                (context as ComponentActivity).runOnUiThread{busy=false;message=if(published)"آگهی با موفقیت منتشر شد و در فهرست عمومی قرار گرفت." else "آگهی ثبت شد و برای بررسی مدیر در صف قرار گرفت. "+moderation.optString("reason_fa","نیازمند بررسی تکمیلی");title="";price="";description="";postDetailValues=emptyMap();photoUris=emptyList();uploadedPaths=emptyList();photoIndex=0;pendingAdId="";submissionKey=java.util.UUID.randomUUID().toString();load()}
                             } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=(if(pendingAdId.isNotBlank())"آگهی ثبت شده؛ برای تکمیل بارگذاری تصاویر دوباره تلاش کنید. " else "")+(e.message ?: "ثبت آگهی ناموفق بود")}}
                         }
                     },Modifier.fillMaxWidth().height(54.dp).background(GoldMetal,RoundedCornerShape(15.dp)),enabled=!busy,shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))){
