@@ -94,6 +94,9 @@ jobs:
           grep -Fq 'access_token' AdRealtimeSocket.kt
           grep -Fq 'send_ad_message' MainActivity.kt
           grep -Fq 'mark_ad_messages_read' MainActivity.kt
+          grep -Fq 'syncFavorites()' MainActivity.kt
+          grep -Fq 'ad_favorites' MainActivity.kt
+          grep -Fq 'ids_guest' MainActivity.kt
           grep -Fq 'unreadMessageCount' MainActivity.kt
           grep -Fq 'incomingMessageAlert' MainActivity.kt
           grep -Fq 'incomingMessageAlertConversationId' MainActivity.kt
@@ -107,6 +110,9 @@ jobs:
         run: |
           grep -Fq 'alter publication supabase_realtime add table public.ad_messages;' supabase/migrations/20270101191744_enable_native_ad_chat_realtime.sql
           grep -Fq 'alter publication supabase_realtime add table public.ad_conversations;' supabase/migrations/20270101191744_enable_native_ad_chat_realtime.sql
+          grep -Fq 'create table public.ad_favorites' supabase/migrations/20270101192950_create_ad_favorites_for_native_sync.sql
+          grep -Fq 'alter table public.ad_favorites enable row level security' supabase/migrations/20270101192950_create_ad_favorites_for_native_sync.sql
+          grep -Fq 'user_id = auth.uid()' supabase/migrations/20270101192950_create_ad_favorites_for_native_sync.sql
 
       - name: Run native logic unit tests
         working-directory: android
