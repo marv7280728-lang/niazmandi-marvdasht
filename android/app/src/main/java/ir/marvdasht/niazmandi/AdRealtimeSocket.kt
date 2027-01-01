@@ -23,7 +23,7 @@ internal class AdRealtimeSocket(
     private val accessTokenProvider: () -> String,
     private val userId: String,
     private val conversationId: String?,
-    private val onEvent: () -> Unit,
+    private val onEvent: (JSONObject, String) -> Unit,
     private val onConnectionChanged: (Boolean) -> Unit
 ) {
     companion object {
@@ -163,7 +163,12 @@ internal class AdRealtimeSocket(
                             val payload = envelope.optJSONObject("payload")
                             val ids = payload?.optJSONArray("ids")
                             val matches = ids != null && (0 until ids.length()).any { ids.optLong(it) in subscriptionIds }
-                            if (matches) runCatching { onEvent() }
+                            val data = payload?.optJSONObject("data")
+                            val record = data?.optJSONObject("record") ?: data?.optJSONObject("old_record")
+                            if (matches && record != null) {
+                                val eventType = data?.optString("type").orEmpty()
+                                runCatching { onEvent(record, eventType) }
+                            }
                         }
                         "phx_error", "phx_close" -> {
                             setConnected(false)
