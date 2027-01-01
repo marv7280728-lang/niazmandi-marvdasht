@@ -187,6 +187,8 @@ private fun authCallbackParameters(uri:Uri):Map<String,String> {
 
 class MainActivity : FragmentActivity() {
     companion object { @Volatile var isAppInForeground:Boolean=false }
+    var foregroundForCompose by mutableStateOf(false)
+        private set
     private var authCallbackUri by mutableStateOf<Uri?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -196,8 +198,8 @@ class MainActivity : FragmentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(8,8,8)
         setContent { Marketplace(this,authCallbackUri) }
     }
-    override fun onStart() { super.onStart();isAppInForeground=true }
-    override fun onStop() { isAppInForeground=false;super.onStop() }
+    override fun onStart() { super.onStart();isAppInForeground=true;foregroundForCompose=true }
+    override fun onStop() { isAppInForeground=false;foregroundForCompose=false;super.onStop() }
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -469,6 +471,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var realtimeConnected by remember { mutableStateOf(false) }
     var unreadMessageCount by remember { mutableIntStateOf(0) }
     var incomingMessageAlert by remember { mutableStateOf(false) }
+    var incomingMessageAlertConversationId by remember { mutableStateOf("") }
     var notificationPermissionAsked by remember { mutableStateOf(false) }
     val notificationPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var reportTarget by remember { mutableStateOf<Ad?>(null) }
@@ -634,7 +637,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         else { unreadMessageCount=0;incomingMessageAlert=false }
     }
     fun loadConversations(silent:Boolean=false) {
-        if(!silent) { incomingMessageAlert=false;loadUnreadMessageCount() }
+        if(!silent) { incomingMessageAlert=false;incomingMessageAlertConversationId="";loadUnreadMessageCount() }
         val current=session
         if(current==null){tab="حساب";return}
         if(!silent){chatBusy=true;chatError=""}
@@ -652,7 +655,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         }
     }
     fun loadMessages(conversation:Conversation,silent:Boolean=false) {
-        if(!silent){incomingMessageAlert=false;selectedConversation=conversation;chatBusy=true;chatError="";messages=emptyList();tab="گفتگو"}
+        if(!silent){incomingMessageAlert=false;incomingMessageAlertConversationId="";selectedConversation=conversation;chatBusy=true;chatError="";messages=emptyList();tab="گفتگو"}
         pool.execute {
             try {
                 val raw=api(context,"/rest/v1/ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+Uri.encode(conversation.id)+"&order=created_at.asc&limit=200",token=saved(context)?.access ?: session?.access)
@@ -720,11 +723,17 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     val incoming=record.optString("sender_id")!=session?.userId
                     when(tab) {
                         "گفتگو" -> {
-                            if(selectedConversation?.id==record.optString("conversation_id")) selectedConversation?.let{loadMessages(it,true)}
-                            else if(eventType=="INSERT" && incoming) incomingMessageAlert=true
+                            if(MainActivity.isAppInForeground && selectedConversation?.id==record.optString("conversation_id")) selectedConversation?.let{loadMessages(it,true)}
+                            else if(eventType=="INSERT" && incoming) {
+                                incomingMessageAlert=true
+                                incomingMessageAlertConversationId=record.optString("conversation_id")
+                            }
                         }
                         "پیام‌ها" -> loadConversations(true)
-                        else -> if(eventType=="INSERT" && incoming) incomingMessageAlert=true
+                        else -> if(eventType=="INSERT" && incoming) {
+                            incomingMessageAlert=true
+                            incomingMessageAlertConversationId=record.optString("conversation_id")
+                        }
                     }
                     if(eventType=="INSERT" && incoming && !MainActivity.isAppInForeground) showAdMessageNotification(context)
                     loadUnreadMessageCount()
@@ -746,6 +755,21 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     }
     LaunchedEffect(messages.size, tab) {
         if(tab=="گفتگو" && messages.isNotEmpty()) chatListState.animateScrollToItem(messages.lastIndex)
+    }
+    LaunchedEffect((context as MainActivity).foregroundForCompose) {
+        if(!(context as MainActivity).foregroundForCompose || session==null) return@LaunchedEffect
+        kotlinx.coroutines.delay(350)
+        if(tab=="گفتگو") {
+            if(selectedConversation?.id==incomingMessageAlertConversationId) {
+                incomingMessageAlert=false
+                incomingMessageAlertConversationId=""
+            }
+            selectedConversation?.let{loadMessages(it,true)}
+        } else if(tab=="پیام‌ها") {
+            incomingMessageAlert=false
+            incomingMessageAlertConversationId=""
+            loadConversations(true)
+        } else loadUnreadMessageCount()
     }
     LaunchedEffect(session?.access, hasValidatedInternet, realtimeConnected, tab, selectedConversation?.id) {
         if(session==null || !hasValidatedInternet || realtimeConnected) return@LaunchedEffect
