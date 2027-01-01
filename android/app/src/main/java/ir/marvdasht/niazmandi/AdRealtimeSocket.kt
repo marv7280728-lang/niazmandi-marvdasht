@@ -39,6 +39,7 @@ internal class AdRealtimeSocket(
     @Volatile private var socket: WebSocket? = null
     @Volatile private var stopped = false
     @Volatile private var connected = false
+    @Volatile private var permanentError = false
     private var refCounter = 0
     private var reconnectAttempts = 0
     @Volatile private var activeJoinRef: String? = null
@@ -129,7 +130,7 @@ internal class AdRealtimeSocket(
                                             if (registration.optString("schema") == "public" &&
                                                 registration.optString("table") == "ad_messages") {
                                                 val id = registration.optLong("id", -1L)
-                                                if (id > 0L) ids += id
+                                                if (id >= 0L) ids += id
                                             }
                                         }
                                     }
@@ -141,8 +142,15 @@ internal class AdRealtimeSocket(
                                     }
                                 } else if (payload?.optString("status") == "error") {
                                     setConnected(false)
-                                    webSocket.close(1000, "Realtime join rejected")
-                                    scheduleReconnect(webSocket)
+                                    val reason = payload.optJSONObject("response")?.optString("reason").orEmpty()
+                                    val terminal = listOf(
+                                        "MalformedJWT", "JwtSignatureError", "Unauthorized",
+                                        "RealtimeDisabledForTenant", "RealtimeDisabledForConfiguration",
+                                        "TopicNameRequired", "TenantNotFound"
+                                    ).any { reason.contains(it, ignoreCase = true) }
+                                    if (terminal) permanentError = true
+                                    webSocket.close(1000, if(reason.isBlank()) "Realtime join rejected" else reason.take(120))
+                                    if (!terminal) scheduleReconnect(webSocket)
                                 }
                             }
                         }
@@ -199,7 +207,7 @@ internal class AdRealtimeSocket(
     }
 
     private fun scheduleReconnect(failedSocket: WebSocket) {
-        if (stopped || socket !== failedSocket) return
+        if (stopped || permanentError || socket !== failedSocket) return
         synchronized(lock) {
             if (reconnectTask?.isDone == false) return
             val delaySeconds = minOf(3L * (1L shl reconnectAttempts.coerceAtMost(4)), 30L)
