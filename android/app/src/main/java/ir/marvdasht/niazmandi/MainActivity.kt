@@ -513,11 +513,95 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var biometricEnabled by remember { mutableStateOf(context.getSharedPreferences("native_account",0).getBoolean("biometric_enabled",false)) }
     var biometricMessage by remember { mutableStateOf("") }
     var session by remember { mutableStateOf(if (biometricEnabled) null else saved(context)) }
-    var favorites by remember { mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet("ids", emptySet())?.toSet() ?: emptySet()) }
+    fun favoritesStorageKey(userId:String?) = if(userId.isNullOrBlank()) "ids_guest" else "ids_user_$userId"
+    var favorites by remember(session?.userId) {
+        mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet(favoritesStorageKey(session?.userId),emptySet())?.toSet() ?: emptySet())
+    }
+    var favoritesSyncing by remember { mutableStateOf(false) }
+    var favoritesSyncError by remember { mutableStateOf("") }
+    fun syncFavorites() {
+        val current=session ?: return
+        if(!hasValidatedInternet || favoritesSyncing) return
+        favoritesSyncing=true
+        pool.execute {
+            try {
+                val prefs=context.getSharedPreferences("native_favorites",0)
+                val userKey=favoritesStorageKey(current.userId)
+                val pendingKey="pending_delete_"+current.userId
+                val localIds=prefs.getStringSet(userKey,emptySet())?.toSet() ?: emptySet()
+                val guestIds=prefs.getStringSet("ids_guest",emptySet())?.toSet() ?: emptySet()
+                val pendingDeletes=prefs.getStringSet(pendingKey,emptySet())?.toSet() ?: emptySet()
+                val token=saved(context)?.access ?: current.access
+                if(pendingDeletes.isNotEmpty()) {
+                    val ids=pendingDeletes.joinToString(",")
+                    api(context,"/rest/v1/ad_favorites?user_id=eq."+Uri.encode(current.userId)+"&ad_id=in.($ids)","DELETE",token=token)
+                }
+                val raw=api(context,"/rest/v1/ad_favorites?select=ad_id&user_id=eq."+Uri.encode(current.userId),token=saved(context)?.access ?: token)
+                val serverArray=JSONArray(raw)
+                val serverIds=(0 until serverArray.length()).map{serverArray.getJSONObject(it).optString("ad_id")}.filter{it.isNotBlank()}.toSet()
+                val candidates=(serverIds+localIds+guestIds)-pendingDeletes
+                val approvedIds=if(candidates.isEmpty()) emptySet() else {
+                    val rawApproved=api(context,"/rest/v1/ads?select=id&status=eq.approved&id=in.("+candidates.joinToString(",")+")",token=saved(context)?.access ?: token)
+                    val approvedArray=JSONArray(rawApproved)
+                    (0 until approvedArray.length()).map{approvedArray.getJSONObject(it).optString("id")}.filter{it.isNotBlank()}.toSet()
+                }
+                val toAdd=approvedIds-serverIds
+                if(toAdd.isNotEmpty()) {
+                    val payload=JSONArray()
+                    toAdd.forEach{payload.put(JSONObject().put("ad_id",it))}
+                    api(context,"/rest/v1/ad_favorites?on_conflict=user_id,ad_id","POST",payload.toString(),saved(context)?.access ?: token,prefer="resolution=ignore-duplicates,return=minimal")
+                }
+                prefs.edit().putStringSet(userKey,approvedIds).remove("ids_guest").remove(pendingKey).apply()
+                (context as ComponentActivity).runOnUiThread {
+                    favorites=approvedIds
+                    favoritesSyncError=""
+                    favoritesSyncing=false
+                }
+            }catch(e:Exception) {
+                (context as ComponentActivity).runOnUiThread {
+                    favoritesSyncError=e.message ?: "همگام‌سازی علاقه‌مندی‌ها ناموفق بود"
+                    favoritesSyncing=false
+                }
+            }
+        }
+    }
     fun toggleFavorite(id:String) {
-        val updated = if (favorites.contains(id)) favorites - id else favorites + id
-        favorites = updated
-        context.getSharedPreferences("native_favorites",0).edit().putStringSet("ids", updated).apply()
+        val current=session
+        val updated=if(favorites.contains(id)) favorites-id else favorites+id
+        favorites=updated
+        val prefs=context.getSharedPreferences("native_favorites",0)
+        val userKey=favoritesStorageKey(current?.userId)
+        prefs.edit().putStringSet(userKey,updated).apply()
+        if(current!=null) {
+            val pendingKey="pending_delete_"+current.userId
+            if(updated.contains(id)) {
+                val pending=(prefs.getStringSet(pendingKey,emptySet())?.toSet() ?: emptySet())-id
+                prefs.edit().putStringSet(pendingKey,pending).apply()
+                pool.execute {
+                    try {
+                        api(context,"/rest/v1/ad_favorites?on_conflict=user_id,ad_id","POST",JSONObject().put("ad_id",id).toString(),saved(context)?.access ?: current.access,prefer="resolution=ignore-duplicates,return=minimal")
+                    }catch(e:Exception) {
+                        (context as ComponentActivity).runOnUiThread { favoritesSyncError=e.message ?: "ذخیره علاقه‌مندی ناموفق بود" }
+                    }
+                }
+            } else {
+                val pending=(prefs.getStringSet(pendingKey,emptySet())?.toSet() ?: emptySet())+id
+                prefs.edit().putStringSet(pendingKey,pending).apply()
+                pool.execute {
+                    try {
+                        api(context,"/rest/v1/ad_favorites?user_id=eq."+Uri.encode(current.userId)+"&ad_id=eq."+Uri.encode(id),"DELETE",token=saved(context)?.access ?: current.access)
+                        val remaining=(prefs.getStringSet(pendingKey,emptySet())?.toSet() ?: emptySet())-id
+                        prefs.edit().putStringSet(pendingKey,remaining).apply()
+                        (context as ComponentActivity).runOnUiThread { favoritesSyncError="" }
+                    }catch(e:Exception) {
+                        (context as ComponentActivity).runOnUiThread { favoritesSyncError=e.message ?: "حذف علاقه‌مندی ناموفق بود" }
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(session?.userId,hasValidatedInternet) {
+        if(session!=null && hasValidatedInternet) syncFavorites()
     }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
