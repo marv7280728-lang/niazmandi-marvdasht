@@ -97,6 +97,8 @@ jobs:
           grep -Fq 'unreadMessageCount' MainActivity.kt
           grep -Fq 'incomingMessageAlert' MainActivity.kt
           grep -Fq 'eventType=="INSERT"' MainActivity.kt
+          grep -Fq 'showAdMessageNotification(context)' MainActivity.kt
+          grep -Fq 'POST_NOTIFICATIONS' ../../../../../../AndroidManifest.xml
           ! grep -Fq 'service_role' AdRealtimeSocket.kt
 
       - name: Validate realtime database publication migration
