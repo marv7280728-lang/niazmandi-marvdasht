@@ -160,6 +160,7 @@ internal fun canDisplayPublicPhone(phone:String, consent:Boolean):Boolean =
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String,val readAt:String)
+private data class AdminReport(val id:String,val adId:String,val title:String,val category:String,val reason:String,val description:String,val createdAt:String)
 internal data class DetailFieldSpec(val label:String,val kind:String="text",val options:List<String> = emptyList())
 
 internal fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(category) {
@@ -513,6 +514,13 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var biometricEnabled by remember { mutableStateOf(context.getSharedPreferences("native_account",0).getBoolean("biometric_enabled",false)) }
     var biometricMessage by remember { mutableStateOf("") }
     var session by remember { mutableStateOf(if (biometricEnabled) null else saved(context)) }
+    var isAdmin by remember { mutableStateOf(false) }
+    var adminSection by remember { mutableStateOf("آگهی‌ها") }
+    var adminPendingAds by remember { mutableStateOf<List<Ad>>(emptyList()) }
+    var adminReports by remember { mutableStateOf<List<AdminReport>>(emptyList()) }
+    var adminLoading by remember { mutableStateOf(false) }
+    var adminError by remember { mutableStateOf("") }
+    var adminActionId by remember { mutableStateOf("") }
     fun favoritesStorageKey(userId:String?) = if(userId.isNullOrBlank()) "ids_guest" else "ids_user_$userId"
     var favorites by remember(session?.userId) {
         mutableStateOf(context.getSharedPreferences("native_favorites",0).getStringSet(favoritesStorageKey(session?.userId),emptySet())?.toSet() ?: emptySet())
@@ -723,9 +731,86 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }catch(_:Exception){}
         }
     }
+    fun loadAdminData() {
+        val current=session ?: return
+        if(!isAdmin) return
+        adminLoading=true;adminError=""
+        pool.execute {
+            try {
+                val token=saved(context)?.access ?: current.access
+                val adsRaw=api(context,"/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,details,contact_consent,source,source_sync_managed,status,owner_id,image_paths&status=eq.pending&order=created_at.asc&limit=100",token=token)
+                val reportsRaw=api(context,"/rest/v1/ad_reports?select=id,ad_id,reason,description,status,created_at,ads(title,category)&status=eq.pending&order=created_at.desc&limit=100",token=saved(context)?.access ?: token)
+                val reportsArray=JSONArray(reportsRaw)
+                val parsedReports=(0 until reportsArray.length()).map { index ->
+                    val o=reportsArray.getJSONObject(index)
+                    val ad=o.optJSONObject("ads")
+                    AdminReport(o.optString("id"),o.optString("ad_id"),ad?.optString("title") ?: "آگهی حذف‌شده",ad?.optString("category") ?: "دسته نامشخص",o.optString("reason"),o.optString("description"),o.optString("created_at"))
+                }
+                (context as ComponentActivity).runOnUiThread {
+                    adminPendingAds=readAds(adsRaw)
+                    adminReports=parsedReports
+                    adminLoading=false
+                }
+            }catch(e:Exception) {
+                (context as ComponentActivity).runOnUiThread {
+                    adminError=e.message ?: "دریافت اطلاعات مدیریت ناموفق بود"
+                    adminLoading=false
+                }
+            }
+        }
+    }
+    fun checkAdminAccess() {
+        val current=session
+        if(current==null) { isAdmin=false;return }
+        isAdmin=false
+        pool.execute {
+            try {
+                val raw=api(context,"/rest/v1/rpc/is_admin","POST","{}",saved(context)?.access ?: current.access)
+                val allowed=raw.trim().trim('"').equals("true",ignoreCase=true)
+                (context as ComponentActivity).runOnUiThread {
+                    isAdmin=allowed
+                    if(!allowed && tab=="مدیریت") tab="حساب"
+                }
+            }catch(_:Exception) {
+                (context as ComponentActivity).runOnUiThread { isAdmin=false }
+            }
+        }
+    }
+    fun resolveAdminAd(ad:Ad,status:String) {
+        val current=session ?: return
+        if(!isAdmin || status !in listOf("approved","rejected")) return
+        adminActionId=ad.id;adminError=""
+        pool.execute {
+            try {
+                val raw=api(context,"/rest/v1/ads?id=eq."+Uri.encode(ad.id)+"&status=eq.pending","PATCH",JSONObject().put("status",status).toString(),saved(context)?.access ?: current.access,prefer="return=representation")
+                val rows=JSONArray(raw)
+                if(rows.length()==0 || rows.getJSONObject(0).optString("status")!=status) throw IllegalStateException("وضعیت آگهی تغییر نکرد؛ فهرست را تازه‌سازی کنید.")
+                (context as ComponentActivity).runOnUiThread {
+                    adminActionId=""
+                    loadAdminData()
+                    load()
+                }
+            }catch(e:Exception) {
+                (context as ComponentActivity).runOnUiThread { adminActionId="";adminError=e.message ?: "تغییر وضعیت آگهی ناموفق بود" }
+            }
+        }
+    }
+    fun resolveAdminReport(report:AdminReport,status:String) {
+        val current=session ?: return
+        if(!isAdmin || status !in listOf("reviewed","dismissed")) return
+        adminActionId=report.id;adminError=""
+        pool.execute {
+            try {
+                api(context,"/rest/v1/rpc/admin_resolve_ad_report","POST",JSONObject().put("p_report_id",report.id).put("p_status",status).put("p_note","بررسی از اپلیکیشن اندروید").toString(),saved(context)?.access ?: current.access)
+                (context as ComponentActivity).runOnUiThread { adminActionId="";loadAdminData() }
+            }catch(e:Exception) {
+                (context as ComponentActivity).runOnUiThread { adminActionId="";adminError=e.message ?: "ثبت نتیجه گزارش ناموفق بود" }
+            }
+        }
+    }
     LaunchedEffect(session?.userId) {
-        if(session!=null) loadUnreadMessageCount()
-        else { unreadMessageCount=0;incomingMessageAlert=false }
+        if(session!=null) { loadUnreadMessageCount();checkAdminAccess() }
+        else { unreadMessageCount=0;incomingMessageAlert=false;isAdmin=false }
     }
     fun loadConversations(silent:Boolean=false) {
         if(!silent) { incomingMessageAlert=false;incomingMessageAlertConversationId="";loadUnreadMessageCount() }
@@ -1063,6 +1148,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     detail != null -> detail = null
                     tab == "گفتگو" -> { tab = "پیام‌ها"; selectedConversation = null; loadConversations() }
                     tab == "پیام‌ها" -> tab = "حساب"
+                    tab == "مدیریت" -> tab = "حساب"
                     tab == "آگهی‌های من" || tab == "علاقه‌مندی" -> tab = "حساب"
                     tab == "ویرایش آگهی" -> { editingAd = null; tab = "آگهی‌های من" }
                     tab == "گزارش" -> { tab = "خانه"; detail = reportTarget }
@@ -1428,6 +1514,13 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             }
                         }
                     }
+                    if(isAdmin) Surface(Modifier.fillMaxWidth().clickable { tab="مدیریت";loadAdminData() },shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                        Row(Modifier.padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(42.dp).background(Mint,RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center) { Icon(Icons.Default.Security,null,tint=GoldLight,modifier=Modifier.size(21.dp)) }
+                            Text("پنل مدیریت آگهی‌ها و گزارش‌ها",Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink,fontSize=13.sp)
+                            Text("‹",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=25.sp)
+                        }
+                    }
                     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                             Text("اطلاعات و راهنما",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
@@ -1465,6 +1558,60 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     }
                     Spacer(Modifier.weight(1f))
                     OutlinedButton(onClick={context.getSharedPreferences("native_account",0).edit().clear().apply();session=null},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("خروج از حساب")}
+                }
+                tab == "مدیریت" -> Column(Modifier.fillMaxSize().background(Pale)) {
+                    Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(onClick={tab="حساب"}) { Icon(Icons.Default.ArrowBack,"بازگشت",tint=GoldPrimary) }
+                        Text("پنل مدیریت",fontSize=20.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick={loadAdminData()}) { Icon(Icons.Default.Refresh,"بروزرسانی",tint=GoldPrimary) }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        listOf("آگهی‌ها" to adminPendingAds.size,"گزارش‌ها" to adminReports.size).forEach { (label,count) ->
+                            Surface(Modifier.weight(1f).clickable { adminSection=label },shape=RoundedCornerShape(13.dp),color=if(adminSection==label)Mint else SurfaceRaised,border=BorderStroke(1.dp,if(adminSection==label)GoldPrimary else BorderGold)) {
+                                Text(label+" · "+count,Modifier.padding(12.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=if(adminSection==label)GoldLight else Ink)
+                            }
+                        }
+                    }
+                    if(adminError.isNotBlank()) Text(adminError,Modifier.fillMaxWidth().padding(horizontal=16.dp),color=MaterialTheme.colorScheme.error,fontSize=11.sp)
+                    when {
+                        !isAdmin -> BlankState("دسترسی مدیر برای این حساب فعال نیست.","بازگشت"){tab="حساب"}
+                        adminLoading -> PremiumLoadingState("در حال دریافت اطلاعات مدیریت…",Modifier.fillMaxSize())
+                        adminSection=="آگهی‌ها" && adminPendingAds.isEmpty() -> BlankState("آگهی در انتظار بررسی وجود ندارد.","بروزرسانی"){loadAdminData()}
+                        adminSection=="گزارش‌ها" && adminReports.isEmpty() -> BlankState("گزارش در انتظار رسیدگی وجود ندارد.","بروزرسانی"){loadAdminData()}
+                        adminSection=="آگهی‌ها" -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+                            items(adminPendingAds,key={it.id}) { ad ->
+                                Surface(shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                                    Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                        Text(ad.title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
+                                        Text(ad.category+" · "+ad.area+" · "+ad.price,fontSize=11.sp,color=GoldLight)
+                                        if(ad.description.isNotBlank()) Text(ad.description,fontSize=11.sp,color=Ink,maxLines=4,overflow=TextOverflow.Ellipsis)
+                                        Text("آگهی‌دهنده: "+ad.seller,fontSize=10.sp,color=Color(0xFFAAA28F))
+                                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick={resolveAdminAd(ad,"approved")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color(0xFF080808))) { Text(if(adminActionId==ad.id)"در حال ثبت…" else "تأیید و انتشار",fontSize=11.sp) }
+                                            OutlinedButton(onClick={resolveAdminAd(ad,"rejected")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error)) { Text("رد آگهی",fontSize=11.sp) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+                            items(adminReports,key={it.id}) { report ->
+                                Surface(shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                                    Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                        Text(report.title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
+                                        Text(report.category+" · "+report.reason,fontSize=11.sp,color=GoldLight)
+                                        if(report.description.isNotBlank()) Text(report.description,fontSize=11.sp,color=Ink)
+                                        Text("شناسه آگهی: "+report.adId,fontSize=9.sp,color=Color(0xFFAAA28F))
+                                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick={resolveAdminReport(report,"reviewed")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color(0xFF080808))) { Text(if(adminActionId==report.id)"در حال ثبت…" else "ثبت رسیدگی",fontSize=11.sp) }
+                                            OutlinedButton(onClick={resolveAdminReport(report,"dismissed")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error)) { Text("بستن گزارش",fontSize=11.sp) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 tab == "اطلاعات" -> Column(Modifier.fillMaxSize().background(Pale).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
