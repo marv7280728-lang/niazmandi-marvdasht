@@ -61,6 +61,17 @@ jobs:
       - name: Validate JavaScript syntax
         run: node --check app.js && node --check admin.js && node --check admin-advanced.js && node --check sw.js && node --check divar-sync.js
 
+      - name: Validate native app information pages
+        working-directory: android/app/src/main/java/ir/marvdasht/niazmandi
+        run: |
+          grep -Fq 'درباره ما' MainActivity.kt
+          grep -Fq 'تماس با ما' MainActivity.kt
+          grep -Fq 'قوانین استفاده' MainActivity.kt
+          grep -Fq 'حریم خصوصی' MainActivity.kt
+          grep -Fq 'راهنمای معامله امن' MainActivity.kt
+          grep -Fq 'https://t.me/MarvdashtADS' MainActivity.kt
+          ! grep -Fq 'android.webkit.WebView' MainActivity.kt
+
       - name: Validate native owner-management safeguards
         working-directory: android/app/src/main/java/ir/marvdasht/niazmandi
         run: |
@@ -93,7 +104,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-v2.0.${{ github.run_number }}
-          name: "نیازمندی مرودشت Android v1.0.${{ github.run_number }}"
+          name: "نیازمندی مرودشت Android v2.0.${{ github.run_number }}"
           make_latest: true
           generate_release_notes: true
           files: android/app/build/outputs/apk/debug/app-debug.apk
