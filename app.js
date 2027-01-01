@@ -184,17 +184,55 @@ function renderFields(){$("#dynamicFields").innerHTML=(FIELDS[$("#category").val
 const PRIVATE_IMAGE_PLACEHOLDER="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 const privateImageCache=new Map(),privateImageRequests=new Map();
 function photoUrl(){return PRIVATE_IMAGE_PLACEHOLDER}
-async function resolvePrivateImage(path){
- const cached=privateImageCache.get(path);if(cached&&cached.expires>Date.now()+30000)return cached.url;
- if(privateImageRequests.has(path))return privateImageRequests.get(path);
- const task=(async()=>{
-  const response=await fetch(SB_URL+"/functions/v1/ad-image-access",{method:"POST",headers:{apikey:SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"application/json"},body:JSON.stringify({path})});
+const privateImageBatchQueue=new Map();
+let privateImageBatchScheduled=false,privateImageBatchInFlight=false;
+function schedulePrivateImageBatch(){
+ if(privateImageBatchScheduled||privateImageBatchInFlight)return;
+ privateImageBatchScheduled=true;
+ Promise.resolve().then(flushPrivateImageBatch);
+}
+async function flushPrivateImageBatch(){
+ privateImageBatchScheduled=false;
+ if(privateImageBatchInFlight)return;
+ const entries=[...privateImageBatchQueue.entries()].slice(0,50);
+ entries.forEach(([path])=>privateImageBatchQueue.delete(path));
+ if(!entries.length)return;
+ privateImageBatchInFlight=true;
+ try{
+  const response=await fetch(SB_URL+"/functions/v1/ad-image-access",{
+   method:"POST",
+   headers:{apikey:SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"application/json"},
+   body:JSON.stringify({paths:entries.map(([path])=>path)})
+  });
   if(!response.ok)throw Error("image access denied");
-  const data=await response.json();if(typeof data.signedUrl!=="string")throw Error("signed image URL missing");
-  privateImageCache.set(path,{url:data.signedUrl,expires:Date.now()+Math.max(60,Number(data.expiresIn)||3600)*1000});
-  return data.signedUrl;
- })().finally(()=>privateImageRequests.delete(path));
- privateImageRequests.set(path,task);return task;
+  const data=await response.json();
+  const signedUrls=new Map((Array.isArray(data.signedUrls)?data.signedUrls:[])
+   .filter(item=>item&&typeof item.path==="string"&&typeof item.signedUrl==="string"&&item.signedUrl.startsWith("https://"))
+   .map(item=>[item.path,item.signedUrl]));
+  const expires=Date.now()+Math.max(60,Number(data.expiresIn)||3600)*1000;
+  for(const [path,handlers] of entries){
+   const url=signedUrls.get(path);
+   if(!url){handlers.reject(Error("signed image URL missing"));continue}
+   privateImageCache.set(path,{url,expires});
+   handlers.resolve(url);
+  }
+ }catch(error){
+  entries.forEach(([,handlers])=>handlers.reject(error));
+ }finally{
+  entries.forEach(([path])=>privateImageRequests.delete(path));
+  privateImageBatchInFlight=false;
+  if(privateImageBatchQueue.size)schedulePrivateImageBatch();
+ }
+}
+function resolvePrivateImage(path){
+ const cached=privateImageCache.get(path);if(cached&&cached.expires>Date.now()+30000)return Promise.resolve(cached.url);
+ if(privateImageRequests.has(path))return privateImageRequests.get(path);
+ let resolve,reject;
+ const task=new Promise((res,rej)=>{resolve=res;reject=rej});
+ privateImageRequests.set(path,task);
+ privateImageBatchQueue.set(path,{resolve,reject});
+ schedulePrivateImageBatch();
+ return task;
 }
 function hydratePrivateImages(root=document){
  const nodes=[];if(root instanceof HTMLImageElement&&root.hasAttribute("data-private-image"))nodes.push(root);
