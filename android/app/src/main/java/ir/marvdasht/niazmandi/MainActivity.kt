@@ -1786,7 +1786,7 @@ private fun PremiumNavItem(label:String,icon:androidx.compose.ui.graphics.vector
                 .size(if(selected)39.dp else 35.dp)
                 .graphicsLayer { scaleX=iconScale; scaleY=iconScale }
                 .shadow(if(selected)5.dp else 1.dp,CircleShape)
-                .background(if(selected)GoldMetal else SurfaceRaised,CircleShape)
+                .background(brush=if(selected)GoldMetal else androidx.compose.ui.graphics.SolidColor(SurfaceRaised),shape=CircleShape)
                 .border(1.dp,if(selected)GoldLight.copy(alpha=.88f) else BorderGold.copy(alpha=.72f),CircleShape),
             contentAlignment=Alignment.Center
         ) {
