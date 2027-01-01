@@ -2049,23 +2049,12 @@ private fun OfflineConnectionScreen(onRetry:()->Unit) {
 
 @Composable
 private fun TransparentMarvdashtLogo(modifier:Modifier=Modifier) {
-    val context=LocalContext.current
-    val bitmap by produceState<Bitmap?>(initialValue=null,key1=context) {
-        value=withContext(Dispatchers.Default) {
-            BitmapFactory.decodeResource(context.resources,R.drawable.marvdasht_logo)?.copy(Bitmap.Config.ARGB_8888,true)?.apply {
-                for(y in 0 until height) for(x in 0 until width) {
-                    val pixel=getPixel(x,y)
-                    val red=android.graphics.Color.red(pixel)
-                    val green=android.graphics.Color.green(pixel)
-                    val blue=android.graphics.Color.blue(pixel)
-                    val luminance=(red*.2126+green*.7152+blue*.0722).toInt()
-                    val alpha=when { luminance<=12 -> 0; luminance>=66 -> 255; else -> ((luminance-12)*255/54).coerceIn(0,255) }
-                    setPixel(x,y,android.graphics.Color.argb(alpha,red,green,blue))
-                }
-            }
-        }
-    }
-    if(bitmap!=null) Image(bitmap=bitmap!!.asImageBitmap(),contentDescription="نشان طلایی نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,modifier=modifier)
+    Image(
+        painter=painterResource(R.drawable.ribbon_logo),
+        contentDescription="نشان روبانی طلایی برنامه",
+        contentScale=ContentScale.Fit,
+        modifier=modifier
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2077,31 +2066,42 @@ private fun androidx.compose.foundation.layout.BoxScope.LightningRefreshIndicato
     val distance=state.distanceFraction.coerceIn(0f,1f)
     val active=isRefreshing || distance>.015f
     val pulse by animateFloatAsState(
-        targetValue=if(isRefreshing)1f else (.72f+.28f*distance),
+        targetValue=if(isRefreshing)1f else (.76f+.24f*distance),
         animationSpec=tween(180),
-        label="lightningRefreshPulse"
+        label="ribbonRefreshPulse"
+    )
+    val transition=rememberInfiniteTransition(label="ribbonRefreshMotion")
+    val wobble by transition.animateFloat(
+        initialValue=-7f,
+        targetValue=7f,
+        animationSpec=infiniteRepeatable(animation=tween(620),repeatMode=RepeatMode.Reverse),
+        label="ribbonRefreshWobble"
+    )
+    val bob by transition.animateFloat(
+        initialValue=0f,
+        targetValue=-2.5f,
+        animationSpec=infiniteRepeatable(animation=tween(430),repeatMode=RepeatMode.Reverse),
+        label="ribbonRefreshBob"
     )
     if(active) {
         Box(
-            Modifier.align(Alignment.TopCenter).padding(top=9.dp).size(43.dp)
+            Modifier.align(Alignment.TopCenter).padding(top=7.dp).size(49.dp)
                 .shadow(10.dp,CircleShape)
                 .background(Color(0xFF171108),CircleShape)
                 .border(1.dp,GoldMetal,CircleShape),
             contentAlignment=Alignment.Center
         ) {
-            Canvas(Modifier.size(23.dp).graphicsLayer { scaleX=pulse;scaleY=pulse }) {
-                val bolt=Path().apply {
-                    moveTo(size.width*.59f,size.height*.03f)
-                    lineTo(size.width*.24f,size.height*.56f)
-                    lineTo(size.width*.48f,size.height*.56f)
-                    lineTo(size.width*.39f,size.height*.97f)
-                    lineTo(size.width*.78f,size.height*.37f)
-                    lineTo(size.width*.54f,size.height*.37f)
-                    close()
+            Image(
+                painter=painterResource(R.drawable.ribbon_logo),
+                contentDescription="نشان طلایی برنامه هنگام تازه‌سازی آگهی‌ها",
+                contentScale=ContentScale.Fit,
+                modifier=Modifier.size(31.dp).graphicsLayer {
+                    scaleX=pulse
+                    scaleY=pulse
+                    rotationZ=wobble*(if(isRefreshing)1f else distance)
+                    translationY=bob*(if(isRefreshing)1f else distance)
                 }
-                drawPath(bolt,GoldMetal)
-                drawPath(bolt,GoldLight.copy(alpha=.82f),style=Stroke(width=1.dp.toPx()))
-            }
+            )
         }
     }
 }
@@ -2157,66 +2157,47 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onPost:()->Unit){
 
 @Composable
 private fun LuxurySplashScreen() {
-    val transition = rememberInfiniteTransition(label = "emblemPulse")
+    val transition = rememberInfiniteTransition(label = "ribbonSplash")
     val pulse by transition.animateFloat(
-        initialValue = .975f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(animation = tween(1900), repeatMode = RepeatMode.Reverse),
-        label = "emblemScale"
+        initialValue = .96f,
+        targetValue = 1.035f,
+        animationSpec = infiniteRepeatable(animation = tween(1500), repeatMode = RepeatMode.Reverse),
+        label = "ribbonSplashScale"
+    )
+    val sway by transition.animateFloat(
+        initialValue = -4.5f,
+        targetValue = 4.5f,
+        animationSpec = infiniteRepeatable(animation = tween(1850), repeatMode = RepeatMode.Reverse),
+        label = "ribbonSplashSway"
     )
     val glow by transition.animateFloat(
-        initialValue = .78f,
+        initialValue = .82f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
-        label = "emblemGlow"
-    )
-    val eyeFlash by transition.animateFloat(
-        initialValue = .08f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(520), repeatMode = RepeatMode.Reverse),
-        label = "bullEyeElectricFlash"
+        animationSpec = infiniteRepeatable(animation = tween(1650), repeatMode = RepeatMode.Reverse),
+        label = "ribbonSplashGlow"
     )
     Box(Modifier.fillMaxSize().background(Color(0xFF050505)),contentAlignment=Alignment.Center) {
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF34250C).copy(alpha=.58f),Color(0xFF151007).copy(alpha=.22f),Color(0xFF050505)),radius=760f)))
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF34250C).copy(alpha=.42f),Color(0xFF151007).copy(alpha=.18f),Color(0xFF050505)),radius=760f)))
         Column(
             Modifier.fillMaxWidth().padding(horizontal=24.dp),
             horizontalAlignment=Alignment.CenterHorizontally,
             verticalArrangement=Arrangement.Center
         ) {
-            Box(Modifier.size(280.dp),contentAlignment=Alignment.Center) {
-                TransparentMarvdashtLogo(
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        scaleX = pulse
-                        scaleY = pulse
-                        alpha = glow
-                    }
-                )
-                Canvas(Modifier.fillMaxSize()) {
-                    val leftEye=Offset(size.width*.355f,size.height*.405f)
-                    val rightEye=Offset(size.width*.645f,size.height*.405f)
-                    listOf(leftEye,rightEye).forEachIndexed { index,eye ->
-                        val direction=if(index==0) -1f else 1f
-                        drawCircle(Color(0xFFFFD85A).copy(alpha=.18f*eyeFlash),size.width*.052f,eye)
-                        drawCircle(Color(0xFFFFF1B5).copy(alpha=.82f*eyeFlash),size.width*.012f,eye)
-                        val boltColor=Color(0xFFFFE58A).copy(alpha=.25f+.75f*eyeFlash)
-                        val s=size.width
-                        val p1=Offset(eye.x+direction*s*.018f,eye.y-s*.040f)
-                        val p2=Offset(eye.x-direction*s*.010f,eye.y+s*.004f)
-                        val p3=Offset(eye.x+direction*s*.012f,eye.y+s*.010f)
-                        val p4=Offset(eye.x-direction*s*.020f,eye.y+s*.052f)
-                        drawLine(boltColor,p1,p2,strokeWidth=s*.010f)
-                        drawLine(boltColor,p2,p3,strokeWidth=s*.008f)
-                        drawLine(boltColor,p3,p4,strokeWidth=s*.009f)
-                    }
+            TransparentMarvdashtLogo(
+                modifier = Modifier.size(250.dp).graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                    rotationZ = sway
+                    alpha = glow
                 }
-            }
+            )
             Spacer(Modifier.height(14.dp))
             Text(
                 "نیازمندی‌های مرودشت",
                 fontSize = 25.sp,
                 style = androidx.compose.ui.text.TextStyle(
                     brush = GoldMetal,
-                    shadow = Shadow(color=GoldPrimary.copy(alpha=.48f),offset=Offset(0f,3f),blurRadius=18f)
+                    shadow = Shadow(color=GoldPrimary.copy(alpha=.42f),offset=Offset(0f,3f),blurRadius=18f)
                 ),
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = .55.sp
