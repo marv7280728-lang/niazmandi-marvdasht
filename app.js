@@ -272,7 +272,7 @@ const APPROVED_AD_PAGE_SIZE=500;
 async function fetchAllApprovedAds(){
  const all=[];
  for(let offset=0;;offset+=APPROVED_AD_PAGE_SIZE){
-  const page=await sb("ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit="+APPROVED_AD_PAGE_SIZE+"&offset="+offset);
+  const page=await sb("ads?select=id,title,category,price,area,description,seller,phone,icon,status,created_at,published_at,details,image_paths,source,source_url,source_updated_at,expires_at,contact_consent,owner_id,source_sync_managed&status=eq.approved&order=created_at.desc,id.desc&limit="+APPROVED_AD_PAGE_SIZE+"&offset="+offset);
   if(!Array.isArray(page))throw Error("پاسخ فهرست آگهی‌ها معتبر نیست.");
   all.push(...page);
   if(page.length<APPROVED_AD_PAGE_SIZE)break;
