@@ -512,7 +512,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         loading = true; error = ""
         pool.execute {
             try {
-                val result = resolveAdImages(context,readAds(api(context,"/rest/v1/ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit=200")))
+                val result = resolveAdImages(context,readAds(api(context,"/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,details,contact_consent,source,source_sync_managed,status,owner_id,image_paths&status=eq.approved&order=created_at.desc,id.desc&limit=200")))
                 (context as ComponentActivity).runOnUiThread { ads = result; loading = false; initialLoadComplete = true }
             } catch (e:Exception) {
                 (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false; initialLoadComplete = true }
