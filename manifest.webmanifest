@@ -10,7 +10,7 @@
   "theme_color": "#080808",
   "icons": [
     {
-      "src": "./icons/marvdasht-logo.webp",
+      "src": "./icons/marvdasht-icon.webp",
       "sizes": "384x384",
       "type": "image/webp",
       "purpose": "any maskable"
