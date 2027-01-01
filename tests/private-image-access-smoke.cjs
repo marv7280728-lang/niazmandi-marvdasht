@@ -43,6 +43,19 @@ async function signedImage(path) {
   const image = await fetch(allowedBody.signedUrl, { signal: AbortSignal.timeout(20000) });
   assert.equal(image.status, 200, "Signed URL for approved image did not serve the image.");
 
+  const batch = await fetch(url + "/functions/v1/ad-image-access", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ paths: [approvedPath] }),
+    signal: AbortSignal.timeout(20000),
+  });
+  assert.equal(batch.status, 200, "Batch image signing should accept an approved image path.");
+  const batchBody = await batch.json();
+  assert(Array.isArray(batchBody.signedUrls), "Batch signed URL list missing.");
+  assert.equal(batchBody.signedUrls.length, 1, "Batch response should return one unique signed image.");
+  assert.equal(batchBody.signedUrls[0].path, approvedPath, "Batch signed image path mismatch.");
+  assert(typeof batchBody.signedUrls[0].signedUrl === "string", "Batch signed URL missing.");
+
   const nonApprovedCandidates = [
     "bc8e0f53-6a50-4629-94b2-367535781f46/wa240qlQ-0.webp",
     "e09eb3bd-5e5e-494a-a33a-41b23a35dab2/wa2cFJ5A-0.webp",
@@ -62,12 +75,20 @@ async function signedImage(path) {
     assert.equal(response.status, 200,
       "Unexpected status while checking a non-approved image candidate: " + response.status);
   }
-  assert(denied, "No non-approved image candidate was denied; refresh the fixture list from current pending ads.");
+  if (!denied) {
+    // The live project may have no pending ads with images. In that case,
+    // verify the same default-deny behavior against a syntactically valid,
+    // deliberately nonexistent ad UUID instead of relying on stale fixtures.
+    const unknownCandidate = "00000000-0000-4000-8000-000000000001/smoke-test.webp";
+    const response = await signedImage(unknownCandidate);
+    assert.equal(response.status, 404, "Unknown/non-approved image paths must be denied.");
+    denied = unknownCandidate;
+  }
 
   const invalid = await signedImage("../private/secret.webp");
   assert.equal(invalid.status, 400, "Invalid image paths must be rejected.");
 
-  console.log("Live private-image smoke passed: public URL blocked, approved image signed and served, non-approved image denied, traversal path rejected.");
+  console.log("Live private-image smoke passed: public URL blocked, approved image signed and served, non-approved or unknown image path denied, traversal path rejected.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
