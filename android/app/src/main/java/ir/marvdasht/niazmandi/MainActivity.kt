@@ -607,6 +607,9 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     LaunchedEffect(session?.userId,hasValidatedInternet) {
         if(session!=null && hasValidatedInternet) syncFavorites()
     }
+    LaunchedEffect(tab,session?.userId,hasValidatedInternet) {
+        if(tab=="علاقه‌مندی" && session!=null && hasValidatedInternet) syncFavorites()
+    }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
