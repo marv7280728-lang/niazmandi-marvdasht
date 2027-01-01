@@ -6,13 +6,13 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#063e34",
-  "theme_color": "#0b5d48",
+  "background_color": "#080808",
+  "theme_color": "#080808",
   "icons": [
     {
-      "src": "./icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./icons/marvdasht-logo.webp",
+      "sizes": "384x384",
+      "type": "image/webp",
       "purpose": "any maskable"
     }
   ]
