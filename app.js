@@ -244,7 +244,7 @@ function render(){
   const isDivar=a.source==="divar";
   const hasPhone=/^09\d{9}$/.test(phone)&&(!isDivar||a.contact_consent===true);
   const contactLabel=hasPhone?'<a class="ad-contact available" href="tel:'+esc(phone)+'">☎ '+esc(phone)+'</a>':a.source==="divar"?'<span class="ad-contact external">تماس در دیوار</span>':'<span class="ad-contact">جزئیات بیشتر</span>';
-  return '<article class="ad" data-id="'+esc(a.id)+'"><div class="photo">'+cover+'<div class="photo-shade"></div><span class="ad-badge">'+esc(a.category)+'</span><button class="fav '+(favorites.has(a.id)?"on":"")+'" data-fav="'+esc(a.id)+'" aria-label="نشان کردن">♥</button>'+(imgs.length>1?'<span class="photo-count">▧ '+imgs.length.toLocaleString("fa-IR")+'</span>':"")+'</div><div class="body"><div class="ad-title-row"><h3>'+formattedAdHTML(a.title)+'</h3></div><div class="price-row"><div class="price">'+esc(displayPrice(a.price))+'</div>'+(a.source==="divar"?'<span class="source-label">دیوار</span>':'<span class="source-label local-source-label">ثبت‌شده در برنامه</span>')+'</div><div class="meta"><span>⌖ '+esc(a.area||"مرودشت")+'</span><span>'+new Date(a.date).toLocaleDateString("fa-IR")+'</span></div><div class="ad-card-foot">'+contactLabel+'<button type="button" class="compare-toggle '+(compareIds.includes(a.id)?"selected":"")+'" data-compare="'+esc(a.id)+'">'+(compareIds.includes(a.id)?"✓ انتخاب شد":"＋ مقایسه")+'</button><span class="ad-open">مشاهده آگهی ←</span></div></div></article>';
+  return '<article class="ad" data-id="'+esc(a.id)+'"><div class="photo">'+cover+'<div class="photo-shade"></div><span class="ad-badge">'+esc(a.category)+'</span><button class="fav '+(favorites.has(a.id)?"on":"")+'" data-fav="'+esc(a.id)+'" aria-label="'+(favorites.has(a.id)?"حذف از نشان‌شده‌ها":"افزودن به نشان‌شده‌ها")+'" aria-pressed="'+String(favorites.has(a.id))+'">♥</button>'+(imgs.length>1?'<span class="photo-count">▧ '+imgs.length.toLocaleString("fa-IR")+'</span>':"")+'</div><div class="body"><div class="ad-title-row"><h3>'+formattedAdHTML(a.title)+'</h3></div><div class="price-row"><div class="price">'+esc(displayPrice(a.price))+'</div>'+(a.source==="divar"?'<span class="source-label">دیوار</span>':'<span class="source-label local-source-label">ثبت‌شده در برنامه</span>')+'</div><div class="meta"><span>⌖ '+esc(a.area||"مرودشت")+'</span><span>'+new Date(a.date).toLocaleDateString("fa-IR")+'</span></div><div class="ad-card-foot">'+contactLabel+'<button type="button" class="compare-toggle '+(compareIds.includes(a.id)?"selected":"")+'" data-compare="'+esc(a.id)+'">'+(compareIds.includes(a.id)?"✓ انتخاب شد":"＋ مقایسه")+'</button><span class="ad-open">مشاهده آگهی ←</span></div></div></article>';
  }).join(""):'<div class="empty"><span>🔎</span><b>'+(localAdsOnly?"هنوز آگهی ثبت‌شده‌ای در برنامه وجود ندارد":"آگهی‌ای پیدا نشد")+'</b><small>'+(localAdsOnly?"با ثبت آگهی مستقیم در نیازمندی مرودشت، اولین آگهی این بخش را ایجاد کن.":"فیلترها را تغییر بده یا عبارت دیگری جست‌وجو کن.")+'</small></div>';
  renderCompareDock();
 }
@@ -268,23 +268,61 @@ function isLocalMarketplaceAd(ad){return ad?.source==="native"}
 let favoritesOnly=false;
 let localAdsOnly=false;
 document.addEventListener("click",event=>{const button=event.target instanceof Element?event.target.closest("#localAdsFilter"):null;if(!button)return;event.preventDefault();localAdsOnly=!localAdsOnly;favoritesOnly=false;recentOnly=false;$("#favoriteFilter")?.classList.remove("active");$("#recentFilter")?.classList.remove("active");button.classList.toggle("active",localAdsOnly);button.setAttribute("aria-pressed",String(localAdsOnly));render()},true);
-const APPROVED_AD_PAGE_SIZE=500;
-async function fetchAllApprovedAds(){
- const all=[];
- for(let offset=0;;offset+=APPROVED_AD_PAGE_SIZE){
-  const page=await sb("ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit="+APPROVED_AD_PAGE_SIZE+"&offset="+offset);
-  if(!Array.isArray(page))throw Error("پاسخ فهرست آگهی‌ها معتبر نیست.");
-  all.push(...page);
-  if(page.length<APPROVED_AD_PAGE_SIZE)break;
- }
- return all;
+const APPROVED_AD_PAGE_SIZE=60;
+async function fetchApprovedAdsPage(offset=0){
+ const page=await sb("ads?select=*&status=eq.approved&order=created_at.desc,id.desc&limit="+APPROVED_AD_PAGE_SIZE+"&offset="+offset);
+ if(!Array.isArray(page))throw Error("پاسخ فهرست آگهی‌ها معتبر نیست.");
+ return page;
 }
-let adsRefreshInFlight=false;
-async function loadAds(){if(adsRefreshInFlight)return;adsRefreshInFlight=true;renderLimit=24;const b=$("#refresh");b.disabled=true;$("#connection").textContent="در حال دریافت آگهی‌های تأییدشده…";try{const rows=await fetchAllApprovedAds();ads=rows.map(x=>({...x,date:Date.parse(x.published_at||x.created_at)||Date.now()}));updateSavedSearchAlerts();savedSearchRefresh();$("#connection").textContent=ads.length?"✓ "+ads.length.toLocaleString("fa-IR")+" آگهی منتشرشده دریافت شد":"فعلاً آگهی تأییدشده‌ای دریافت نشد.";const areas=[...new Set(ads.map(x=>x.area).filter(Boolean))].sort();$("#areaFilter").innerHTML='<option value="">همه محدوده‌ها</option>'+areas.map(x=>'<option>'+esc(x)+"</option>").join("");render();renderSearchSuggestions()}catch(e){$("#connection").textContent="خطای دریافت آگهی: "+String(e.message||e).slice(0,180);console.error("loadAds failed:",e)}finally{b.disabled=false;adsRefreshInFlight=false}}
+function normalizeApprovedAds(rows){return rows.map(x=>({...x,date:Date.parse(x.published_at||x.created_at)||Date.now()}))}
+function updateAdsAfterLoad(){
+ updateSavedSearchAlerts();savedSearchRefresh();
+ const areas=[...new Set(ads.map(x=>x.area).filter(Boolean))].sort();
+ $("#areaFilter").innerHTML='<option value="">همه محدوده‌ها</option>'+areas.map(x=>'<option>'+esc(x)+"</option>").join("");
+ render();renderSearchSuggestions();
+}
+function saveFastAdsCache(){
+ try{localStorage.setItem("nm_ads_cache_v1",JSON.stringify(ads.slice(0,60)))}catch(_){}
+}
+let adsRefreshInFlight=false,adsBackfillInFlight=false;
+async function loadRemainingApprovedAds(offset){
+ if(adsBackfillInFlight)return;adsBackfillInFlight=true;
+ try{
+  while(true){
+   const page=await fetchApprovedAdsPage(offset),known=new Set(ads.map(a=>String(a.id)));
+   const fresh=normalizeApprovedAds(page.filter(row=>!known.has(String(row.id))));
+   if(fresh.length){ads.push(...fresh);render()}
+   offset+=page.length;
+   if(page.length<APPROVED_AD_PAGE_SIZE)break;
+  }
+  saveFastAdsCache();updateSavedSearchAlerts();savedSearchRefresh();
+  $("#connection").textContent="✓ "+ads.length.toLocaleString("fa-IR")+" آگهی منتشرشده آماده است";
+ }catch(error){console.warn("background ad loading:",error)}
+ finally{adsBackfillInFlight=false}
+}
+async function loadAds(){
+ if(adsRefreshInFlight)return;adsRefreshInFlight=true;renderLimit=24;
+ const button=$("#refresh");button.disabled=true;
+ const cached=readLocalJSON("nm_ads_cache_v1",[]);
+ if(!ads.length&&Array.isArray(cached)&&cached.length){
+  ads=normalizeApprovedAds(cached);updateAdsAfterLoad();
+  $("#connection").textContent="نمایش سریع آگهی‌های ذخیره‌شده؛ در حال تازه‌سازی…";
+ }
+ $("#connection").textContent=ads.length?$("#connection").textContent:"در حال دریافت تازه‌ترین آگهی‌ها…";
+ try{
+  const firstPage=await fetchApprovedAdsPage(0);
+  ads=normalizeApprovedAds(firstPage);saveFastAdsCache();updateAdsAfterLoad();
+  $("#connection").textContent=ads.length?"✓ تازه‌ترین "+ads.length.toLocaleString("fa-IR")+" آگهی نمایش داده شد؛ سایر آگهی‌ها در پس‌زمینه بارگذاری می‌شوند.":"فعلاً آگهی تأییدشده‌ای دریافت نشد.";
+  if(firstPage.length===APPROVED_AD_PAGE_SIZE)void loadRemainingApprovedAds(firstPage.length);
+ }catch(error){
+  $("#connection").textContent=ads.length?"اتصال برقرار نشد؛ آگهی‌های ذخیره‌شده نمایش داده می‌شوند.":"خطای دریافت آگهی: "+String(error.message||error).slice(0,180);
+  console.error("loadAds failed:",error);
+ }finally{button.disabled=false;adsRefreshInFlight=false}
+}
 const APPROVED_AD_POLL_INTERVAL=30000;
 let approvedAdCheckInFlight=false,approvedAdPollTimer=null;
 async function checkForNewApprovedAds(){
- if(document.visibilityState!=="visible"||adsRefreshInFlight||approvedAdCheckInFlight)return;
+ if(document.visibilityState!=="visible"||adsRefreshInFlight||adsBackfillInFlight||approvedAdCheckInFlight)return;
  approvedAdCheckInFlight=true;
  try{
   const recent=await sb("ads?select=id&status=eq.approved&order=published_at.desc.nullslast,created_at.desc,id.desc&limit=20");
