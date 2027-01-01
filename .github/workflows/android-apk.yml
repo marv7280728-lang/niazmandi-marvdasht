@@ -94,6 +94,9 @@ jobs:
           grep -Fq 'access_token' AdRealtimeSocket.kt
           grep -Fq 'send_ad_message' MainActivity.kt
           grep -Fq 'mark_ad_messages_read' MainActivity.kt
+          grep -Fq '/rest/v1/rpc/is_admin' MainActivity.kt
+          grep -Fq '/rest/v1/rpc/admin_resolve_ad_report' MainActivity.kt
+          grep -Fq 'پنل مدیریت آگهی‌ها و گزارش‌ها' MainActivity.kt
           grep -Fq 'syncFavorites()' MainActivity.kt
           grep -Fq 'ad_favorites' MainActivity.kt
           grep -Fq 'ids_guest' MainActivity.kt
