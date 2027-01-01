@@ -515,6 +515,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var area by remember { mutableStateOf("مرودشت") }
     var seller by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var contactConsent by remember { mutableStateOf(context.getSharedPreferences("native_pending_ad",0).getBoolean("contact_consent",false)) }
     var description by remember { mutableStateOf("") }
     var postDetailValues by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var photoUris by remember { mutableStateOf(run {
@@ -1253,6 +1254,13 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         FormSection("راه ارتباطی","اطلاعات تماس برای هماهنگی معامله استفاده می‌شود.") {
                             OutlinedTextField(seller,{seller=it.take(60)},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},singleLine=true,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
                             OutlinedTextField(phone,{phone=it.filter{ch->ch.isDigit()}.take(11)},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Checkbox(checked=contactConsent,onCheckedChange={contactConsent=it;context.getSharedPreferences("native_pending_ad",0).edit().putBoolean("contact_consent",it).apply()})
+                                Column(Modifier.weight(1f)) {
+                                    Text("با نمایش عمومی شماره موبایلم در این آگهی موافقم.",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Ink)
+                                    Text("این انتخاب اختیاری است؛ بدون آن، شماره عمومی نمی‌شود و آگهی برای بررسی مدیر می‌ماند.",fontSize=10.sp,color=Color(0xFFAAA28F),lineHeight=16.sp)
+                                }
+                            }
                         }
                     }
                     item {
@@ -1284,16 +1292,17 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             }
                         }
                     }
-                    item { Text("آگهی پس از تأیید مدیر منتشر می‌شود.",fontSize=12.sp,color=Color(0xFFAAA28F)) }
+                    item { Text("با رضایت نمایش عمومی شماره، آگهی کامل ممکن است خودکار منتشر شود؛ در غیر این صورت برای بررسی مدیر می‌ماند.",fontSize=12.sp,color=Color(0xFFAAA28F)) }
                     if(message.isNotBlank()) item { Text(message,color=if(message.contains("ناموفق"))MaterialTheme.colorScheme.error else GoldPrimary) }
                     item { Button(onClick={
                         if(pendingAdId.isBlank() && (title.trim().length<3 || seller.trim().length<2 || !phone.matches(Regex("09[0-9]{9}")))){message="عنوان، نام و شماره موبایل معتبر را کامل کنید.";return@Button}
+                        val consentForSubmission=contactConsent
                         busy=true;message=""
                         pool.execute {
                             try {
                                 var adId=pendingAdId
                                 if(adId.isBlank()){
-                                    context.getSharedPreferences("native_pending_ad",0).edit().putString("key",submissionKey).apply()
+                                    context.getSharedPreferences("native_pending_ad",0).edit().putString("key",submissionKey).putBoolean("contact_consent",consentForSubmission).apply()
                                     val p=JSONObject().put("p_title",title.trim()).put("p_category",postCategory)
                                         .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
                                         .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
@@ -1328,11 +1337,12 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                 if(uploadedPaths.isNotEmpty()){
                                     api(context,"/rest/v1/rpc/attach_ad_images","POST",JSONObject().put("p_ad_id",adId).put("p_paths",JSONArray(uploadedPaths)).toString(),session!!.access)
                                 }
+                                api(context,"/rest/v1/rpc/set_ad_contact_consent","POST",JSONObject().put("p_ad_id",adId).put("p_consent",consentForSubmission).toString(),session!!.access)
                                 val moderationRaw=api(context,"/rest/v1/rpc/finalize_ad_submission","POST",JSONObject().put("p_ad_id",adId).toString(),session!!.access)
                                 val moderation=JSONObject(moderationRaw)
                                 val published=moderation.optString("status")=="approved"
                                 context.getSharedPreferences("native_pending_ad",0).edit().clear().apply()
-                                (context as ComponentActivity).runOnUiThread{busy=false;message=if(published)"آگهی با موفقیت منتشر شد و در فهرست عمومی قرار گرفت." else "آگهی ثبت شد و برای بررسی مدیر در صف قرار گرفت. "+moderation.optString("reason_fa","نیازمند بررسی تکمیلی");title="";price="";description="";postDetailValues=emptyMap();photoUris=emptyList();uploadedPaths=emptyList();photoIndex=0;pendingAdId="";submissionKey=java.util.UUID.randomUUID().toString();load()}
+                                (context as ComponentActivity).runOnUiThread{contactConsent=false;busy=false;message=if(published)"آگهی با موفقیت منتشر شد و در فهرست عمومی قرار گرفت." else "آگهی ثبت شد و برای بررسی مدیر در صف قرار گرفت. "+moderation.optString("reason_fa","نیازمند بررسی تکمیلی");title="";price="";description="";postDetailValues=emptyMap();photoUris=emptyList();uploadedPaths=emptyList();photoIndex=0;pendingAdId="";submissionKey=java.util.UUID.randomUUID().toString();load()}
                             } catch(e:Exception){(context as ComponentActivity).runOnUiThread{busy=false;message=(if(pendingAdId.isNotBlank())"آگهی ثبت شده؛ برای تکمیل بارگذاری تصاویر دوباره تلاش کنید. " else "")+(e.message ?: "ثبت آگهی ناموفق بود")}}
                         }
                     },Modifier.fillMaxWidth().height(54.dp).background(GoldMetal,RoundedCornerShape(15.dp)),enabled=!busy,shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))){
@@ -1786,7 +1796,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Uni
         }
         Surface(color=SurfaceBlack,shadowElevation=12.dp){
             Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=11.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                if(ad.phone.matches(Regex("09[0-9]{9}"))) Button(onClick={ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+ad.phone)))},modifier=Modifier.weight(1.2f).background(GoldMetal,RoundedCornerShape(13.dp)),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))){Text("تماس با آگهی‌دهنده",fontWeight=FontWeight.Bold)}
+                if(ad.phone.matches(Regex("09[0-9]{9}")) && ad.contactConsent) Button(onClick={ctx.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+ad.phone)))},modifier=Modifier.weight(1.2f).background(GoldMetal,RoundedCornerShape(13.dp)),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))){Text("تماس با آگهی‌دهنده",fontWeight=FontWeight.Bold)}
                 if(ad.ownerId.isNotBlank()) OutlinedButton(onClick=onChat,modifier=Modifier.weight(1f),shape=RoundedCornerShape(13.dp)){Text("پیام")}
                 OutlinedButton(onClick=onReport,shape=RoundedCornerShape(13.dp)){Text("گزارش")}
             }
