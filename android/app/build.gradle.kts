@@ -10,8 +10,8 @@ android {
         applicationId = "ir.marvdasht.niazmandi"
         minSdk = 23
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.0.0"
+        versionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull() ?: 5
+        versionName = "2.0.${providers.environmentVariable("GITHUB_RUN_NUMBER").orNull ?: "5"}"
     }
     buildTypes {
         debug { applicationIdSuffix = ".native"; versionNameSuffix = "-native-test" }
