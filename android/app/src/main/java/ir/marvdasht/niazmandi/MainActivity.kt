@@ -19,6 +19,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
@@ -50,6 +51,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.rotate
@@ -1455,9 +1458,10 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
             .padding(start=20.dp,end=20.dp,top=18.dp,bottom=22.dp),
         verticalArrangement=Arrangement.spacedBy(11.dp)
     ){
-        Row(verticalAlignment=Alignment.CenterVertically){
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+            Image(painter=painterResource(id=R.drawable.marvdasht_logo),contentDescription="نشان نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,modifier=Modifier.size(43.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
-                Text("نیازمندی‌های مرودشت",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=Color.White)
+                Text("نیازمندی‌های مرودشت",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal,shadow=Shadow(color=GoldPrimary.copy(alpha=.28f),offset=Offset(0f,2f),blurRadius=8f)))
                 Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=15.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal));Text("مرودشت، فارس",fontSize=11.sp,color=Color.White.copy(alpha=.82f))}
             }
             IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,"به‌روزرسانی",tint=Color.White)}
@@ -1492,44 +1496,73 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
 private fun LuxurySplashScreen() {
     val transition = rememberInfiniteTransition(label = "emblemPulse")
     val pulse by transition.animateFloat(
-        initialValue = .97f,
+        initialValue = .975f,
         targetValue = 1.025f,
         animationSpec = infiniteRepeatable(animation = tween(1900), repeatMode = RepeatMode.Reverse),
         label = "emblemScale"
     )
     val glow by transition.animateFloat(
-        initialValue = .82f,
+        initialValue = .78f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(1900), repeatMode = RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
         label = "emblemGlow"
     )
-    Box(
-        Modifier.fillMaxSize().background(Color(0xFF080808)),
-        contentAlignment = Alignment.Center
-    ) {
+    val eyeFlash by transition.animateFloat(
+        initialValue = .08f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(520), repeatMode = RepeatMode.Reverse),
+        label = "bullEyeElectricFlash"
+    )
+    Box(Modifier.fillMaxSize().background(Color(0xFF050505)),contentAlignment=Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF34250C).copy(alpha=.58f),Color(0xFF151007).copy(alpha=.22f),Color(0xFF050505)),radius=760f)))
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            Modifier.fillMaxWidth().padding(horizontal=24.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,
+            verticalArrangement=Arrangement.Center
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.marvdasht_logo),
-                contentDescription = "نشان طلایی نیازمندی‌های مرودشت",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(260.dp).graphicsLayer {
-                    scaleX = pulse
-                    scaleY = pulse
-                    alpha = glow
+            Box(Modifier.size(280.dp),contentAlignment=Alignment.Center) {
+                Image(
+                    painter = painterResource(id = R.drawable.marvdasht_logo),
+                    contentDescription = "نشان طلایی نیازمندی‌های مرودشت",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = pulse
+                        scaleY = pulse
+                        alpha = glow
+                    }
+                )
+                Canvas(Modifier.fillMaxSize()) {
+                    val leftEye=Offset(size.width*.355f,size.height*.405f)
+                    val rightEye=Offset(size.width*.645f,size.height*.405f)
+                    listOf(leftEye,rightEye).forEachIndexed { index,eye ->
+                        val direction=if(index==0) -1f else 1f
+                        drawCircle(Color(0xFFFFD85A).copy(alpha=.18f*eyeFlash),size.width*.052f,eye)
+                        drawCircle(Color(0xFFFFF1B5).copy(alpha=.82f*eyeFlash),size.width*.012f,eye)
+                        val boltColor=Color(0xFFFFE58A).copy(alpha=.25f+.75f*eyeFlash)
+                        val s=size.width
+                        val p1=Offset(eye.x+direction*s*.018f,eye.y-s*.040f)
+                        val p2=Offset(eye.x-direction*s*.010f,eye.y+s*.004f)
+                        val p3=Offset(eye.x+direction*s*.012f,eye.y+s*.010f)
+                        val p4=Offset(eye.x-direction*s*.020f,eye.y+s*.052f)
+                        drawLine(boltColor,p1,p2,strokeWidth=s*.010f)
+                        drawLine(boltColor,p2,p3,strokeWidth=s*.008f)
+                        drawLine(boltColor,p3,p4,strokeWidth=s*.009f)
+                    }
                 }
-            )
-            Spacer(Modifier.height(18.dp))
+            }
+            Spacer(Modifier.height(14.dp))
             Text(
                 "نیازمندی‌های مرودشت",
                 fontSize = 25.sp,
-                color = GoldLight,
+                style = androidx.compose.ui.text.TextStyle(
+                    brush = GoldMetal,
+                    shadow = Shadow(color=GoldPrimary.copy(alpha=.48f),offset=Offset(0f,3f),blurRadius=18f)
+                ),
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = .2.sp
+                letterSpacing = .55.sp
             )
+            Spacer(Modifier.height(11.dp))
+            Box(Modifier.width(154.dp).height(2.dp).background(GoldMetal,RoundedCornerShape(50)))
         }
     }
 }
