@@ -1,4 +1,4 @@
-const CACHE = "niazmandi-marvdasht-v137";
+const CACHE = "niazmandi-marvdasht-v138";
 const SHELL = ["./", "./index.html", "./app.js", "./persian-text.js", "./app.css", "./messages.css", "./post-premium.css", "./post-premium.js", "./discovery.js", "./vendor/fuse.min.js", "./vendor/qrcode.min.js", "./admin.html", "./admin.css", "./admin.js", "./admin-login.js", "./admin-advanced.js", "./admin-advanced.css", "./admin-login.css", "./divar-sync.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/logo.svg", "./icons/marvdasht-logo.webp"];
 
 self.addEventListener("install", event => {
