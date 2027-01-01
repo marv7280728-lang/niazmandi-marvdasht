@@ -459,11 +459,14 @@ async function submitAd(e){
    setPhotoStatus("بارگذاری "+submission.nextPhoto.toLocaleString("fa-IR")+" از "+submission.photoBlobs.length.toLocaleString("fa-IR")+" تصویر تکمیل شد.",Math.round(submission.nextPhoto/submission.photoBlobs.length*100));
   }
   if(submission.uploadedPaths.length)await sb("rpc/attach_ad_images",{method:"POST",body:JSON.stringify({p_ad_id:submission.id,p_paths:submission.uploadedPaths})});
+  const publicationResult=await sb("rpc/finalize_ad_submission",{method:"POST",body:JSON.stringify({p_ad_id:submission.id})});
   await deletePendingSubmissionRecord();
   pendingAdSubmission=null;setPendingAdSubmissionUI(false);setPhotoStatus("");
   form.reset();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];renderPreviews();renderFields();postStep=0;updatePostWizard();
   $("#formModal").classList.remove("show");$("#formModal").setAttribute("aria-hidden","true");
-  alert("آگهی با موفقیت ثبت شد و پس از تأیید مدیر منتشر می‌شود.");
+  alert(publicationResult?.status==="approved"
+   ?"آگهی با موفقیت منتشر شد و اکنون در فهرست عمومی قرار دارد."
+   :"آگهی ثبت شد و برای بررسی مدیر در صف قرار گرفت. دلیل: "+String(publicationResult?.reason_fa||"نیازمند بررسی تکمیلی"));
  }catch(err){
   console.error(err);
   if(pendingAdSubmission){setPendingAdSubmissionUI(true);setPhotoStatus("بارگذاری متوقف شد؛ "+submission.nextPhoto.toLocaleString("fa-IR")+" از "+submission.photoBlobs.length.toLocaleString("fa-IR")+" تصویر بارگذاری شده. پیشرفت در این دستگاه ذخیره شد.",Math.round(submission.nextPhoto/Math.max(1,submission.photoBlobs.length)*100));button.textContent="تلاش دوباره برای تکمیل";alert("آگهی ثبت شده است؛ فقط تکمیل تصاویر باقی مانده. برای ادامه همان آگهی، همین دکمه را بزن.\n"+String(err.message||err).slice(0,180))}
