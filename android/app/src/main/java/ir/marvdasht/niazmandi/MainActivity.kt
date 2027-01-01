@@ -33,6 +33,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +59,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -1490,7 +1492,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         }
                     }
                 }
-                tab == "حساب" -> Column(Modifier.fillMaxSize().background(Pale).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                tab == "حساب" -> Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=GoldPrimary) }
                         Text("بازگشت به خانه",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
@@ -1556,7 +1558,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             if (biometricMessage.isNotBlank()) Text(biometricMessage,fontSize=11.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
                         }
                     }
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.height(4.dp))
                     OutlinedButton(onClick={context.getSharedPreferences("native_account",0).edit().clear().apply();session=null},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("خروج از حساب")}
                 }
                 tab == "مدیریت" -> Column(Modifier.fillMaxSize().background(Pale)) {
