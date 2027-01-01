@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -1156,6 +1157,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     val normalizedQuery=normalizeSearch(query)
     val minValue=parseToman(minPrice)
     val maxValue=parseToman(maxPrice)
+    val homeRefreshState = rememberPullToRefreshState()
     val visible = remember(sourceAds, category, normalizedQuery, minValue, maxValue, favorites, tab, sortOrder) {
         sourceAds.filter { a ->
             val searchable=normalizeSearch(a.title + " " + a.description + " " + a.area + " " + a.details)
@@ -1885,7 +1887,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         isRefreshing=loading,
                         onRefresh={load()},
                         modifier=Modifier.fillMaxSize().padding(padding),
-                        indicator={ state, refreshing -> LightningRefreshIndicator(state,refreshing) }
+                        state=homeRefreshState,
+                        indicator={ LightningRefreshIndicator(homeRefreshState,loading) }
                     ) {
                     LazyColumn(
                         Modifier.fillMaxSize(),
@@ -2065,6 +2068,7 @@ private fun TransparentMarvdashtLogo(modifier:Modifier=Modifier) {
     if(bitmap!=null) Image(bitmap=bitmap!!.asImageBitmap(),contentDescription="نشان طلایی نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,modifier=modifier)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.LightningRefreshIndicator(
     state:androidx.compose.material3.pulltorefresh.PullToRefreshState,
