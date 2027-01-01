@@ -19,6 +19,8 @@ on:
       - "supabase/functions/**"
       - "supabase/migrations/**"
       - ".github/workflows/android-apk.yml"
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
