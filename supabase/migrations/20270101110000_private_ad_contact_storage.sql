@@ -129,14 +129,12 @@ begin
   if auth.uid() is null or coalesce((auth.jwt()->>'is_anonymous')::boolean, false) then
     raise exception 'ابتدا وارد حساب کاربری شوید.' using errcode='42501';
   end if;
-  select p.phone into v_phone
-  from private.ad_contact_phones p
-  where p.ad_id=p_ad_id and p.owner_id=auth.uid();
-  if v_phone is null then
-    select a.phone into v_phone from public.ads a
-    where a.id=p_ad_id and a.owner_id=auth.uid();
-  end if;
-  if not exists(select 1 from public.ads a where a.id=p_ad_id and a.owner_id=auth.uid()) then
+  select case when a.contact_consent is true then a.phone else coalesce(p.phone,a.phone) end
+  into v_phone
+  from public.ads a
+  left join private.ad_contact_phones p on p.ad_id=a.id and p.owner_id=a.owner_id
+  where a.id=p_ad_id and a.owner_id=auth.uid();
+  if not found then
     raise exception 'آگهی متعلق به این حساب پیدا نشد.' using errcode='42501';
   end if;
   return v_phone;
@@ -226,7 +224,7 @@ begin
     raise exception 'دسترسی مدیر لازم است.' using errcode='42501';
   end if;
   return query
-  select a.id, coalesce(p.phone,a.phone)
+  select a.id, case when a.contact_consent is true then a.phone else coalesce(p.phone,a.phone) end
   from public.ads a
   left join private.ad_contact_phones p on p.ad_id=a.id
   where a.id=any(coalesce(p_ad_ids,'{}'::uuid[]));
@@ -267,7 +265,7 @@ begin
   select * into v_ad from public.ads where id=p_ad_id for update;
   if not found then raise exception 'آگهی پیدا نشد.' using errcode='P0002'; end if;
   select p.phone into v_old_phone from private.ad_contact_phones p where p.ad_id=p_ad_id;
-  v_old_phone := coalesce(v_old_phone,v_ad.phone);
+  v_old_phone := case when v_ad.contact_consent is true then v_ad.phone else coalesce(v_old_phone,v_ad.phone) end;
   v_consent := coalesce(v_ad.contact_consent,false) and v_old_phone=p_phone;
 
   insert into private.ad_contact_phones(ad_id,owner_id,phone)
