@@ -5,6 +5,10 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -377,6 +381,31 @@ private fun saved(context:Context):Session? {
 @Composable
 private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     val pool = remember { Executors.newSingleThreadExecutor() }
+    val connectivityManager = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
+    fun hasValidatedConnection():Boolean {
+        val network=connectivityManager.activeNetwork ?: return false
+        val capabilities=connectivityManager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+    var hasValidatedInternet by remember { mutableStateOf(hasValidatedConnection()) }
+    DisposableEffect(connectivityManager) {
+        val callback=object:ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network:Network) {
+                hasValidatedInternet=hasValidatedConnection()
+            }
+            override fun onCapabilitiesChanged(network:Network,capabilities:NetworkCapabilities) {
+                hasValidatedInternet=capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+            override fun onLost(network:Network) {
+                hasValidatedInternet=hasValidatedConnection()
+            }
+        }
+        val request=NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+        connectivityManager.registerNetworkCallback(request,callback)
+        onDispose { runCatching { connectivityManager.unregisterNetworkCallback(callback) } }
+    }
     var ads by remember { mutableStateOf<List<Ad>>(emptyList()) }
     var myAds by remember { mutableStateOf<List<Ad>>(emptyList()) }
     var myAdsLoading by remember { mutableStateOf(false) }
@@ -524,7 +553,13 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }
         }
     }
-    LaunchedEffect(Unit) { load() }
+    fun refreshConnection() {
+        hasValidatedInternet=hasValidatedConnection()
+        if(hasValidatedInternet) load()
+    }
+    LaunchedEffect(hasValidatedInternet) {
+        if(hasValidatedInternet && (!initialLoadComplete || error.isNotBlank())) load()
+    }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); splashMinElapsed = true }
     fun loadConversations() {
         val current=session
@@ -783,6 +818,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 }
             }
             when {
+                !hasValidatedInternet -> OfflineConnectionScreen(onRetry={refreshConnection()})
                 (!splashMinElapsed || !initialLoadComplete) && tab == "خانه" && detail == null -> LuxurySplashScreen()
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), { detail=null }, {
                     toggleFavorite(detail!!.id)
@@ -1430,6 +1466,38 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
 }
 
 @Composable
+private fun OfflineConnectionScreen(onRetry:()->Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080808),Color(0xFF17120A),Color(0xFF080808)))).padding(26.dp),
+        contentAlignment=Alignment.Center
+    ) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(SurfaceRaised)
+                .border(1.dp,BorderGold,RoundedCornerShape(28.dp)).padding(horizontal=24.dp,vertical=32.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,
+            verticalArrangement=Arrangement.spacedBy(15.dp)
+        ) {
+            Box(Modifier.size(82.dp).background(Color(0xFF2A2111),CircleShape),contentAlignment=Alignment.Center) {
+                Icon(Icons.Default.WifiOff,contentDescription="اتصال اینترنت برقرار نیست",tint=GoldPrimary,modifier=Modifier.size(42.dp))
+            }
+            Text("اتصال اینترنت برقرار نیست",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=GoldLight)
+            Text("برای دریافت آگهی‌های مرودشت، اینترنت گوشی را بررسی کن. به‌محض برقراری اتصال می‌توانی دوباره تلاش کنی.",fontSize=13.sp,color=Ink,lineHeight=23.sp)
+            Button(
+                onClick=onRetry,
+                modifier=Modifier.fillMaxWidth().height(52.dp).background(GoldMetal,RoundedCornerShape(15.dp)),
+                shape=RoundedCornerShape(15.dp),
+                colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))
+            ) {
+                Icon(Icons.Default.Refresh,contentDescription=null)
+                Spacer(Modifier.width(8.dp))
+                Text("تلاش دوباره",fontWeight=FontWeight.ExtraBold)
+            }
+            Text("اتصال به‌صورت خودکار نیز بررسی می‌شود.",fontSize=10.sp,color=Color(0xFFAAA28F))
+        }
+    }
+}
+
+@Composable
 private fun SectionHeading(title:String,subtitle:String){
     Column(Modifier.padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
         Text(title,fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
@@ -1619,7 +1687,7 @@ private fun FavoriteHeart(favorite:Boolean,onClick:()->Unit,modifier:Modifier=Mo
             },fontSize=11.sp,color=GoldPrimary)
         }
         IconButton(onClick={pulse++;onClick()},modifier=Modifier.fillMaxSize()) {
-            Icon(Icons.Default.Favorite,null,tint=if(favorite)GoldLight else Color(0xFFBBC5C0),modifier=Modifier.size(19.dp).scale(selectedScale*(1f+burst*.34f)).rotate(burst*12f))
+            Icon(Icons.Default.Favorite,contentDescription=if(favorite)"حذف آگهی از ذخیره‌ها" else "ذخیره آگهی",tint=if(favorite)GoldPrimary else Color(0xFFBBC5C0),modifier=Modifier.size(19.dp).scale(selectedScale*(1f+burst*.34f)).rotate(burst*12f))
         }
     }
 }
