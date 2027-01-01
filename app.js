@@ -357,7 +357,7 @@ function renderPostSummary(){
  for(const photo of photos){const image=document.createElement("img");image.src=photo.url;image.alt="پیش‌نمایش تصویر آگهی";image.loading="lazy";photoHost.append(image)}
  photoHost.hidden=!photos.length;
 }
-function updatePostWizard(){const titles=["اطلاعات اصلی آگهی","قیمت، توضیحات و تصاویر","اطلاعات تماس و مرور نهایی"];document.querySelectorAll("[data-post-step]").forEach((p,i)=>p.hidden=i!==postStep);const actionBar=$(".post-wizard-actions");const activePanel=document.querySelector(`[data-post-step="${postStep}"]`);if(actionBar&&activePanel)activePanel.append(actionBar);$("#postStepTitle").textContent=titles[postStep];$("#postStepCount").textContent="مرحله "+(postStep+1).toLocaleString("fa-IR")+" از ۳";$("#postProgressFill").style.width=((postStep+1)/3*100)+"%";const progress=$(".post-progress-track");progress.setAttribute("aria-valuenow",String(postStep+1));progress.setAttribute("aria-valuetext",titles[postStep]);$("#postBack").hidden=postStep===0;const action=$("#submitAd");action.hidden=false;action.innerHTML=postStep===2?"ثبت نهایی آگهی برای بررسی <span>✓</span>":"ادامه به مرحله بعد <span>←</span>";action.setAttribute("aria-label",postStep===2?"ثبت نهایی آگهی برای بررسی":"رفتن به مرحله بعد");document.querySelectorAll("[data-step-label]").forEach((el,i)=>{el.classList.toggle("active",i===postStep);el.classList.toggle("done",i<postStep);if(i===postStep)el.setAttribute("aria-current","step");else el.removeAttribute("aria-current")});if(postStep===2)renderPostSummary();$("#formModal .sheet").scrollTo({top:0,behavior:"smooth"})}
+function updatePostWizard(){const titles=["اطلاعات اصلی آگهی","قیمت، توضیحات و تصاویر","اطلاعات تماس و مرور نهایی"];document.querySelectorAll("[data-post-step]").forEach((p,i)=>p.hidden=i!==postStep);const actionBar=$(".post-wizard-actions");const activePanel=document.querySelector(`[data-post-step="${postStep}"]`);if(actionBar&&activePanel)activePanel.append(actionBar);$("#postStepTitle").textContent=titles[postStep];$("#postStepCount").textContent="مرحله "+(postStep+1).toLocaleString("fa-IR")+" از ۳";$("#postProgressFill").style.width=((postStep+1)/3*100)+"%";const progress=$(".post-progress-track");progress.setAttribute("aria-valuenow",String(postStep+1));progress.setAttribute("aria-valuetext",titles[postStep]);$("#postBack").hidden=postStep===0;const action=$("#submitAd");action.hidden=false;action.innerHTML=postStep===2?"ثبت نهایی و انتشار خودکار آگهی <span>✓</span>":"ادامه به مرحله بعد <span>←</span>";action.setAttribute("aria-label",postStep===2?"ثبت نهایی و انتشار خودکار آگهی":"رفتن به مرحله بعد");document.querySelectorAll("[data-step-label]").forEach((el,i)=>{el.classList.toggle("active",i===postStep);el.classList.toggle("done",i<postStep);if(i===postStep)el.setAttribute("aria-current","step");else el.removeAttribute("aria-current")});if(postStep===2)renderPostSummary();$("#formModal .sheet").scrollTo({top:0,behavior:"smooth"})}
 function validatePostStep(){const panel=document.querySelector('[data-post-step="'+postStep+'"]');for(const control of panel.querySelectorAll("input,select,textarea")){if(control.willValidate&&!control.checkValidity()){control.reportValidity();control.focus();return false}}return true}
 function changePostStep(direction){if(direction>0&&!validatePostStep())return;postStep=Math.max(0,Math.min(2,postStep+direction));updatePostWizard()}
 function closePostForm(){const modal=$("#formModal");if(!modal)return;modal.classList.remove("show");modal.setAttribute("aria-hidden","true")}
@@ -378,7 +378,7 @@ function setPendingAdSubmissionUI(pending){
   button.setAttribute("aria-label",pendingAdSubmission?.id?"ادامه بارگذاری تصاویر آگهی ثبت‌شده":"بررسی وضعیت ارسال قبلی");
  }else{
   form.querySelectorAll("[data-pending-locked]").forEach(control=>{control.disabled=false;delete control.dataset.pendingLocked});
-  button.setAttribute("aria-label",postStep===2?"ثبت نهایی آگهی برای بررسی":"رفتن به مرحله بعد");
+  button.setAttribute("aria-label",postStep===2?"ثبت نهایی و انتشار خودکار آگهی":"رفتن به مرحله بعد");
  }
 }
 async function openPostForm(){
@@ -427,7 +427,7 @@ async function submitAd(e){
     await deletePendingSubmissionRecord().catch(()=>{});pendingAdSubmission=null;
     if(message.includes("AD_RATE_LIMITED"))alert("برای جلوگیری از ثبت آگهی‌های انبوه، تعداد ثبت‌ها موقتاً محدود شده است. کمی بعد دوباره تلاش کن.");
     else alert("فرم به‌درستی تکمیل نشد. اطلاعات را بررسی کن و دوباره ارسال کن.");
-    button.disabled=false;button.textContent="ثبت نهایی آگهی برای بررسی";return;
+    button.disabled=false;button.textContent="ثبت نهایی و انتشار خودکار آگهی";return;
    }
    let recovered=null;try{recovered=await lookupPendingSubmission(submission.key)}catch(_){}
    if(recovered){submission.id=recovered;submission.status="uploading";submission.payload=null;pendingAdSubmission=submission;await savePendingSubmissionRecord(submission).catch(()=>{});setPendingAdSubmissionUI(true)}
@@ -472,7 +472,7 @@ async function submitAd(e){
   if(pendingAdSubmission){setPendingAdSubmissionUI(true);setPhotoStatus("بارگذاری متوقف شد؛ "+submission.nextPhoto.toLocaleString("fa-IR")+" از "+submission.photoBlobs.length.toLocaleString("fa-IR")+" تصویر بارگذاری شده. پیشرفت در این دستگاه ذخیره شد.",Math.round(submission.nextPhoto/Math.max(1,submission.photoBlobs.length)*100));button.textContent="تلاش دوباره برای تکمیل";alert("آگهی ثبت شده است؛ فقط تکمیل تصاویر باقی مانده. برای ادامه همان آگهی، همین دکمه را بزن.\n"+String(err.message||err).slice(0,180))}
   else alert("ثبت آگهی کامل نشد: "+String(err.message||err).slice(0,250));
  }finally{
-  button.disabled=false;if(!pendingAdSubmission){setPendingAdSubmissionUI(false);button.textContent=postStep===2?"ثبت نهایی آگهی برای بررسی":"ادامه به مرحله بعد"}
+  button.disabled=false;if(!pendingAdSubmission){setPendingAdSubmissionUI(false);button.textContent=postStep===2?"ثبت نهایی و انتشار خودکار آگهی":"ادامه به مرحله بعد"}
  }
 }
 $("#discardPendingSubmission")?.addEventListener("click",async()=>{
