@@ -212,3 +212,88 @@ $function$;
 
 comment on table private.ad_contact_phones is
 'Private owner contact numbers. Public ads.phone is populated only after explicit public-display consent.';
+
+
+-- Admin-only contact lookup for the moderation panel; never expose the private table itself.
+create or replace function public.get_admin_ad_contacts(p_ad_ids uuid[])
+returns table(ad_id uuid, phone text)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if auth.uid() is null or coalesce(auth.jwt()->'app_metadata'->>'role','') <> 'admin' then
+    raise exception 'دسترسی مدیر لازم است.' using errcode='42501';
+  end if;
+  return query
+  select a.id, coalesce(p.phone,a.phone)
+  from public.ads a
+  left join private.ad_contact_phones p on p.ad_id=a.id
+  where a.id=any(coalesce(p_ad_ids,'{}'::uuid[]));
+end;
+$function$;
+revoke all on function public.get_admin_ad_contacts(uuid[]) from public;
+revoke all on function public.get_admin_ad_contacts(uuid[]) from anon;
+grant execute on function public.get_admin_ad_contacts(uuid[]) to authenticated;
+
+-- Admin edits may update the stored contact, but cannot grant public-display consent.
+-- If the number changes, any previous consent is invalidated.
+create or replace function public.admin_edit_ad(
+  p_ad_id uuid, p_title text, p_category text, p_price text, p_area text,
+  p_description text, p_seller text, p_phone text, p_details jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_ad public.ads%rowtype;
+  v_old_phone text;
+  v_consent boolean;
+begin
+  if auth.uid() is null or coalesce(auth.jwt()->'app_metadata'->>'role','') <> 'admin' then
+    raise exception 'دسترسی مدیر لازم است.' using errcode='42501';
+  end if;
+  if char_length(trim(coalesce(p_title,''))) not between 3 and 70
+    or char_length(trim(coalesce(p_seller,''))) not between 2 and 60
+    or coalesce(p_phone,'') !~ '^09[0-9]{9}$'
+    or p_category not in ('املاک','خودرو و موتور','استخدام','خانه و زندگی','موبایل و دیجیتال','خدمات','کشاورزی','خرید و فروش','سایر')
+    or jsonb_typeof(coalesce(p_details,'{}'::jsonb)) <> 'object'
+    or pg_column_size(coalesce(p_details,'{}'::jsonb)) > 8192 then
+    raise exception 'اطلاعات آگهی معتبر نیست.' using errcode='22023';
+  end if;
+
+  select * into v_ad from public.ads where id=p_ad_id for update;
+  if not found then raise exception 'آگهی پیدا نشد.' using errcode='P0002'; end if;
+  select p.phone into v_old_phone from private.ad_contact_phones p where p.ad_id=p_ad_id;
+  v_old_phone := coalesce(v_old_phone,v_ad.phone);
+  v_consent := coalesce(v_ad.contact_consent,false) and v_old_phone=p_phone;
+
+  insert into private.ad_contact_phones(ad_id,owner_id,phone)
+  values(p_ad_id,v_ad.owner_id,p_phone)
+  on conflict(ad_id) do update set owner_id=excluded.owner_id,phone=excluded.phone,updated_at=now();
+
+  update public.ads set
+    title=trim(p_title),category=p_category,
+    icon=case p_category when 'املاک' then '🏠' when 'خودرو و موتور' then '🚗'
+      when 'استخدام' then '💼' when 'خانه و زندگی' then '🛋️'
+      when 'موبایل و دیجیتال' then '📱' when 'خدمات' then '🧰'
+      when 'کشاورزی' then '🌱' when 'خرید و فروش' then '🛍️' else '📦' end,
+    price=left(coalesce(nullif(trim(p_price),''),'توافقی'),32),
+    area=left(coalesce(nullif(trim(p_area),''),'مرودشت'),80),
+    description=left(coalesce(p_description,''),700),
+    seller=trim(p_seller),details=coalesce(p_details,'{}'::jsonb),
+    phone=case when v_consent then p_phone else null end,
+    contact_consent=v_consent,
+    contact_consent_at=case when v_consent then v_ad.contact_consent_at else null end,
+    contact_consent_by=case when v_consent then v_ad.contact_consent_by else null end,
+    contact_consent_source=case when v_consent then v_ad.contact_consent_source else null end
+  where id=p_ad_id;
+
+  return jsonb_build_object('ok',true,'contact_consent',v_consent);
+end;
+$function$;
+revoke all on function public.admin_edit_ad(uuid,text,text,text,text,text,text,text,jsonb) from public;
+revoke all on function public.admin_edit_ad(uuid,text,text,text,text,text,text,text,jsonb) from anon;
+grant execute on function public.admin_edit_ad(uuid,text,text,text,text,text,text,text,jsonb) to authenticated;
