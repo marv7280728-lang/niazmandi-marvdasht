@@ -398,7 +398,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var sortOrder by remember { mutableStateOf("جدیدترین") }
     var postCategory by remember { mutableStateOf("املاک") }
     var postOpenedAt by remember { mutableStateOf(System.currentTimeMillis()) }
-    var tab by remember { mutableStateOf("خانه") }
+    var tab by remember { mutableStateOf(if(context.getSharedPreferences("native_account",0).getBoolean("recovery_pending",false)) "حساب" else "خانه") }
     var detail by remember { mutableStateOf<Ad?>(null) }
     var soldConfirmation by remember { mutableStateOf<Ad?>(null) }
     var deleteConfirmation by remember { mutableStateOf<Ad?>(null) }
@@ -433,8 +433,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var authMode by remember { mutableStateOf("ورود") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    var recoveryAccessToken by remember { mutableStateOf<String?>(null) }
-    var recoveryRefreshToken by remember { mutableStateOf<String?>(null) }
+    var recoveryAccessToken by remember { mutableStateOf<String?>(if(context.getSharedPreferences("native_account",0).getBoolean("recovery_pending",false)) saved(context)?.access else null) }
+    var recoveryRefreshToken by remember { mutableStateOf<String?>(if(context.getSharedPreferences("native_account",0).getBoolean("recovery_pending",false)) saved(context)?.refresh else null) }
     var newPassword by remember { mutableStateOf("") }
     var confirmNewPassword by remember { mutableStateOf("") }
     LaunchedEffect(incomingAuthUri) {
@@ -457,6 +457,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         (context as ComponentActivity).runOnUiThread {
                             if(type=="recovery") {
                                 recoveryAccessToken=access;recoveryRefreshToken=refresh
+                                context.getSharedPreferences("native_account",0).edit().putBoolean("recovery_pending",true).apply()
                                 newPassword="";confirmNewPassword=""
                                 message="ایمیل بازیابی تأیید شد؛ گذرواژه جدید را تعیین کن."
                                 session=null
@@ -798,13 +799,13 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             try {
                                 api(context,"/auth/v1/user","PUT",JSONObject().put("password",newPassword).toString(),token)
                                 (context as ComponentActivity).runOnUiThread {
-                                    recoveryAccessToken=null;recoveryRefreshToken=null;newPassword="";confirmNewPassword=""
+                                    recoveryAccessToken=null;recoveryRefreshToken=null;context.getSharedPreferences("native_account",0).edit().remove("recovery_pending").apply();newPassword="";confirmNewPassword=""
                                     session=saved(context);tab="خانه";busy=false;message="گذرواژه با موفقیت تغییر کرد. اکنون می‌توانی وارد حساب شوی."
                                 }
                             } catch(e:Exception) { (context as ComponentActivity).runOnUiThread { busy=false;message=e.message ?: "تغییر گذرواژه ناموفق بود." } }
                         }
                     },Modifier.fillMaxWidth().height(54.dp).shadow(8.dp,RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(GoldMetal,RoundedCornerShape(15.dp)),enabled=!busy,shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808),disabledContainerColor=Color.Transparent)){Text(if(busy)"در حال ذخیره…" else "ثبت گذرواژه جدید",fontWeight=FontWeight.ExtraBold)}
-                    TextButton(onClick={recoveryAccessToken=null;recoveryRefreshToken=null;tab="حساب";authMode="ورود";message=""}){Text("بازگشت به ورود",color=GoldLight)}
+                    TextButton(onClick={recoveryAccessToken=null;recoveryRefreshToken=null;context.getSharedPreferences("native_account",0).edit().remove("recovery_pending").apply();tab="حساب";authMode="ورود";message=""}){Text("بازگشت به ورود",color=GoldLight)}
                 }
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
