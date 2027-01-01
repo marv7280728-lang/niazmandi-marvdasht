@@ -66,6 +66,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -1515,69 +1517,47 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
 
 @Composable
 private fun LuxurySplashScreen() {
-    val transition=rememberInfiniteTransition(label="splashGlow")
-    val glow by transition.animateFloat(initialValue=.58f,targetValue=1f,animationSpec=infiniteRepeatable(animation=tween(1500),repeatMode=RepeatMode.Reverse),label="splashGlowAlpha")
-    val midnight = Color(0xFF080808)
-    val navy = Color(0xFF17130B)
-    val gold = GoldPrimary
-    val paleGold = GoldLight
+    val transition = rememberInfiniteTransition(label = "emblemPulse")
+    val pulse by transition.animateFloat(
+        initialValue = .97f,
+        targetValue = 1.025f,
+        animationSpec = infiniteRepeatable(animation = tween(1900), repeatMode = RepeatMode.Reverse),
+        label = "emblemScale"
+    )
+    val glow by transition.animateFloat(
+        initialValue = .82f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(1900), repeatMode = RepeatMode.Reverse),
+        label = "emblemGlow"
+    )
     Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF211A0D), midnight, Color(0xFF050B14)))
-        ),
+        Modifier.fillMaxSize().background(Color(0xFF080808)),
         contentAlignment = Alignment.Center
     ) {
-        // Restrained architectural framing keeps the launch screen premium without a large lettermark.
-        Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 34.dp).border(1.dp, GoldMetal, RoundedCornerShape(28.dp)))
-        Box(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 42.dp).border(1.dp, paleGold.copy(alpha = .10f), RoundedCornerShape(23.dp)))
-        GoldCornerRibbons(Modifier.fillMaxSize())
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 38.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("✦", Modifier.graphicsLayer { alpha=glow; scaleX=.9f+glow*.12f; scaleY=.9f+glow*.12f }, fontSize = 22.sp, color = paleGold)
-            Spacer(Modifier.height(22.dp))
-            Box(
-                Modifier.size(142.dp)
-                    .border(1.5.dp, GoldMetal, RoundedCornerShape(topStart = 72.dp, topEnd = 72.dp, bottomStart = 24.dp, bottomEnd = 24.dp))
-                    .padding(9.dp)
-                    .border(1.dp, gold.copy(alpha = .35f), RoundedCornerShape(topStart = 64.dp, topEnd = 64.dp, bottomStart = 18.dp, bottomEnd = 18.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("⌂", fontSize = 54.sp, color = paleGold, fontWeight = FontWeight.Light)
-                    Box(Modifier.width(48.dp).height(2.dp).background(GoldMetal).graphicsLayer { alpha=glow })
-                    Text("MARVDASHT", fontSize = 8.sp, color = gold, letterSpacing = 2.2.sp, fontWeight = FontWeight.Bold)
+            Image(
+                painter = painterResource(id = R.drawable.marvdasht_logo),
+                contentDescription = "نشان طلایی نیازمندی‌های مرودشت",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(260.dp).graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                    alpha = glow
                 }
-            }
-            Spacer(Modifier.height(30.dp))
-            Text("نیازمندی‌های مرودشت", fontSize = 27.sp, color = paleGold, fontWeight = FontWeight.ExtraBold, letterSpacing = .2.sp)
-            Spacer(Modifier.height(9.dp))
-            Text("بازار محلی مردم مرودشت", fontSize = 13.sp, color = Color.White.copy(alpha = .78f), fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(25.dp))
-            Row(Modifier.fillMaxWidth(.62f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Box(Modifier.weight(1f).height(2.dp).background(GoldMetal))
-                Text("  ✧  ", fontSize = 13.sp, color = gold)
-                Box(Modifier.weight(1f).height(1.dp).background(gold.copy(alpha = .55f)))
-            }
-            Spacer(Modifier.height(35.dp))
-            CircularProgressIndicator(
-                modifier = Modifier.size(25.dp),
-                color = gold,
-                trackColor = Color.White.copy(alpha = .13f),
-                strokeWidth = 2.dp
             )
-            Spacer(Modifier.height(12.dp))
-            Text("در حال آماده‌سازی بازار شهر…", fontSize = 11.sp, color = Color.White.copy(alpha = .66f))
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "نیازمندی‌های مرودشت",
+                fontSize = 25.sp,
+                color = GoldLight,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = .2.sp
+            )
         }
-        Text(
-            "خرید  •  فروش  •  خدمات",
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 58.dp),
-            fontSize = 10.sp,
-            color = gold.copy(alpha = .72f),
-            letterSpacing = 1.sp
-        )
     }
 }
 
