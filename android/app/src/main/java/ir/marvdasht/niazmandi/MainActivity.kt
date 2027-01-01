@@ -1255,7 +1255,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             OutlinedTextField(seller,{seller=it.take(60)},Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},singleLine=true,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
                             OutlinedTextField(phone,{phone=it.filter{ch->ch.isDigit()}.take(11)},Modifier.fillMaxWidth(),label={Text("شماره موبایل")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
                             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Checkbox(checked=contactConsent,onCheckedChange={contactConsent=it;context.getSharedPreferences("native_pending_ad",0).edit().putBoolean("contact_consent",it).apply()})
+                                Checkbox(checked=contactConsent,onCheckedChange={contactConsent=it})
                                 Column(Modifier.weight(1f)) {
                                     Text("با نمایش عمومی شماره موبایلم در این آگهی موافقم.",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Ink)
                                     Text("این انتخاب اختیاری است؛ بدون آن، شماره عمومی نمی‌شود و آگهی برای بررسی مدیر می‌ماند.",fontSize=10.sp,color=Color(0xFFAAA28F),lineHeight=16.sp)
@@ -1302,7 +1302,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             try {
                                 var adId=pendingAdId
                                 if(adId.isBlank()){
-                                    context.getSharedPreferences("native_pending_ad",0).edit().putString("key",submissionKey).putBoolean("contact_consent",consentForSubmission).apply()
+                                    context.getSharedPreferences("native_pending_ad",0).edit().putString("key",submissionKey).apply()
                                     val p=JSONObject().put("p_title",title.trim()).put("p_category",postCategory)
                                         .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
                                         .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
@@ -1312,7 +1312,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                     val raw=api(context,"/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
                                     adId=raw.trim().trim('"')
                                     if(adId.isBlank())throw IllegalStateException("شناسه آگهی از سرور دریافت نشد.")
-                                    context.getSharedPreferences("native_pending_ad",0).edit().putString("ad_id",adId).putString("key",submissionKey).apply()
+                                    context.getSharedPreferences("native_pending_ad",0).edit().putString("ad_id",adId).putString("key",submissionKey).putBoolean("contact_consent",consentForSubmission).apply()
                                     pendingAdId=adId
                                 }
                                 for(index in photoIndex until photoUris.size){
