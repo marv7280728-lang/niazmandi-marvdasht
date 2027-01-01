@@ -1792,6 +1792,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Uni
                         Text(ad.description.ifBlank{"آگهی‌دهنده توضیحی اضافه نکرده است."},fontSize=13.sp,color=Ink,lineHeight=24.sp)
                         if(ad.details.isNotBlank())Text(ad.details,fontSize=12.sp,color=Color(0xFFAAA28F),lineHeight=22.sp)
                         if(ad.seller.isNotBlank())Text("آگهی‌دهنده: "+ad.seller,fontSize=11.sp,color=Color(0xFFAAA28F))
+                        if(!ad.contactConsent)Text("شماره تماس عمومی نشده است؛ برای ارتباط از پیام استفاده کنید.",fontSize=10.sp,color=Color(0xFFAAA28F),lineHeight=16.sp)
                     }
                 }
             }
