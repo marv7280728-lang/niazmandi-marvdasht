@@ -136,7 +136,7 @@ private fun showAdMessageNotification(context:Context) {
         .setContentIntent(pending)
         .setAutoCancel(true)
         .setVisibility(Notification.VISIBILITY_PRIVATE)
-    if(Build.VERSION.SDK_INT<Build.VERSION_CODES.O) builder.priority=Notification.PRIORITY_HIGH
+    if(Build.VERSION.SDK_INT<Build.VERSION_CODES.O) builder.setPriority(Notification.PRIORITY_HIGH)
     (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(AD_MESSAGE_NOTIFICATION_ID,builder.build())
 }
 private val GoldPrimary = Color(0xFFD4AF37)
