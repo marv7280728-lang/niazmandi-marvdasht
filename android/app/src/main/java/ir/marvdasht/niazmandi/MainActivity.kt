@@ -1632,58 +1632,101 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     OutlinedButton(onClick={context.getSharedPreferences("native_account",0).edit().clear().apply();session=null},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("خروج از حساب")}
                 }
                 tab == "مدیریت" -> Column(Modifier.fillMaxSize().background(Pale)) {
-                    Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                        IconButton(onClick={tab="حساب"}) { Icon(Icons.Default.ArrowBack,"بازگشت",tint=GoldPrimary) }
-                        Text("پنل مدیریت",fontSize=20.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
-                        Spacer(Modifier.weight(1f))
-                        IconButton(onClick={loadAdminData()}) { Icon(Icons.Default.Refresh,"بروزرسانی",tint=GoldPrimary) }
-                    }
-                    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        listOf("آگهی‌ها" to adminPendingAds.size,"گزارش‌ها" to adminReports.size).forEach { (label,count) ->
-                            Surface(Modifier.weight(1f).clickable { adminSection=label },shape=RoundedCornerShape(13.dp),color=if(adminSection==label)Mint else SurfaceRaised,border=BorderStroke(1.dp,if(adminSection==label)GoldPrimary else BorderGold)) {
-                                Text(label+" · "+count,Modifier.padding(12.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=if(adminSection==label)GoldLight else Ink)
-                            }
+                    Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(onClick={tab="خانه"}) { Icon(Icons.Default.ArrowBack,"بازگشت به خانه",tint=GoldPrimary) }
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                            Text("مرکز مدیریت",fontSize=20.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                            Text("نیازمندی‌های مرودشت",fontSize=10.sp,color=Color(0xFFB8AD96))
                         }
+                        IconButton(onClick={adminQuery="";loadAdminData()}) { Icon(Icons.Default.Refresh,"بروزرسانی اطلاعات",tint=GoldPrimary) }
                     }
-                    if(adminError.isNotBlank()) Text(adminError,Modifier.fillMaxWidth().padding(horizontal=16.dp),color=MaterialTheme.colorScheme.error,fontSize=11.sp)
-                    when {
-                        !isAdmin -> BlankState("دسترسی مدیر برای این حساب فعال نیست.","بررسی دوباره دسترسی"){checkAdminAccess()}
-                        adminLoading -> PremiumLoadingState("در حال دریافت اطلاعات مدیریت…",Modifier.fillMaxSize())
-                        adminSection=="آگهی‌ها" && adminPendingAds.isEmpty() -> BlankState("آگهی در انتظار بررسی وجود ندارد.","بروزرسانی"){loadAdminData()}
-                        adminSection=="گزارش‌ها" && adminReports.isEmpty() -> BlankState("گزارش در انتظار رسیدگی وجود ندارد.","بروزرسانی"){loadAdminData()}
-                        adminSection=="آگهی‌ها" -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                            items(adminPendingAds,key={it.id}) { ad ->
-                                Surface(shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
-                                    Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                                        Text(ad.title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
-                                        Text(ad.category+" · "+ad.area+" · "+ad.price,fontSize=11.sp,color=GoldLight)
-                                        if(ad.description.isNotBlank()) Text(ad.description,fontSize=11.sp,color=Ink,maxLines=4,overflow=TextOverflow.Ellipsis)
-                                        Text("آگهی‌دهنده: "+ad.seller,fontSize=10.sp,color=Color(0xFFAAA28F))
-                                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                            Button(onClick={resolveAdminAd(ad,"approved")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color(0xFF080808))) { Text(if(adminActionId==ad.id)"در حال ثبت…" else "تأیید و انتشار",fontSize=11.sp) }
-                                            OutlinedButton(onClick={resolveAdminAd(ad,"rejected")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error)) { Text("رد آگهی",fontSize=11.sp) }
+                    if(!isAdmin) {
+                        BlankState("دسترسی مدیر برای این حساب فعال نیست.","بررسی دوباره دسترسی"){checkAdminAccess()}
+                    } else if(adminLoading) {
+                        PremiumLoadingState("در حال دریافت اطلاعات مدیریت…",Modifier.fillMaxSize())
+                    } else {
+                        val q=normalizeSearch(adminQuery)
+                        val filteredAdminAds=adminPendingAds.filter { q.isBlank() || normalizeSearch(it.title+" "+it.category+" "+it.area+" "+it.seller+" "+it.description).contains(q) }
+                        val filteredAdminReports=adminReports.filter { q.isBlank() || normalizeSearch(it.title+" "+it.category+" "+it.reason+" "+it.description+" "+it.adId).contains(q) }
+                        LazyColumn(contentPadding=PaddingValues(bottom=22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            item {
+                                Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                                    Text("نمای کلی",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
+                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        listOf(Triple("آگهی‌های منتظر",adminPendingAds.size,Icons.Default.Article),Triple("گزارش‌های باز",adminReports.size,Icons.Default.Report)).forEach { stat ->
+                                            Surface(Modifier.weight(1f),shape=RoundedCornerShape(16.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                                                Column(Modifier.padding(13.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                                    Icon(stat.third,null,tint=GoldPrimary,modifier=Modifier.size(20.dp))
+                                                    Text(stat.second.toString(),fontSize=23.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                                                    Text(stat.first,fontSize=10.sp,color=Ink)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value=adminQuery,onValueChange={adminQuery=it},
+                                        modifier=Modifier.fillMaxWidth(),singleLine=true,
+                                        placeholder={Text("جست‌وجو در آگهی‌ها و گزارش‌ها…",fontSize=12.sp)},
+                                        leadingIcon={Icon(Icons.Default.Search,null,tint=GoldPrimary)},
+                                        trailingIcon={if(adminQuery.isNotBlank()) IconButton(onClick={adminQuery=""}){Icon(Icons.Default.Close,"پاک‌کردن",tint=Ink)}},
+                                        shape=RoundedCornerShape(14.dp),
+                                        colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,unfocusedBorderColor=BorderGold,focusedTextColor=Dark,unfocusedTextColor=Dark)
+                                    )
+                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        listOf("آگهی‌ها" to adminPendingAds.size,"گزارش‌ها" to adminReports.size).forEach { (label,count) ->
+                                            Surface(Modifier.weight(1f).clickable { adminSection=label },shape=RoundedCornerShape(13.dp),color=if(adminSection==label)Mint else SurfaceRaised,border=BorderStroke(1.dp,if(adminSection==label)GoldPrimary else BorderGold)) {
+                                                Row(Modifier.padding(horizontal=11.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                                    Text(label,fontSize=12.sp,fontWeight=FontWeight.Bold,color=if(adminSection==label)GoldLight else Ink)
+                                                    Spacer(Modifier.weight(1f))
+                                                    Text(count.toString(),fontSize=12.sp,fontWeight=FontWeight.ExtraBold,color=if(adminSection==label)GoldLight else Ink)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Text(if(adminSection=="آگهی‌ها")"صف بررسی و انتشار آگهی‌ها" else "مرکز رسیدگی به گزارش تخلفات",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Dark)
+                                }
+                            }
+                            if(adminSection=="آگهی‌ها") {
+                                if(filteredAdminAds.isEmpty()) item { BlankState(if(adminQuery.isBlank())"آگهی در انتظار بررسی وجود ندارد." else "نتیجه‌ای برای جست‌وجو پیدا نشد.","پاک‌کردن جست‌وجو"){adminQuery=""} }
+                                items(filteredAdminAds,key={it.id}) { ad ->
+                                    Surface(Modifier.padding(horizontal=13.dp),shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                                        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                                Text(ad.title,Modifier.weight(1f),fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
+                                                Surface(shape=RoundedCornerShape(20.dp),color=Mint){Text("در انتظار بررسی",Modifier.padding(horizontal=8.dp,vertical=4.dp),fontSize=9.sp,color=GoldLight)}
+                                            }
+                                            Text(ad.category+"  ·  "+ad.area,fontSize=11.sp,color=GoldLight)
+                                            Text(ad.price,fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                                            if(ad.description.isNotBlank()) Text(ad.description,fontSize=11.sp,color=Ink,maxLines=5,overflow=TextOverflow.Ellipsis)
+                                            Divider(color=BorderGold)
+                                            Text("آگهی‌دهنده: "+ad.seller,fontSize=10.sp,color=Ink)
+                                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick={resolveAdminAd(ad,"approved")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color(0xFF080808))) { Text(if(adminActionId==ad.id)"در حال ثبت…" else "تأیید و انتشار",fontSize=11.sp) }
+                                                OutlinedButton(onClick={resolveAdminAd(ad,"rejected")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error)) { Text("رد آگهی",fontSize=11.sp) }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                if(filteredAdminReports.isEmpty()) item { BlankState(if(adminQuery.isBlank())"گزارش باز برای رسیدگی وجود ندارد." else "نتیجه‌ای برای جست‌وجو پیدا نشد.","پاک‌کردن جست‌وجو"){adminQuery=""} }
+                                items(filteredAdminReports,key={it.id}) { report ->
+                                    Surface(Modifier.padding(horizontal=13.dp),shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                                        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            Text(report.title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
+                                            Text(report.category+"  ·  "+report.reason,fontSize=11.sp,color=GoldLight)
+                                            if(report.description.isNotBlank()) Text(report.description,fontSize=11.sp,color=Ink)
+                                            Text("شناسه آگهی: "+report.adId,fontSize=9.sp,color=Color(0xFF8B806B))
+                                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick={resolveAdminReport(report,"reviewed")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color(0xFF080808))) { Text(if(adminActionId==report.id)"در حال ثبت…" else "ثبت رسیدگی",fontSize=11.sp) }
+                                                OutlinedButton(onClick={resolveAdminReport(report,"dismissed")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error)) { Text("بستن گزارش",fontSize=11.sp) }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                        else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                            items(adminReports,key={it.id}) { report ->
-                                Surface(shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
-                                    Column(Modifier.fillMaxWidth().padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                                        Text(report.title,fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
-                                        Text(report.category+" · "+report.reason,fontSize=11.sp,color=GoldLight)
-                                        if(report.description.isNotBlank()) Text(report.description,fontSize=11.sp,color=Ink)
-                                        Text("شناسه آگهی: "+report.adId,fontSize=9.sp,color=Color(0xFFAAA28F))
-                                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                            Button(onClick={resolveAdminReport(report,"reviewed")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color(0xFF080808))) { Text(if(adminActionId==report.id)"در حال ثبت…" else "ثبت رسیدگی",fontSize=11.sp) }
-                                            OutlinedButton(onClick={resolveAdminReport(report,"dismissed")},enabled=adminActionId.isBlank(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(11.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error)) { Text("بستن گزارش",fontSize=11.sp) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
+                    if(adminError.isNotBlank()) Text(adminError,Modifier.fillMaxWidth().padding(12.dp),color=MaterialTheme.colorScheme.error,fontSize=11.sp)
                 }
                 tab == "اطلاعات" -> Column(Modifier.fillMaxSize().background(Pale).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
