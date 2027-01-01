@@ -751,8 +751,11 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         pool.execute {
             try {
                 val result = resolveAdImages(context,readAds(api(context,"/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,details,contact_consent,source,source_sync_managed,status,owner_id,image_paths&status=eq.approved&order=created_at.desc,id.desc&limit=200")))
-                val accurateCount=runCatching { countApprovedAds(context) }.getOrNull()
-                (context as ComponentActivity).runOnUiThread { ads = result; totalAdsCount=accurateCount ?: maxOf(totalAdsCount,result.size); loading = false; initialLoadComplete = true }
+                (context as ComponentActivity).runOnUiThread { ads = result; totalAdsCount=maxOf(totalAdsCount,result.size); loading = false; initialLoadComplete = true }
+                pool.execute {
+                    val accurateCount=runCatching { countApprovedAds(context) }.getOrNull()
+                    if(accurateCount!=null) (context as ComponentActivity).runOnUiThread { totalAdsCount=accurateCount }
+                }
             } catch (e:Exception) {
                 (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false; initialLoadComplete = true }
             }
@@ -1218,7 +1221,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }
             when {
                 !hasValidatedInternet -> OfflineConnectionScreen(onRetry={refreshConnection()})
-                (!splashMinElapsed || !initialLoadComplete) && tab == "خانه" && detail == null -> LuxurySplashScreen()
+                !splashMinElapsed && tab == "خانه" && detail == null -> LuxurySplashScreen()
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, {
