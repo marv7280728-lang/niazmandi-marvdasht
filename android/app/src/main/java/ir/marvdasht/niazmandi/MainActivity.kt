@@ -439,6 +439,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var postCategory by remember { mutableStateOf("املاک") }
     var postOpenedAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf(if(context.getSharedPreferences("native_account",0).getBoolean("recovery_pending",false)) "حساب" else "خانه") }
+    var infoPage by remember { mutableStateOf("درباره ما") }
     var detail by remember { mutableStateOf<Ad?>(null) }
     var soldConfirmation by remember { mutableStateOf<Ad?>(null) }
     var deleteConfirmation by remember { mutableStateOf<Ad?>(null) }
@@ -1178,6 +1179,17 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     }
                     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                            Text("اطلاعات و راهنما",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
+                            listOf("درباره ما","تماس با ما","قوانین استفاده","حریم خصوصی","راهنمای معامله امن").forEach { page ->
+                                Row(Modifier.fillMaxWidth().clickable { infoPage=page;tab="اطلاعات" }.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    Text(page,Modifier.weight(1f),fontSize=12.sp,color=Ink)
+                                    Text("‹",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=22.sp)
+                                }
+                            }
+                        }
+                    }
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                             Text("ورود سریع و امن",fontSize=14.sp,fontWeight=FontWeight.Bold,color=Dark)
                             Text(if (biometricEnabled) "ورود با اثر انگشت روی این دستگاه فعال است." else "برای ورود سریع در دفعات بعد، اثر انگشت را فعال کن.",fontSize=11.sp,color=Color(0xFFAAA28F))
                             OutlinedButton(
@@ -1202,6 +1214,29 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     }
                     Spacer(Modifier.weight(1f))
                     OutlinedButton(onClick={context.getSharedPreferences("native_account",0).edit().clear().apply();session=null},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("خروج از حساب")}
+                }
+                tab == "اطلاعات" -> Column(Modifier.fillMaxSize().background(Pale).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        IconButton(onClick={tab="حساب"}) { Icon(Icons.Default.ArrowBack,"بازگشت",tint=GoldPrimary) }
+                        Text(infoPage,fontSize=20.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                    }
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                        Column(Modifier.padding(17.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+                            Text(infoPage,fontSize=16.sp,fontWeight=FontWeight.Bold,color=Dark)
+                            Text(when(infoPage) {
+                                "درباره ما" -> "نیازمندی‌های مرودشت، بستری محلی برای خرید و فروش، معرفی خدمات، فرصت‌های شغلی و آگهی‌های شهر مرودشت و مناطق اطراف است. هدف ما فراهم‌کردن فضایی ساده، سریع و قابل‌اعتماد برای ارتباط مستقیم همشهریان است."
+                                "تماس با ما" -> "برای ارتباط، پیشنهاد یا گزارش مشکل می‌توانید از کانال رسمی نیازمندی‌های مرودشت در تلگرام استفاده کنید. لطفاً اطلاعات حساس حساب یا رمز عبور خود را برای هیچ‌کس ارسال نکنید."
+                                "قوانین استفاده" -> "ثبت آگهی باید با اطلاعات درست و واقعی انجام شود. انتشار محتوای غیرقانونی، گمراه‌کننده، تکراری، ناقض حقوق دیگران یا حاوی اطلاعات تماس بدون اجازه صاحب آن مجاز نیست. آگهی‌ها ممکن است برای بررسی و رعایت قوانین پلتفرم محدود یا رد شوند. مسئولیت صحت اطلاعات و انجام معامله بر عهده طرفین است."
+                                "حریم خصوصی" -> "اطلاعات حساب برای ورود و ارائه امکانات برنامه استفاده می‌شود. شماره تماس فقط مطابق انتخاب و رضایت ثبت‌شده صاحب آگهی نمایش عمومی داده می‌شود. از ارسال رمز عبور، کد یک‌بارمصرف و اطلاعات بانکی در پیام‌ها خودداری کنید. داده‌های حساب و آگهی مطابق سیاست‌های دسترسی سامانه نگهداری و پردازش می‌شوند."
+                                else -> "پیش از پرداخت یا بیعانه، کالا، مدارک و هویت طرف معامله را حضوری بررسی کنید. از پرداخت وجه پیش از مشاهده و اطمینان خودداری کنید. رمز یک‌بارمصرف، اطلاعات کارت و رمزهای بانکی را در اختیار دیگران قرار ندهید. در صورت مشاهده آگهی مشکوک از گزینه گزارش استفاده کنید."
+                            },fontSize=13.sp,color=Ink,lineHeight=25.sp)
+                            if(infoPage=="تماس با ما") {
+                                Button(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/MarvdashtADS")))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color.Black)) {
+                                    Text("ورود به کانال رسمی تلگرام",fontWeight=FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                 }
                 tab == "ثبت آگهی" && session == null -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Pale,SurfaceBlack,Color(0xFF241A0A)))).padding(22.dp),contentAlignment=Alignment.Center) {
                     Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(15.dp),modifier=Modifier.fillMaxWidth()) {
