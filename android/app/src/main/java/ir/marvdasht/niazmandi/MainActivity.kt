@@ -592,7 +592,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         else { unreadMessageCount=0;incomingMessageAlert=false }
     }
     fun loadConversations(silent:Boolean=false) {
-        if(!silent) incomingMessageAlert=false
+        if(!silent) { incomingMessageAlert=false;loadUnreadMessageCount() }
         val current=session
         if(current==null){tab="حساب";return}
         if(!silent){chatBusy=true;chatError=""}
