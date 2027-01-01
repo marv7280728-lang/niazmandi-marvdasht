@@ -1,1 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t d"><title id="t">نشان نیازمندی‌های مرودشت</title><desc id="d">دروازه ملل تخت جمشید با گاوهای بالدار نگهبان و ستون‌های هخامنشی</desc><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0d8061"/><stop offset="1" stop-color="#063e34"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe7a0"/><stop offset=".55" stop-color="#d9a94f"/><stop offset="1" stop-color="#9a6925"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#bg)"/><path d="M82 392V165L256 58l174 107v227" fill="none" stroke="url(#gold)" stroke-width="18" stroke-linejoin="round"/><path d="M115 172h282M125 155h262M75 395h362" stroke="url(#gold)" stroke-width="14"/><g fill="#f4d28a"><path d="M130 184h252v20H130z"/><path d="M151 205h210l-14 22H165z"/><path d="M174 230h31v138h-31zM241 230h31v138h-31zM308 230h31v138h-31z"/><path d="M153 368h206v19H153zM125 389h262v19H125z"/></g><g fill="#d9aa58"><path d="M126 173c-9-29-35-42-63-38 14-14 18-31 10-48 34 7 55 27 67 57l22-19 22 10-15 40z"/><path d="M386 173c9-29 35-42 63-38-14-14-18-31-10-48-34 7-55 27-67 57l-22-19-22 10 15 40z"/></g><path d="M66 431h380" stroke="#f7e2ac" stroke-width="9" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t d"><title id="t">سکه طلایی هخامنشی نیازمندی‌های مرودشت</title><desc id="d">سکه داریـک هخامنشی با نقش برجسته کماندار شاهی و حاشیه فلزی طلایی</desc><defs>
+<radialGradient id="coinFace" cx="34%" cy="25%" r="78%"><stop offset="0" stop-color="#fff5c8"/><stop offset=".18" stop-color="#f9df86"/><stop offset=".42" stop-color="#dba63c"/><stop offset=".68" stop-color="#a96d18"/><stop offset=".86" stop-color="#e6b94f"/><stop offset="1" stop-color="#70400d"/></radialGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4b7"/><stop offset=".22" stop-color="#dca83d"/><stop offset=".48" stop-color="#87500f"/><stop offset=".72" stop-color="#f5d16b"/><stop offset="1" stop-color="#6f400b"/></linearGradient>
+<linearGradient id="relief" x1=".15" y1="0" x2=".85" y2="1"><stop stop-color="#fff0a8"/><stop offset=".32" stop-color="#d9a33b"/><stop offset=".62" stop-color="#7c470c"/><stop offset=".82" stop-color="#f5d36e"/><stop offset="1" stop-color="#9a5b10"/></linearGradient>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter>
+<filter id="emboss" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="2" result="blur"/><feOffset in="blur" dx="2" dy="4" result="offset"/><feComposite in="SourceGraphic" in2="offset" operator="over"/></filter>
+</defs><defs><linearGradient id="field" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#14251d"/><stop offset=".52" stop-color="#07110d"/><stop offset="1" stop-color="#1b3025"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#field)"/><circle cx="256" cy="256" r="249" fill="none" stroke="#d5a340" stroke-width="2" opacity=".3"/><g>
+<circle cx="256" cy="270" r="238" fill="#000" opacity=".42" filter="url(#shadow)"/>
+<circle cx="256" cy="256" r="239" fill="#3f2308"/>
+<circle cx="256" cy="256" r="234" fill="url(#rim)" stroke="#ffe9a0" stroke-width="5"/>
+<circle cx="256" cy="256" r="218" fill="url(#coinFace)" stroke="#80500f" stroke-width="5"/>
+<circle cx="256" cy="256" r="201" fill="none" stroke="#fff0ac" stroke-width="3" opacity=".8"/>
+<circle cx="256" cy="256" r="190" fill="none" stroke="#81500f" stroke-width="5" opacity=".8"/>
+<circle cx="256" cy="256" r="179" fill="url(#coinFace)" stroke="#f8dc88" stroke-width="2"/>
+<g fill="#81500f" opacity=".9">
+<circle cx="467.0" cy="256.0" r="4.2"/><circle cx="463.8" cy="292.6" r="4.2"/><circle cx="454.3" cy="328.2" r="4.2"/><circle cx="438.7" cy="361.5" r="4.2"/><circle cx="417.6" cy="391.6" r="4.2"/><circle cx="391.6" cy="417.6" r="4.2"/><circle cx="361.5" cy="438.7" r="4.2"/><circle cx="328.2" cy="454.3" r="4.2"/><circle cx="292.6" cy="463.8" r="4.2"/><circle cx="256.0" cy="467.0" r="4.2"/><circle cx="219.4" cy="463.8" r="4.2"/><circle cx="183.8" cy="454.3" r="4.2"/><circle cx="150.5" cy="438.7" r="4.2"/><circle cx="120.4" cy="417.6" r="4.2"/><circle cx="94.4" cy="391.6" r="4.2"/><circle cx="73.3" cy="361.5" r="4.2"/><circle cx="57.7" cy="328.2" r="4.2"/><circle cx="48.2" cy="292.6" r="4.2"/><circle cx="45.0" cy="256.0" r="4.2"/><circle cx="48.2" cy="219.4" r="4.2"/><circle cx="57.7" cy="183.8" r="4.2"/><circle cx="73.3" cy="150.5" r="4.2"/><circle cx="94.4" cy="120.4" r="4.2"/><circle cx="120.4" cy="94.4" r="4.2"/><circle cx="150.5" cy="73.3" r="4.2"/><circle cx="183.8" cy="57.7" r="4.2"/><circle cx="219.4" cy="48.2" r="4.2"/><circle cx="256.0" cy="45.0" r="4.2"/><circle cx="292.6" cy="48.2" r="4.2"/><circle cx="328.2" cy="57.7" r="4.2"/><circle cx="361.5" cy="73.3" r="4.2"/><circle cx="391.6" cy="94.4" r="4.2"/><circle cx="417.6" cy="120.4" r="4.2"/><circle cx="438.7" cy="150.5" r="4.2"/><circle cx="454.3" cy="183.8" r="4.2"/><circle cx="463.8" cy="219.4" r="4.2"/>
+</g>
+<g fill="none" stroke="#fff0ad" stroke-width="3" opacity=".62"><path d="M91 161A210 210 0 0 1 212 52"/><path d="M300 47A211 211 0 0 1 429 162"/></g>
+<g filter="url(#emboss)" fill="#70400d" stroke="#70400d" stroke-linejoin="round" stroke-linecap="round">
+<!-- Royal archer profile and bow -->
+<path d="M150 143C88 193 86 303 154 365" fill="none" stroke-width="15"/>
+<path d="M151 144C130 218 130 292 154 365" fill="none" stroke="#f7d979" stroke-width="5"/>
+<path d="M138 219H353L334 205V233L353 219H138L119 207V231Z" stroke="none"/>
+<path d="M277 139c-24 0-40 17-40 39 0 19 14 33 34 35 22-1 39-18 39-39 0-20-13-35-33-35Z" stroke="none"/>
+<path d="M241 158l-3-29 19 14 15-27 14 28 22-13-5 36Z" stroke="none"/>
+<path d="M252 211c-28 13-40 42-36 76l27 35 57-10 23-61-17-39Z" stroke="none"/>
+<path d="M253 228c-39-5-67 4-97 23l-8-16c33-25 69-35 112-29Z" stroke="none"/>
+<path d="M299 225c34-10 59 1 77 28l-17 17c-18-16-35-18-58-8Z" stroke="none"/>
+<path d="M245 306c-23 27-47 43-76 44l-24-16-15 18c22 31 62 35 97 14l43-36Z" stroke="none"/>
+<path d="M287 305c24 28 52 42 79 34l23-22 18 16c-19 35-57 48-96 30l-47-31Z" stroke="none"/>
+<path d="M143 334l-30-4-12 17 31 17 22-17Z" stroke="none"/>
+<path d="M384 317l28-13 16 15-26 25-22-10Z" stroke="none"/>
+<path d="M320 199l27-15 39 62-24 14Z" stroke="none"/>
+<path d="M334 184l26-53 8 5-20 59Z" stroke="none"/>
+</g>
+<g fill="#fff0a6" opacity=".88"><path d="M267 146l18-3 8 6-20 6Z"/><path d="M173 225l27-10 6 6-29 12Z"/><path d="M238 319l18 8-7 8-19-9Z"/></g>
+<circle cx="256" cy="256" r="238" fill="none" stroke="#fff2b8" stroke-width="2" opacity=".55"/>
+</g></svg>
