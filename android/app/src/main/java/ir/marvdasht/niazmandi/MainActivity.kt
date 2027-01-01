@@ -1763,7 +1763,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(if(tab=="علاقه‌مندی")"آگهی‌های ذخیره‌شده" else "تازه‌های مرودشت",fontSize=19.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
-                                    Text(if(query.isBlank())"چیزهای تازه‌ای برای کشف کردن" else "نتایج جست‌وجوی «$query»",fontSize=11.sp,color=Color(0xFFAAA28F))
+                                    Text(if(tab=="علاقه‌مندی") { if(favoritesSyncing)"در حال همگام‌سازی…" else if(favoritesSyncError.isNotBlank())favoritesSyncError else if(session==null)"ذخیره‌شده روی این دستگاه" else if(hasValidatedInternet)"همگام با حساب کاربری" else "ذخیره محلی؛ همگام‌سازی پس از اتصال" } else if(query.isBlank())"چیزهای تازه‌ای برای کشف کردن" else "نتایج جست‌وجوی «$query»",fontSize=11.sp,color=Color(0xFFAAA28F))
                                 }
                                 Surface(color=Mint,shape=RoundedCornerShape(30.dp)) {
                                     Text(visible.size.toString()+" آگهی",Modifier.padding(horizontal=12.dp,vertical=7.dp),style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=11.sp,fontWeight=FontWeight.Bold)
