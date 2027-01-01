@@ -578,7 +578,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         if(!silent){chatBusy=true;chatError=""}
         pool.execute {
             try {
-                val raw=api(context,"/rest/v1/ad_conversations?select=id,ad_id,buyer_id,seller_id,ads(title)&or=(buyer_id.eq."+Uri.encode(current.userId)+",seller_id.eq."+Uri.encode(current.userId)+")&order=last_message_at.desc&limit=50",token=current.access)
+                val raw=api(context,"/rest/v1/ad_conversations?select=id,ad_id,buyer_id,seller_id,ads(title)&or=(buyer_id.eq."+Uri.encode(current.userId)+",seller_id.eq."+Uri.encode(current.userId)+")&order=last_message_at.desc&limit=50",token=saved(context)?.access ?: current.access)
                 val arr=JSONArray(raw)
                 val result=(0 until arr.length()).map{i->
                     val o=arr.getJSONObject(i);val ad=o.optJSONObject("ads")
@@ -593,10 +593,10 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         if(!silent){selectedConversation=conversation;chatBusy=true;chatError="";messages=emptyList();tab="گفتگو"}
         pool.execute {
             try {
-                val raw=api(context,"/rest/v1/ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+Uri.encode(conversation.id)+"&order=created_at.asc&limit=200",token=session?.access)
+                val raw=api(context,"/rest/v1/ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+Uri.encode(conversation.id)+"&order=created_at.asc&limit=200",token=saved(context)?.access ?: session?.access)
                 val arr=JSONArray(raw)
                 val result=(0 until arr.length()).map{i->val o=arr.getJSONObject(i);ChatMessage(o.optString("id"),o.optString("sender_id"),o.optString("body"),o.optString("created_at"),o.optString("read_at"))}
-                try{api(context,"/rest/v1/rpc/mark_ad_messages_read","POST",JSONObject().put("p_conversation_id",conversation.id).toString(),session?.access)}catch(_:Exception){}
+                try{api(context,"/rest/v1/rpc/mark_ad_messages_read","POST",JSONObject().put("p_conversation_id",conversation.id).toString(),saved(context)?.access ?: session?.access)}catch(_:Exception){}
                 (context as ComponentActivity).runOnUiThread{messages=result;if(!silent)chatBusy=false}
             }catch(e:Exception){(context as ComponentActivity).runOnUiThread{if(!silent){chatError=e.message ?: "دریافت پیام‌ها ناموفق بود";chatBusy=false}}}
         }
@@ -608,7 +608,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         chatBusy=true
         pool.execute {
             try {
-                val raw=api(context,"/rest/v1/rpc/open_ad_conversation","POST",JSONObject().put("p_ad_id",ad.id).toString(),current.access)
+                val raw=api(context,"/rest/v1/rpc/open_ad_conversation","POST",JSONObject().put("p_ad_id",ad.id).toString(),saved(context)?.access ?: current.access)
                 val id=raw.trim().trim('"')
                 val conversation=Conversation(id,ad.id,ad.title,ad.seller.ifBlank{"آگهی‌دهنده"})
                 (context as ComponentActivity).runOnUiThread{detail=null;chatBusy=false;loadMessages(conversation)}
@@ -621,7 +621,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         chatBusy=true;chatError=""
         pool.execute {
             try {
-                api(context,"/rest/v1/rpc/send_ad_message","POST",JSONObject().put("p_conversation_id",conversation.id).put("p_body",body.take(2000)).toString(),current.access)
+                api(context,"/rest/v1/rpc/send_ad_message","POST",JSONObject().put("p_conversation_id",conversation.id).put("p_body",body.take(2000)).toString(),saved(context)?.access ?: current.access)
                 (context as ComponentActivity).runOnUiThread{chatBody="";chatBusy=false;loadMessages(conversation,true)}
             }catch(e:Exception){(context as ComponentActivity).runOnUiThread{chatError=e.message ?: "ارسال پیام ناموفق بود";chatBusy=false}}
         }
@@ -640,7 +640,11 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             accessTokenProvider={
                 val token=saved(context)?.access?.takeIf{it.isNotBlank()} ?: current.access
                 runCatching { api(context,"/rest/v1/ad_conversations?select=id&limit=1",token=token) }
-                saved(context)?.access?.takeIf{it.isNotBlank()} ?: token
+                val latest=saved(context)?.takeIf{it.access.isNotBlank()} ?: current
+                (context as ComponentActivity).runOnUiThread {
+                    if(session?.userId==latest.userId && session?.access!=latest.access) session=latest
+                }
+                latest.access
             },
             userId=current.userId,
             conversationId=activeConversation,
