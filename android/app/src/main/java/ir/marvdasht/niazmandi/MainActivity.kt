@@ -68,6 +68,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.draw.clip
@@ -84,6 +86,8 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.layout.ContentScale
@@ -453,7 +457,7 @@ private fun saved(context:Context):Session? {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
-    val pool = remember { Executors.newFixedThreadPool(4) }
+    val pool = remember { Executors.newFixedThreadPool(6) }
     val connectivityManager = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
     fun hasValidatedConnection():Boolean {
         val network=connectivityManager.activeNetwork ?: return false
@@ -777,7 +781,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     LaunchedEffect(hasValidatedInternet) {
         if(hasValidatedInternet && (!initialLoadComplete || error.isNotBlank())) load()
     }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(850); splashMinElapsed = true }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(2000); splashMinElapsed = true }
     fun loadUnreadMessageCount() {
         val current=session
         if(current==null){unreadMessageCount=0;incomingMessageAlert=false;return}
@@ -1152,19 +1156,21 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     val normalizedQuery=normalizeSearch(query)
     val minValue=parseToman(minPrice)
     val maxValue=parseToman(maxPrice)
-    val visible = sourceAds.filter { a ->
-        val searchable=normalizeSearch(a.title + " " + a.description + " " + a.area + " " + a.details)
-        val adPrice=parseToman(a.price)
-        (category == "همه" || a.category == category) &&
-        (normalizedQuery.isBlank() || searchable.contains(normalizedQuery)) &&
-        (tab != "علاقه‌مندی" || favorites.contains(a.id)) &&
-        (minValue == null || (adPrice != null && adPrice >= minValue)) &&
-        (maxValue == null || (adPrice != null && adPrice <= maxValue))
-    }.let { filtered ->
-        when(sortOrder) {
-            "ارزان‌ترین" -> filtered.sortedBy { parseToman(it.price) ?: Long.MAX_VALUE }
-            "گران‌ترین" -> filtered.sortedByDescending { parseToman(it.price) ?: Long.MIN_VALUE }
-            else -> filtered
+    val visible = remember(sourceAds, category, normalizedQuery, minValue, maxValue, favorites, tab, sortOrder) {
+        sourceAds.filter { a ->
+            val searchable=normalizeSearch(a.title + " " + a.description + " " + a.area + " " + a.details)
+            val adPrice=parseToman(a.price)
+            (category == "همه" || a.category == category) &&
+            (normalizedQuery.isBlank() || searchable.contains(normalizedQuery)) &&
+            (tab != "علاقه‌مندی" || favorites.contains(a.id)) &&
+            (minValue == null || (adPrice != null && adPrice >= minValue)) &&
+            (maxValue == null || (adPrice != null && adPrice <= maxValue))
+        }.let { filtered ->
+            when(sortOrder) {
+                "ارزان‌ترین" -> filtered.sortedBy { parseToman(it.price) ?: Long.MAX_VALUE }
+                "گران‌ترین" -> filtered.sortedByDescending { parseToman(it.price) ?: Long.MIN_VALUE }
+                else -> filtered
+            }
         }
     }
 
@@ -1878,7 +1884,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     PullToRefreshBox(
                         isRefreshing=loading,
                         onRefresh={load()},
-                        modifier=Modifier.fillMaxSize().padding(padding)
+                        modifier=Modifier.fillMaxSize().padding(padding),
+                        indicator={ state, refreshing -> LightningRefreshIndicator(state,refreshing) }
                     ) {
                     LazyColumn(
                         Modifier.fillMaxSize(),
@@ -2040,20 +2047,59 @@ private fun OfflineConnectionScreen(onRetry:()->Unit) {
 @Composable
 private fun TransparentMarvdashtLogo(modifier:Modifier=Modifier) {
     val context=LocalContext.current
-    val bitmap=remember(context) {
-        BitmapFactory.decodeResource(context.resources,R.drawable.marvdasht_logo)?.copy(Bitmap.Config.ARGB_8888,true)?.apply {
-            for(y in 0 until height) for(x in 0 until width) {
-                val pixel=getPixel(x,y)
-                val red=android.graphics.Color.red(pixel)
-                val green=android.graphics.Color.green(pixel)
-                val blue=android.graphics.Color.blue(pixel)
-                val luminance=(red*.2126+green*.7152+blue*.0722).toInt()
-                val alpha=when { luminance<=12 -> 0; luminance>=66 -> 255; else -> ((luminance-12)*255/54).coerceIn(0,255) }
-                setPixel(x,y,android.graphics.Color.argb(alpha,red,green,blue))
+    val bitmap by produceState<Bitmap?>(initialValue=null,key1=context) {
+        value=withContext(Dispatchers.Default) {
+            BitmapFactory.decodeResource(context.resources,R.drawable.marvdasht_logo)?.copy(Bitmap.Config.ARGB_8888,true)?.apply {
+                for(y in 0 until height) for(x in 0 until width) {
+                    val pixel=getPixel(x,y)
+                    val red=android.graphics.Color.red(pixel)
+                    val green=android.graphics.Color.green(pixel)
+                    val blue=android.graphics.Color.blue(pixel)
+                    val luminance=(red*.2126+green*.7152+blue*.0722).toInt()
+                    val alpha=when { luminance<=12 -> 0; luminance>=66 -> 255; else -> ((luminance-12)*255/54).coerceIn(0,255) }
+                    setPixel(x,y,android.graphics.Color.argb(alpha,red,green,blue))
+                }
             }
         }
     }
-    if(bitmap!=null) Image(bitmap=bitmap.asImageBitmap(),contentDescription="نشان طلایی نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,modifier=modifier)
+    if(bitmap!=null) Image(bitmap=bitmap!!.asImageBitmap(),contentDescription="نشان طلایی نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,modifier=modifier)
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.LightningRefreshIndicator(
+    state:androidx.compose.material3.pulltorefresh.PullToRefreshState,
+    isRefreshing:Boolean
+) {
+    val distance=state.distanceFraction.coerceIn(0f,1f)
+    val active=isRefreshing || distance>.015f
+    val pulse by animateFloatAsState(
+        targetValue=if(isRefreshing)1f else (.72f+.28f*distance),
+        animationSpec=tween(180),
+        label="lightningRefreshPulse"
+    )
+    if(active) {
+        Box(
+            Modifier.align(Alignment.TopCenter).padding(top=9.dp).size(43.dp)
+                .shadow(10.dp,CircleShape)
+                .background(Color(0xFF171108),CircleShape)
+                .border(1.dp,GoldMetal,CircleShape),
+            contentAlignment=Alignment.Center
+        ) {
+            Canvas(Modifier.size(23.dp).graphicsLayer { scaleX=pulse;scaleY=pulse }) {
+                val bolt=Path().apply {
+                    moveTo(size.width*.59f,size.height*.03f)
+                    lineTo(size.width*.24f,size.height*.56f)
+                    lineTo(size.width*.48f,size.height*.56f)
+                    lineTo(size.width*.39f,size.height*.97f)
+                    lineTo(size.width*.78f,size.height*.37f)
+                    lineTo(size.width*.54f,size.height*.37f)
+                    close()
+                }
+                drawPath(bolt,GoldMetal)
+                drawPath(bolt,GoldLight.copy(alpha=.82f),style=Stroke(width=1.dp.toPx()))
+            }
+        }
+    }
 }
 
 @Composable
@@ -2134,10 +2180,7 @@ private fun LuxurySplashScreen() {
             verticalArrangement=Arrangement.Center
         ) {
             Box(Modifier.size(280.dp),contentAlignment=Alignment.Center) {
-                Image(
-                    painter = painterResource(id = R.drawable.marvdasht_logo),
-                    contentDescription = "نشان طلایی نیازمندی‌های مرودشت",
-                    contentScale = ContentScale.Fit,
+                TransparentMarvdashtLogo(
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         scaleX = pulse
                         scaleY = pulse
