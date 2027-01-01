@@ -636,7 +636,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         }
     }
     LaunchedEffect(session?.userId,hasValidatedInternet) {
-        if(session!=null && hasValidatedInternet) { syncFavorites();checkAdminAccess() }
+        if(session!=null && hasValidatedInternet) syncFavorites()
     }
     LaunchedEffect(tab,session?.userId,hasValidatedInternet) {
         if(tab=="علاقه‌مندی" && session!=null && hasValidatedInternet) syncFavorites()
@@ -831,9 +831,11 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }
         }
     }
-    LaunchedEffect(session?.userId) {
-        if(session!=null) loadUnreadMessageCount()
-        else { unreadMessageCount=0;incomingMessageAlert=false;isAdmin=false }
+    LaunchedEffect(session?.userId,hasValidatedInternet) {
+        if(session!=null) {
+            loadUnreadMessageCount()
+            if(hasValidatedInternet) checkAdminAccess()
+        } else { unreadMessageCount=0;incomingMessageAlert=false;isAdmin=false }
     }
     fun loadConversations(silent:Boolean=false) {
         if(!silent) { incomingMessageAlert=false;incomingMessageAlertConversationId="";loadUnreadMessageCount() }
