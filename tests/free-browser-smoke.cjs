@@ -33,11 +33,14 @@ assert(adFormSource.includes("async function loadAccountStats()") &&
   adFormSource.includes("&offset=\"+offset") &&
   !adFormSource.includes('&owner_id=eq."+encodeURIComponent(uid)+"&limit=500'),
   "Account dashboard statistics must page through every owned ad instead of silently truncating at 500.");
-assert(adFormSource.includes("const APPROVED_AD_PAGE_SIZE=500;") &&
-  adFormSource.includes('&offset="+offset') &&
-  !adFormSource.includes('"Range":offset') &&
-  adFormSource.includes("const rows=await fetchAllApprovedAds();"),
-  "Marketplace must load all approved ads in bounded, ordered pages rather than stopping at the first 1000 rows.");
+assert(adFormSource.includes("const APPROVED_AD_PAGE_SIZE=60;") &&
+  adFormSource.includes("async function fetchApprovedAdsPage(offset=0)") &&
+  adFormSource.includes("async function loadRemainingApprovedAds(offset)") &&
+  adFormSource.includes("const firstPage=await fetchApprovedAdsPage(0)") &&
+  adFormSource.includes("nm_ads_cache_v1") &&
+  adFormSource.includes("privateImageLoadObserver") &&
+  adFormSource.includes('&offset="+offset'),
+  "Marketplace must render a cached first batch, progressively fetch older approved ads in ordered pages, and defer private image signing until cards approach the viewport.");
 assert(!/status=eq\\.approved&order=created_at\\.desc&limit=1000/.test(adFormSource),
   "The old single-page 1000-ad cap must not return.");
 assert(adminAdvancedSource.includes("function stopPolling()") &&
