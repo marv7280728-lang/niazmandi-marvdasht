@@ -2085,9 +2085,9 @@ private fun androidx.compose.foundation.layout.BoxScope.LightningRefreshIndicato
     )
     if(active) {
         Box(
-            Modifier.align(Alignment.TopCenter).padding(top=7.dp).size(49.dp)
-                .shadow(10.dp,CircleShape)
-                .background(Color(0xFF171108),CircleShape)
+            Modifier.align(Alignment.Center).size(76.dp)
+                .shadow(18.dp,CircleShape)
+                .background(Color(0xE8171108),CircleShape)
                 .border(1.dp,GoldMetal,CircleShape),
             contentAlignment=Alignment.Center
         ) {
@@ -2095,7 +2095,7 @@ private fun androidx.compose.foundation.layout.BoxScope.LightningRefreshIndicato
                 painter=painterResource(R.drawable.ribbon_logo),
                 contentDescription="نشان طلایی برنامه هنگام تازه‌سازی آگهی‌ها",
                 contentScale=ContentScale.Fit,
-                modifier=Modifier.size(31.dp).graphicsLayer {
+                modifier=Modifier.size(47.dp).graphicsLayer {
                     scaleX=pulse
                     scaleY=pulse
                     rotationZ=wobble*(if(isRefreshing)1f else distance)
