@@ -196,6 +196,20 @@ async function resolvePrivateImage(path){
  })().finally(()=>privateImageRequests.delete(path));
  privateImageRequests.set(path,task);return task;
 }
+function requestPrivateImage(img){
+ const path=img.getAttribute("data-private-image");if(!path||img.dataset.privateImageLoading==="1")return;
+ const cached=privateImageCache.get(path);
+ if(cached&&cached.expires>Date.now()+30000){img.src=cached.url;return}
+ img.dataset.privateImageLoading="1";
+ resolvePrivateImage(path).then(url=>{
+  document.querySelectorAll("img[data-private-image]").forEach(node=>{if(node.getAttribute("data-private-image")===path)node.src=url});
+ }).catch(()=>{}).finally(()=>{
+  document.querySelectorAll("img[data-private-image]").forEach(node=>{if(node.getAttribute("data-private-image")===path)delete node.dataset.privateImageLoading});
+ });
+}
+const privateImageLoadObserver="IntersectionObserver" in window?new IntersectionObserver(entries=>{
+ entries.forEach(entry=>{if(!entry.isIntersecting)return;privateImageLoadObserver.unobserve(entry.target);requestPrivateImage(entry.target)});
+},{rootMargin:"420px 0px"}):null;
 function hydratePrivateImages(root=document){
  const nodes=[];if(root instanceof HTMLImageElement&&root.hasAttribute("data-private-image"))nodes.push(root);
  if(root.querySelectorAll)nodes.push(...root.querySelectorAll("img[data-private-image]"));
@@ -203,12 +217,7 @@ function hydratePrivateImages(root=document){
   const path=img.getAttribute("data-private-image");if(!path||img.dataset.privateImageLoading==="1")continue;
   const cached=privateImageCache.get(path);
   if(cached&&cached.expires>Date.now()+30000){img.src=cached.url;continue}
-  img.dataset.privateImageLoading="1";
-  resolvePrivateImage(path).then(url=>{
-   document.querySelectorAll("img[data-private-image]").forEach(node=>{if(node.getAttribute("data-private-image")===path)node.src=url});
-  }).catch(()=>{}).finally(()=>{
-   document.querySelectorAll("img[data-private-image]").forEach(node=>{if(node.getAttribute("data-private-image")===path)delete node.dataset.privateImageLoading});
-  });
+  if(privateImageLoadObserver)privateImageLoadObserver.observe(img);else requestPrivateImage(img);
  }
 }
 if(document.body){
@@ -239,7 +248,7 @@ function render(){
  else list.sort((a,b)=>b.date-a.date);
  $("#count").textContent=list.length.toLocaleString("fa-IR")+(localAdsOnly?" آگهی ثبت‌شده در برنامه":" آگهی");
  $("#ads").innerHTML=list.length?list.map(a=>{
-  const imgs=safeImages(a),cover=imgs[0]?'<img loading="lazy" src="'+PRIVATE_IMAGE_PLACEHOLDER+'" data-private-image="'+esc(imgs[0])+'" alt="'+esc(a.title)+'">':'<div class="photo-empty"><span>'+esc(a.icon||"📦")+'</span><small>بدون تصویر</small></div>';
+  const imgs=safeImages(a),cover=imgs[0]?'<img loading="lazy" decoding="async" src="'+PRIVATE_IMAGE_PLACEHOLDER+'" data-private-image="'+esc(imgs[0])+'" alt="'+esc(a.title)+'">':'<div class="photo-empty"><span>'+esc(a.icon||"📦")+'</span><small>بدون تصویر</small></div>';
   const phone=digits(a.phone).replace(/\D/g,"");
   const isDivar=a.source==="divar";
   const hasPhone=/^09\d{9}$/.test(phone)&&(!isDivar||a.contact_consent===true);
