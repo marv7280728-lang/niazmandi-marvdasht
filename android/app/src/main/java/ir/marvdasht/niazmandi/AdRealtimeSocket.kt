@@ -40,6 +40,9 @@ internal class AdRealtimeSocket(
     @Volatile private var stopped = false
     @Volatile private var connected = false
     private var refCounter = 0
+    private var reconnectAttempts = 0
+    @Volatile private var activeJoinRef: String? = null
+    @Volatile private var subscriptionIds: Set<Int> = emptySet()
     private var heartbeatTask: ScheduledFuture<*>? = null
     private var reconnectTask: ScheduledFuture<*>? = null
 
@@ -72,10 +75,12 @@ internal class AdRealtimeSocket(
                     }
                 val config = JSONObject()
                     .put("broadcast", JSONObject().put("ack", false).put("self", false))
-                    .put("presence", JSONObject().put("key", ""))
+                    .put("presence", JSONObject().put("enabled", false).put("key", ""))
                     .put("postgres_changes", JSONArray().put(change))
                     .put("private", false)
                 val joinRef = nextRef()
+                activeJoinRef = joinRef
+                subscriptionIds = emptySet()
                 val join = JSONObject()
                     .put("topic", "realtime:ad-chat:${conversationId ?: userId}")
                     .put("event", "phx_join")
@@ -112,16 +117,54 @@ internal class AdRealtimeSocket(
                     val envelope = JSONObject(text)
                     when (envelope.optString("event")) {
                         "phx_reply" -> {
-                            val payload = envelope.optJSONObject("payload")
-                            if (payload?.optString("status") == "ok") {
-                                setConnected(true)
-                            } else if (payload?.optString("status") == "error") {
-                                setConnected(false)
-                                webSocket.close(1000, "Realtime join rejected")
-                                scheduleReconnect(webSocket)
+                            if (envelope.optString("ref") == activeJoinRef) {
+                                val payload = envelope.optJSONObject("payload")
+                                if (payload?.optString("status") == "ok") {
+                                    val registrations = payload.optJSONObject("response")
+                                        ?.optJSONArray("postgres_changes")
+                                    val ids = mutableSetOf<Int>()
+                                    if (registrations != null) {
+                                        for (index in 0 until registrations.length()) {
+                                            val registration = registrations.optJSONObject(index) ?: continue
+                                            if (registration.optString("schema") == "public" &&
+                                                registration.optString("table") == "ad_messages") {
+                                                val id = registration.optInt("id", -1)
+                                                if (id > 0) ids += id
+                                            }
+                                        }
+                                    }
+                                    subscriptionIds = ids
+                                    if (ids.isEmpty()) {
+                                        setConnected(false)
+                                        webSocket.close(1011, "Realtime subscription was not registered")
+                                        scheduleReconnect(webSocket)
+                                    }
+                                } else if (payload?.optString("status") == "error") {
+                                    setConnected(false)
+                                    webSocket.close(1000, "Realtime join rejected")
+                                    scheduleReconnect(webSocket)
+                                }
                             }
                         }
-                        "postgres_changes" -> runCatching { onEvent() }
+                        "system" -> {
+                            val payload = envelope.optJSONObject("payload")
+                            if (payload?.optString("extension") == "postgres_changes") {
+                                if (payload.optString("status") == "ok" &&
+                                    payload.optString("message") == "Subscribed to PostgreSQL" &&
+                                    subscriptionIds.isNotEmpty()) {
+                                    reconnectAttempts = 0
+                                    setConnected(true)
+                                } else if (payload.optString("status") != "ok") {
+                                    setConnected(false)
+                                }
+                            }
+                        }
+                        "postgres_changes" -> {
+                            val payload = envelope.optJSONObject("payload")
+                            val ids = payload?.optJSONArray("ids")
+                            val matches = ids != null && (0 until ids.length()).any { ids.optInt(it) in subscriptionIds }
+                            if (matches) runCatching { onEvent() }
+                        }
                         "phx_error", "phx_close" -> {
                             setConnected(false)
                             webSocket.close(1011, "Realtime channel needs reconnect")
@@ -154,9 +197,11 @@ internal class AdRealtimeSocket(
         if (stopped || socket !== failedSocket) return
         synchronized(lock) {
             if (reconnectTask?.isDone == false) return
+            val delaySeconds = minOf(3L shl reconnectAttempts.coerceAtMost(3), 30L)
+            reconnectAttempts = (reconnectAttempts + 1).coerceAtMost(4)
             reconnectTask = scheduler.schedule({
                 if (!stopped && socket === failedSocket) connect()
-            }, 3, TimeUnit.SECONDS)
+            }, delaySeconds, TimeUnit.SECONDS)
         }
     }
 
