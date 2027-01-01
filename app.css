@@ -824,3 +824,16 @@ body.modal-scroll-locked{overscroll-behavior:none;overflow:hidden}
 
 /* Mobile touch gestures must stay inside the open dialog. */
 html.modal-scroll-locked,body.modal-scroll-locked{overscroll-behavior:none}
+
+
+/* Transparent gold emblem, electric eyes and refined Persian wordmark */
+.app-splash{background:radial-gradient(ellipse at 50% 44%,#241a08 0%,#100d07 34%,#050505 72%);isolation:isolate}
+.app-splash::before{content:"";position:absolute;width:min(92vw,520px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#d4af371b 0%,#d4af3709 38%,transparent 70%);filter:blur(12px);pointer-events:none}
+.splash-art{position:relative;z-index:1;width:min(70vw,286px);aspect-ratio:1;display:grid;place-items:center}
+.splash-mark{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 15px #d4af3748);animation:splash-emblem-pulse 2.2s ease-in-out infinite}
+.splash-eye-flash{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#fff0a5;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px #ffe17a) drop-shadow(0 0 10px #d4af37);opacity:.12;animation:splash-eye-electric 1.35s steps(1,end) infinite}
+.splash-title{margin-top:1px;padding:0 8px;color:transparent;background:linear-gradient(105deg,#8b5e14 0%,#d4af37 24%,#fff4c4 48%,#d4af37 72%,#8b5e14 100%);background-size:220% 100%;background-clip:text;-webkit-background-clip:text;font-size:clamp(21px,5.5vw,27px);font-weight:900;letter-spacing:.1px;line-height:1.8;text-shadow:0 2px 18px #d4af3740;animation:splash-wordmark-shine 4.8s ease-in-out infinite}
+.splash-rule{position:relative;z-index:1;width:150px;height:2px;margin-top:-7px;border-radius:99px;background:linear-gradient(90deg,transparent,#8b5e14,#fff1c2,#d4af37,transparent);box-shadow:0 0 12px #d4af3766}
+@keyframes splash-eye-electric{0%,13%,19%,54%,58%,100%{opacity:.08}14%,16%,56%{opacity:1}15%,17%,57%{opacity:.18}}
+@keyframes splash-wordmark-shine{0%,100%{background-position:100% 50%}50%{background-position:0% 50%}}
+@media(prefers-reduced-motion:reduce){.splash-eye-flash,.splash-title{animation:none!important}.splash-eye-flash{opacity:.35}}
