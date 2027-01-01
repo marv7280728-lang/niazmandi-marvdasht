@@ -96,6 +96,11 @@ jobs:
           grep -Fq 'mark_ad_messages_read' MainActivity.kt
           ! grep -Fq 'service_role' AdRealtimeSocket.kt
 
+      - name: Validate realtime database publication migration
+        run: |
+          grep -Fq 'alter publication supabase_realtime add table public.ad_messages;' supabase/migrations/20270101193000_enable_native_ad_chat_realtime.sql
+          grep -Fq 'alter publication supabase_realtime add table public.ad_conversations;' supabase/migrations/20270101193000_enable_native_ad_chat_realtime.sql
+
       - name: Run native logic unit tests
         working-directory: android
         run: gradle --no-daemon testDebugUnitTest
