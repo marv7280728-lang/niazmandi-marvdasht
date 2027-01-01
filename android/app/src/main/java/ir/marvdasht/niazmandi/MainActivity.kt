@@ -89,6 +89,7 @@ import java.util.concurrent.Executors
 
 private const val API = "https://mtelrdfxpwokijvbijot.supabase.co"
 private const val KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4"
+private const val AUTH_REDIRECT = "ir.marvdasht.niazmandi://auth-callback"
 private val GoldPrimary = Color(0xFFD4AF37)
 private val GoldLight = Color(0xFFFFF1C2)
 private val GoldDeep = Color(0xFF8B5E14)
@@ -121,12 +122,30 @@ internal fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(c
     else -> listOf(DetailFieldSpec("وضعیت","select",listOf("نو","کارکرده","سایر")))
 }
 
+
+private fun authCallbackParameters(uri:Uri):Map<String,String> {
+    val values=linkedMapOf<String,String>()
+    for(name in uri.queryParameterNames) values[name]=uri.getQueryParameter(name).orEmpty()
+    uri.fragment.orEmpty().split("&").forEach { part ->
+        val index=part.indexOf("=")
+        if(index>0) values[Uri.decode(part.substring(0,index))]=Uri.decode(part.substring(index+1))
+    }
+    return values
+}
+
 class MainActivity : FragmentActivity() {
+    private var authCallbackUri by mutableStateOf<Uri?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        authCallbackUri=intent?.data
         window.statusBarColor = android.graphics.Color.rgb(8,8,8)
         window.navigationBarColor = android.graphics.Color.rgb(8,8,8)
-        setContent { Marketplace(this) }
+        setContent { Marketplace(this,authCallbackUri) }
+    }
+    override fun onNewIntent(intent:Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        authCallbackUri=intent.data
     }
 }
 
@@ -182,7 +201,7 @@ private fun api(context:Context, path:String, method:String="GET", body:String?=
         return code to response
     }
     val current=if(token==null)null else saved(context)
-    var bearer=current?.access ?: token ?: KEY
+    var bearer=token ?: current?.access ?: KEY
     var (code,response)=request(bearer)
     if(code==401 && current?.refresh?.isNotBlank()==true){
         val refreshConnection=URL(API+"/auth/v1/token?grant_type=refresh_token").openConnection() as HttpURLConnection
@@ -351,7 +370,7 @@ private fun saved(context:Context):Session? {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Marketplace(context:Context) {
+private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     val pool = remember { Executors.newSingleThreadExecutor() }
     var ads by remember { mutableStateOf<List<Ad>>(emptyList()) }
     var myAds by remember { mutableStateOf<List<Ad>>(emptyList()) }
@@ -414,6 +433,45 @@ private fun Marketplace(context:Context) {
     var authMode by remember { mutableStateOf("ورود") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var recoveryAccessToken by remember { mutableStateOf<String?>(null) }
+    var recoveryRefreshToken by remember { mutableStateOf<String?>(null) }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmNewPassword by remember { mutableStateOf("") }
+    LaunchedEffect(incomingAuthUri) {
+        val callback=incomingAuthUri
+        if(callback!=null) {
+            val params=authCallbackParameters(callback)
+            val callbackError=params["error_description"] ?: params["error"]
+            val access=params["access_token"]
+            val refresh=params["refresh_token"]
+            val type=params["type"]
+            if(!callbackError.isNullOrBlank()) { message="تأیید پیوند ناموفق بود: "+callbackError.take(180);tab="حساب" }
+            else if(!access.isNullOrBlank() && !refresh.isNullOrBlank()) {
+                busy=true
+                pool.execute {
+                    try {
+                        val user=JSONObject(api(context,"/auth/v1/user",token=access))
+                        val sessionJson=JSONObject().put("access_token",access).put("refresh_token",refresh).put("user",user).toString()
+                        saveSession(context,sessionJson)
+                        val restored=Session(access,refresh,user.optString("email"),user.optString("id"))
+                        (context as ComponentActivity).runOnUiThread {
+                            if(type=="recovery") {
+                                recoveryAccessToken=access;recoveryRefreshToken=refresh
+                                newPassword="";confirmNewPassword=""
+                                message="ایمیل بازیابی تأیید شد؛ گذرواژه جدید را تعیین کن."
+                                session=null
+                            } else { session=restored;message="ایمیل تأیید شد؛ حساب کاربری فعال است." }
+                            tab="حساب";busy=false
+                        }
+                    } catch(e:Exception) {
+                        (context as ComponentActivity).runOnUiThread { busy=false;message=e.message ?: "تأیید پیوند انجام نشد.";tab="حساب" }
+                    }
+                }
+            } else if(!params["code"].isNullOrBlank()) {
+                message="پیوند تأیید با کد PKCE دریافت شد؛ تبادل کد در این مسیر پشتیبانی نمی‌شود.";tab="حساب"
+            } else { message="پیوند تأیید ناقص یا منقضی شده است. دوباره درخواست بده.";tab="حساب" }
+        }
+    }
     var title by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var area by remember { mutableStateOf("مرودشت") }
@@ -725,6 +783,29 @@ private fun Marketplace(context:Context) {
                 }, { startConversation(detail!!) }, {
                     reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
                 })
+                tab == "حساب" && recoveryAccessToken != null -> Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Text("بازیابی گذرواژه",fontSize=22.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                    Text("پیوند ایمیل تأیید شد. گذرواژه جدید و امنی انتخاب کن.",fontSize=12.sp,color=Ink,lineHeight=20.sp)
+                    OutlinedTextField(newPassword,{newPassword=it},Modifier.fillMaxWidth(),label={Text("گذرواژه جدید")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldLight,focusedLabelColor=GoldLight,unfocusedBorderColor=BorderGold,focusedTextColor=Dark,unfocusedTextColor=Dark))
+                    OutlinedTextField(confirmNewPassword,{confirmNewPassword=it},Modifier.fillMaxWidth(),label={Text("تکرار گذرواژه جدید")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldLight,focusedLabelColor=GoldLight,unfocusedBorderColor=BorderGold,focusedTextColor=Dark,unfocusedTextColor=Dark))
+                    if(message.isNotBlank()) Text(message,color=GoldLight,fontSize=12.sp,lineHeight=18.sp)
+                    Button(onClick={
+                        if(newPassword.length<8){message="گذرواژه باید حداقل ۸ نویسه داشته باشد.";return@Button}
+                        if(newPassword!=confirmNewPassword){message="تکرار گذرواژه یکسان نیست.";return@Button}
+                        val token=recoveryAccessToken ?: return@Button
+                        busy=true;message=""
+                        pool.execute {
+                            try {
+                                api(context,"/auth/v1/user","PUT",JSONObject().put("password",newPassword).toString(),token)
+                                (context as ComponentActivity).runOnUiThread {
+                                    recoveryAccessToken=null;recoveryRefreshToken=null;newPassword="";confirmNewPassword=""
+                                    session=saved(context);tab="خانه";busy=false;message="گذرواژه با موفقیت تغییر کرد. اکنون می‌توانی وارد حساب شوی."
+                                }
+                            } catch(e:Exception) { (context as ComponentActivity).runOnUiThread { busy=false;message=e.message ?: "تغییر گذرواژه ناموفق بود." } }
+                        }
+                    },Modifier.fillMaxWidth().height(54.dp).shadow(8.dp,RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(GoldMetal,RoundedCornerShape(15.dp)),enabled=!busy,shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808),disabledContainerColor=Color.Transparent)){Text(if(busy)"در حال ذخیره…" else "ثبت گذرواژه جدید",fontWeight=FontWeight.ExtraBold)}
+                    TextButton(onClick={recoveryAccessToken=null;recoveryRefreshToken=null;tab="حساب";authMode="ورود";message=""}){Text("بازگشت به ورود",color=GoldLight)}
+                }
                 tab == "حساب" && session == null -> Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
                         IconButton(onClick={if(authMode=="ثبت‌نام"){authMode="ورود";message=""}else{tab="خانه";message=""}}) { Icon(Icons.Default.ArrowBack,if(authMode=="ثبت‌نام")"بازگشت به ورود" else "بازگشت به خانه",tint=GoldLight) }
@@ -768,7 +849,7 @@ private fun Marketplace(context:Context) {
                             try {
                                 val payload=JSONObject().put("email",cleanEmail).put("password",password)
                                 if(authMode=="ثبت‌نام")payload.put("data",JSONObject().put("full_name",displayName.trim()))
-                                val path=if(authMode=="ثبت‌نام") "/auth/v1/signup" else "/auth/v1/token?grant_type=password"
+                                val path=if(authMode=="ثبت‌نام") "/auth/v1/signup?redirect_to="+Uri.encode(AUTH_REDIRECT) else "/auth/v1/token?grant_type=password"
                                 val raw=api(context,path,"POST",payload.toString())
                                 val o=JSONObject(raw)
                                 if(o.has("access_token")){
@@ -795,6 +876,17 @@ private fun Marketplace(context:Context) {
                     ) {
                         Text(if(busy)"در حال انجام…" else if(authMode=="ثبت‌نام")"ساخت حساب کاربری" else "ورود امن",fontWeight=FontWeight.ExtraBold,fontSize=14.sp)
                     }
+                    if(authMode=="ورود") TextButton(onClick={
+                        val cleanEmail=email.trim()
+                        if(!cleanEmail.matches(Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))){message="ابتدا ایمیل معتبر حساب خود را وارد کن.";return@TextButton}
+                        busy=true;message=""
+                        pool.execute {
+                            try {
+                                api(context,"/auth/v1/recover?redirect_to="+Uri.encode(AUTH_REDIRECT),"POST",JSONObject().put("email",cleanEmail).toString())
+                                (context as ComponentActivity).runOnUiThread { busy=false;message="اگر این ایمیل ثبت شده باشد، لینک بازیابی ارسال می‌شود. صندوق ورودی و هرزنامه را بررسی کن." }
+                            } catch(e:Exception) { (context as ComponentActivity).runOnUiThread { busy=false;message=e.message ?: "ارسال لینک بازیابی ناموفق بود." } }
+                        }
+                    },modifier=Modifier.fillMaxWidth(),enabled=!busy){Text("فراموشی گذرواژه؟",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Bold)}
                     TextButton(onClick={authMode=if(authMode=="ورود")"ثبت‌نام" else "ورود";message="";confirmPassword="";displayName=""},modifier=Modifier.fillMaxWidth()) { Text(if(authMode=="ورود")"حساب نداری؟ ثبت‌نام رایگان" else "قبلاً حساب ساخته‌ای؟ ورود",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Bold) }
                     if(authMode=="ثبت‌نام") Text("با ساخت حساب، موافقت می‌کنی از حساب فقط برای ثبت آگهی و ارتباط درباره آگهی‌ها استفاده شود. هیچ هزینه پیامکی یا اشتراکی دریافت نمی‌شود.",fontSize=10.sp,color=Color(0xFFAAA28F),lineHeight=17.sp)
                     if (authMode == "ورود" && biometricEnabled && saved(context) != null) {
