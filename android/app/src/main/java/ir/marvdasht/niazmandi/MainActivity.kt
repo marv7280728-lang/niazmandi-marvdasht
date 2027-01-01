@@ -72,6 +72,10 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.ui.res.painterResource
@@ -120,7 +124,7 @@ internal fun canDisplayPublicPhone(phone:String, consent:Boolean):Boolean =
 
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
-private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String)
+private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String,val readAt:String)
 internal data class DetailFieldSpec(val label:String,val kind:String="text",val options:List<String> = emptyList())
 
 internal fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(category) {
@@ -422,6 +426,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var chatBody by remember { mutableStateOf("") }
     var chatBusy by remember { mutableStateOf(false) }
     var chatError by remember { mutableStateOf("") }
+    var realtimeConnected by remember { mutableStateOf(false) }
     var reportTarget by remember { mutableStateOf<Ad?>(null) }
     var pendingChatAd by remember { mutableStateOf<Ad?>(null) }
     var reportReason by remember { mutableStateOf("اطلاعات نادرست") }
@@ -569,10 +574,10 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         if(hasValidatedInternet && (!initialLoadComplete || error.isNotBlank())) load()
     }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); splashMinElapsed = true }
-    fun loadConversations() {
+    fun loadConversations(silent:Boolean=false) {
         val current=session
         if(current==null){tab="حساب";return}
-        chatBusy=true;chatError=""
+        if(!silent){chatBusy=true;chatError=""}
         pool.execute {
             try {
                 val raw=api(context,"/rest/v1/ad_conversations?select=id,ad_id,buyer_id,seller_id,ads(title)&or=(buyer_id.eq."+Uri.encode(current.userId)+",seller_id.eq."+Uri.encode(current.userId)+")&order=last_message_at.desc&limit=50",token=current.access)
@@ -582,20 +587,20 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     val buyer=o.optString("buyer_id");val peer=if(buyer==current.userId)"فروشنده" else "خریدار"
                     Conversation(o.optString("id"),o.optString("ad_id"),ad?.optString("title") ?: "گفت‌وگو درباره آگهی",peer)
                 }
-                (context as ComponentActivity).runOnUiThread{conversations=result;chatBusy=false}
-            }catch(e:Exception){(context as ComponentActivity).runOnUiThread{chatError=e.message ?: "دریافت گفتگوها ناموفق بود";chatBusy=false}}
+                (context as ComponentActivity).runOnUiThread{conversations=result;if(!silent)chatBusy=false}
+            }catch(e:Exception){(context as ComponentActivity).runOnUiThread{if(!silent){chatError=e.message ?: "دریافت گفتگوها ناموفق بود";chatBusy=false}}}
         }
     }
-    fun loadMessages(conversation:Conversation) {
-        selectedConversation=conversation;chatBusy=true;chatError="";messages=emptyList();tab="گفتگو"
+    fun loadMessages(conversation:Conversation,silent:Boolean=false) {
+        if(!silent){selectedConversation=conversation;chatBusy=true;chatError="";messages=emptyList();tab="گفتگو"}
         pool.execute {
             try {
                 val raw=api(context,"/rest/v1/ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+Uri.encode(conversation.id)+"&order=created_at.asc&limit=200",token=session?.access)
                 val arr=JSONArray(raw)
-                val result=(0 until arr.length()).map{i->val o=arr.getJSONObject(i);ChatMessage(o.optString("id"),o.optString("sender_id"),o.optString("body"),o.optString("created_at"))}
+                val result=(0 until arr.length()).map{i->val o=arr.getJSONObject(i);ChatMessage(o.optString("id"),o.optString("sender_id"),o.optString("body"),o.optString("created_at"),o.optString("read_at"))}
                 try{api(context,"/rest/v1/rpc/mark_ad_messages_read","POST",JSONObject().put("p_conversation_id",conversation.id).toString(),session?.access)}catch(_:Exception){}
-                (context as ComponentActivity).runOnUiThread{messages=result;chatBusy=false}
-            }catch(e:Exception){(context as ComponentActivity).runOnUiThread{chatError=e.message ?: "دریافت پیام‌ها ناموفق بود";chatBusy=false}}
+                (context as ComponentActivity).runOnUiThread{messages=result;if(!silent)chatBusy=false}
+            }catch(e:Exception){(context as ComponentActivity).runOnUiThread{if(!silent){chatError=e.message ?: "دریافت پیام‌ها ناموفق بود";chatBusy=false}}}
         }
     }
     fun startConversation(ad:Ad) {
@@ -619,10 +624,55 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         pool.execute {
             try {
                 api(context,"/rest/v1/rpc/send_ad_message","POST",JSONObject().put("p_conversation_id",conversation.id).put("p_body",body.take(2000)).toString(),current.access)
-                val raw=api(context,"/rest/v1/ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+Uri.encode(conversation.id)+"&order=created_at.asc&limit=200",token=current.access)
-                val arr=JSONArray(raw);val result=(0 until arr.length()).map{i->val o=arr.getJSONObject(i);ChatMessage(o.optString("id"),o.optString("sender_id"),o.optString("body"),o.optString("created_at"))}
-                (context as ComponentActivity).runOnUiThread{messages=result;chatBody="";chatBusy=false}
+                (context as ComponentActivity).runOnUiThread{chatBody="";chatBusy=false;loadMessages(conversation,true)}
             }catch(e:Exception){(context as ComponentActivity).runOnUiThread{chatError=e.message ?: "ارسال پیام ناموفق بود";chatBusy=false}}
+        }
+    }
+    LaunchedEffect(tab, selectedConversation?.id, session?.access) {
+        val current=session
+        if(current==null || (tab!="پیام‌ها" && tab!="گفتگو")) {
+            realtimeConnected=false
+            return@LaunchedEffect
+        }
+        val activeConversation=if(tab=="گفتگو") selectedConversation?.id else null
+        if(tab=="گفتگو" && activeConversation.isNullOrBlank()) return@LaunchedEffect
+        val socket=AdRealtimeSocket(
+            API,
+            KEY,
+            accessTokenProvider={
+                val token=saved(context)?.access?.takeIf{it.isNotBlank()} ?: current.access
+                runCatching { api(context,"/rest/v1/ad_conversations?select=id&limit=1",token=token) }
+                saved(context)?.access?.takeIf{it.isNotBlank()} ?: token
+            },
+            userId=current.userId,
+            conversationId=activeConversation,
+            onEvent={
+                (context as ComponentActivity).runOnUiThread {
+                    if(tab=="گفتگو") selectedConversation?.let{loadMessages(it,true)}
+                    else if(tab=="پیام‌ها") loadConversations(true)
+                }
+            },
+            onConnectionChanged={connected->
+                (context as ComponentActivity).runOnUiThread { realtimeConnected=connected }
+            }
+        )
+        socket.start()
+        try {
+            awaitCancellation()
+        } catch(cancelled:CancellationException) {
+            throw cancelled
+        } finally {
+            socket.close()
+            realtimeConnected=false
+        }
+    }
+    LaunchedEffect(tab, selectedConversation?.id, realtimeConnected) {
+        if(session==null || (tab!="پیام‌ها" && tab!="گفتگو") || realtimeConnected) return@LaunchedEffect
+        while(!realtimeConnected) {
+            kotlinx.coroutines.delay(12000)
+            if(realtimeConnected) break
+            if(tab=="گفتگو") selectedConversation?.let{loadMessages(it,true)}
+            else if(tab=="پیام‌ها") loadConversations(true)
         }
     }
     fun loadMyAds() {
@@ -991,7 +1041,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 tab == "پیام‌ها" -> Column(Modifier.fillMaxSize().background(Pale)) {
                     Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(horizontal=14.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
                         IconButton(onClick={tab="حساب"}) { Icon(Icons.Default.ArrowBack,"بازگشت") }
-                        Column(Modifier.weight(1f)) { Text("گفت‌وگوهای من",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Dark);Text("ارتباط مستقیم با آگهی‌دهنده‌ها",fontSize=11.sp,color=Color(0xFFAAA28F)) }
+                        Column(Modifier.weight(1f)) { Text("گفت‌وگوهای من",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Dark);Text(if(realtimeConnected)"● پیام‌رسان زنده فعال" else "در حال اتصال پیام‌رسان…",fontSize=11.sp,color=if(realtimeConnected)GoldLight else Color(0xFFAAA28F)) }
                         IconButton(onClick={loadConversations()}) { Icon(Icons.Default.Refresh,"بروزرسانی",tint=GoldPrimary) }
                     }
                     when {
@@ -1022,6 +1072,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         Column(Modifier.weight(1f)) {
                             Text(selectedConversation!!.peer,fontWeight=FontWeight.ExtraBold,color=Dark,fontSize=14.sp)
                             Text(selectedConversation!!.title,fontSize=10.sp,color=Color(0xFFAAA28F),maxLines=1)
+                            Text(if(realtimeConnected)"● اتصال زنده" else "در حال اتصال…",fontSize=9.sp,color=if(realtimeConnected)GoldLight else Color(0xFFAAA28F))
                         }
                         IconButton(onClick={loadMessages(selectedConversation!!)}) { Icon(Icons.Default.Refresh,"بروزرسانی پیام‌ها",tint=GoldPrimary) }
                     }
@@ -1032,8 +1083,11 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             items(messages,key={it.id}) { msg ->
                                 val mine=msg.senderId==session?.userId
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.Start else Arrangement.End) {
-                                    Surface(color=if(mine)Color(0xFF302613) else SurfaceRaised,shape=RoundedCornerShape(16.dp),shadowElevation=1.dp) {
-                                        Text(msg.body,Modifier.widthIn(max=290.dp).padding(horizontal=14.dp,vertical=11.dp),color=Dark,fontSize=13.sp,lineHeight=20.sp)
+                                    Column(horizontalAlignment=if(mine)Alignment.Start else Alignment.End) {
+                                        Surface(color=if(mine)Color(0xFF302613) else SurfaceRaised,shape=RoundedCornerShape(16.dp),shadowElevation=1.dp) {
+                                            Text(msg.body,Modifier.widthIn(max=290.dp).padding(horizontal=14.dp,vertical=11.dp),color=Dark,fontSize=13.sp,lineHeight=20.sp)
+                                        }
+                                        if(mine) Text(if(msg.readAt.isNotBlank())"✓✓ خوانده شد" else "✓ ارسال شد",Modifier.padding(horizontal=5.dp,vertical=2.dp),fontSize=9.sp,color=if(msg.readAt.isNotBlank())GoldLight else Color(0xFFAAA28F))
                                     }
                                 }
                             }
