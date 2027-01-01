@@ -84,6 +84,18 @@ jobs:
           ! grep -Fq '/storage/v1/object/public/ad-images/' MainActivity.kt
           grep -Fq 'return=representation' MainActivity.kt
 
+      - name: Validate native ad-chat realtime safeguards
+        working-directory: android/app/src/main/java/ir/marvdasht/niazmandi
+        run: |
+          grep -Fq 'AdRealtimeSocket(' MainActivity.kt
+          grep -Fq 'readAt' MainActivity.kt
+          grep -Fq 'conversation_id=eq.' AdRealtimeSocket.kt
+          grep -Fq '/realtime/v1/websocket' AdRealtimeSocket.kt
+          grep -Fq 'access_token' AdRealtimeSocket.kt
+          grep -Fq 'send_ad_message' MainActivity.kt
+          grep -Fq 'mark_ad_messages_read' MainActivity.kt
+          ! grep -Fq 'service_role' AdRealtimeSocket.kt
+
       - name: Run native logic unit tests
         working-directory: android
         run: gradle --no-daemon testDebugUnitTest
