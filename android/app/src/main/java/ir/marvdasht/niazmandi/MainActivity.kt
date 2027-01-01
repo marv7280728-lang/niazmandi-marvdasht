@@ -545,6 +545,10 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     val approvedArray=JSONArray(rawApproved)
                     (0 until approvedArray.length()).map{approvedArray.getJSONObject(it).optString("id")}.filter{it.isNotBlank()}.toSet()
                 }
+                val staleServerIds=serverIds-approvedIds
+                if(staleServerIds.isNotEmpty()) {
+                    api(context,"/rest/v1/ad_favorites?user_id=eq."+Uri.encode(current.userId)+"&ad_id=in.("+staleServerIds.joinToString(",")+")","DELETE",token=saved(context)?.access ?: token)
+                }
                 val toAdd=approvedIds-serverIds
                 if(toAdd.isNotEmpty()) {
                     val payload=JSONArray()
