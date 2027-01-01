@@ -63,6 +63,7 @@ jobs:
           NODE
       - name: Check required public assets
         run: |
+          set -x
           test -s index.html
           test -s seo/submit-ad/index.html
           grep -q 'nativeAdGrowthCta' index.html
