@@ -1316,21 +1316,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                 ) {
                                     PremiumNavItem("خانه",Icons.Default.Home,tab=="خانه",Modifier.weight(1f)) { tab="خانه" }
                                     PremiumNavItem("ذخیره‌ها",Icons.Default.Favorite,tab=="علاقه‌مندی",Modifier.weight(1f)) { tab="علاقه‌مندی" }
-                                    Column(
-                                        Modifier.weight(1.12f).fillMaxHeight().clickable { postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی" },
-                                        horizontalAlignment=Alignment.CenterHorizontally,
-                                        verticalArrangement=Arrangement.Center
-                                    ) {
-                                        Box(
-                                            Modifier.size(45.dp).shadow(7.dp,CircleShape).background(GoldMetal,CircleShape)
-                                                .border(1.dp,GoldLight.copy(alpha=.8f),CircleShape),
-                                            contentAlignment=Alignment.Center
-                                        ) {
-                                            Icon(Icons.Default.AddCircle,"ثبت آگهی",tint=Color(0xFF080808),modifier=Modifier.size(24.dp))
-                                        }
-                                        Spacer(Modifier.height(2.dp))
-                                        Text("ثبت آگهی",fontSize=9.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
-                                    }
+                                    PremiumNavItem("ثبت آگهی",Icons.Default.AddCircle,tab=="ثبت آگهی",Modifier.weight(1f)) { postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی" }
                                     PremiumNavItem("حساب من",Icons.Default.AccountCircle,tab=="حساب",Modifier.weight(1f)) { tab="حساب" }
                                 }
                             }
