@@ -218,7 +218,7 @@ jobs:
           grep -q 'create or replace function public.attach_ad_images' supabase/migrations/20261229_audit_image_upload_and_category_icon_fix.sql
           grep -q 'function closeEditAd' app.js
           grep -q 'editAdDirty' app.js
-          node -e 'if (!require("fs").readFileSync("app.js", "utf8").includes("تغییرات ذخیره‌نشده‌ای داری")) process.exit(1)'
+          grep -Fq 'editAdDirty&&!confirm(' app.js
       - name: Validate anti-spam and bootstrap artifacts
         run: |
           set -x
