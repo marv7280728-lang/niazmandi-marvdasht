@@ -785,7 +785,7 @@ async function openEditAd(id){
   a.phone=String(privatePhone||a.phone||"");
   if(a.status==="sold")throw Error("آگهی فروخته‌شده قابل ویرایش نیست.");
   const f=$("#editAdForm");f.reset();clearEditNewPhotos();editRemovedPaths=[];editImageOrderChanged=false;editCurrentAd=a;editImagePaths=safeImages(a);
-  ["id","title","category","price","area","description","seller","phone"].forEach(k=>{if(f.elements[k])f.elements[k].value=a[k]??""});const divarConsent=$("#editDivarConsent");if(divarConsent)divarConsent.hidden=false;if(f.elements.contact_consent)f.elements.contact_consent.checked=a.contact_consent===true;if(f.elements.phone)f.elements.phone.dataset.originalPhone=digits(a.phone||"").replace(/\D/g,"");
+  ["id","title","category","price","area","description","seller","phone"].forEach(k=>{if(f.elements[k])f.elements[k].value=a[k]??""});const divarConsent=$("#editDivarConsent");if(divarConsent)divarConsent.hidden=a.source==="divar"&&a.source_sync_managed===true;if(f.elements.contact_consent)f.elements.contact_consent.checked=a.contact_consent===true;if(f.elements.phone)f.elements.phone.dataset.originalPhone=digits(a.phone||"").replace(/\D/g,"");
   $("#editCategory").innerHTML=C.map(x=>'<option value="'+esc(x[0])+'" '+(x[0]===a.category?"selected":"")+'>'+esc(x[0])+'</option>').join("");
   const vals=a.details&&typeof a.details==="object"?a.details:{},fields=FIELDS[a.category]||[];
   $("#editDynamicFields").innerHTML=fields.map(fieldMarkup).join("");
