@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
@@ -519,6 +520,9 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var filtersExpanded by remember { mutableStateOf(false) }
     var minPrice by remember { mutableStateOf("") }
     var maxPrice by remember { mutableStateOf("") }
+    var areaFilter by remember { mutableStateOf("همه محدوده‌ها") }
+    var detailFilters by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
+    var onlyWithPhoto by remember { mutableStateOf(false) }
     var sortOrder by remember { mutableStateOf("جدیدترین") }
     var postCategory by remember { mutableStateOf("املاک") }
     var postOpenedAt by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -1163,15 +1167,19 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     val minValue=parseToman(minPrice)
     val maxValue=parseToman(maxPrice)
     val homeRefreshState = rememberPullToRefreshState()
-    val visible = remember(sourceAds, category, normalizedQuery, minValue, maxValue, favorites, tab, sortOrder) {
+    val visible = remember(sourceAds, category, normalizedQuery, minValue, maxValue, areaFilter, detailFilters, onlyWithPhoto, favorites, tab, sortOrder) {
         sourceAds.filter { a ->
             val searchable=normalizeSearch(a.title + " " + a.description + " " + a.area + " " + a.details)
             val adPrice=parseToman(a.price)
+            val structured=try { JSONObject(a.detailsJson) } catch(_:Exception) { JSONObject() }
+            val structuredMatches=detailFilters.all { (key,value) -> structured.optString(key)==value }
             (category == "همه" || a.category == category) &&
             (normalizedQuery.isBlank() || searchable.contains(normalizedQuery)) &&
             (tab != "علاقه‌مندی" || favorites.contains(a.id)) &&
             (minValue == null || (adPrice != null && adPrice >= minValue)) &&
-            (maxValue == null || (adPrice != null && adPrice <= maxValue))
+            (maxValue == null || (adPrice != null && adPrice <= maxValue)) &&
+            (areaFilter == "همه محدوده‌ها" || normalizeSearch(a.area).contains(normalizeSearch(areaFilter))) &&
+            (!onlyWithPhoto || a.imageUrls.isNotEmpty()) && structuredMatches
         }.let { filtered ->
             when(sortOrder) {
                 "ارزان‌ترین" -> filtered.sortedBy { parseToman(it.price) ?: Long.MAX_VALUE }
@@ -1347,13 +1355,15 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     TextButton(onClick={authMode=if(authMode=="ورود")"ثبت‌نام" else "ورود";message="";confirmPassword="";displayName=""},modifier=Modifier.fillMaxWidth()) { Text(if(authMode=="ورود")"حساب نداری؟ ثبت‌نام رایگان" else "قبلاً حساب ساخته‌ای؟ ورود",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Bold) }
                     if(authMode=="ثبت‌نام") Text("با ساخت حساب، موافقت می‌کنی از حساب فقط برای ثبت آگهی و ارتباط درباره آگهی‌ها استفاده شود. هیچ هزینه پیامکی یا اشتراکی دریافت نمی‌شود.",fontSize=10.sp,color=Color(0xFFAAA28F),lineHeight=17.sp)
                     if (authMode == "ورود" && biometricEnabled && saved(context) != null) {
-                        OutlinedButton(onClick = {
+                        Button(onClick = {
                             promptForBiometric(context as FragmentActivity, {
                                 val restored = saved(context)
                                 if (restored != null) { session=restored;biometricMessage="";tab="خانه" }
                                 else { context.getSharedPreferences("native_account",0).edit().putBoolean("biometric_enabled",false).apply();biometricEnabled=false;biometricMessage="نشست ذخیره‌شده معتبر نیست؛ با ایمیل و گذرواژه وارد شوید." }
                             }, { biometricMessage=it })
-                        },modifier=Modifier.fillMaxWidth().height(48.dp),shape=RoundedCornerShape(14.dp),border=BorderStroke(1.dp,GoldDeep),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldLight)) { Text("ورود با اثر انگشت",fontWeight=FontWeight.Bold) }
+                        },modifier=Modifier.fillMaxWidth().height(52.dp).shadow(8.dp,RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(GoldMetal,RoundedCornerShape(15.dp)).border(1.dp,GoldLight.copy(alpha=.8f),RoundedCornerShape(15.dp)),shape=RoundedCornerShape(15.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))) {
+                            Icon(Icons.Default.Fingerprint,null,modifier=Modifier.size(21.dp));Spacer(Modifier.width(8.dp));Text("ورود با اثر انگشت",fontWeight=FontWeight.ExtraBold)
+                        }
                     }
                     if (biometricMessage.isNotBlank()) Text(biometricMessage,color=if(biometricEnabled)GoldLight else MaterialTheme.colorScheme.error,fontSize=12.sp)
                     Spacer(Modifier.height(16.dp))
@@ -1986,64 +1996,81 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         item {
                             Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
                                 SectionHeading("دسته‌بندی‌ها","سریع‌تر به چیزی که می‌خواهی برس")
-                                CategoryChips(category,{category=it})
+                                CategoryChips(category,{category=it;detailFilters=emptyMap()})
                             }
                         }
                         item {
-                            Surface(
-                                Modifier.fillMaxWidth().padding(horizontal=16.dp),
-                                shape=RoundedCornerShape(18.dp),
-                                color=SurfaceRaised,
-                                border=BorderStroke(1.dp,BorderGold)
-                            ) {
-                                Column(Modifier.padding(13.dp).animateContentSize(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                                    Row(
-                                        Modifier.fillMaxWidth().clickable { filtersExpanded=!filtersExpanded },
-                                        verticalAlignment=Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Default.FilterList,null,tint=GoldPrimary,modifier=Modifier.size(19.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text("فیلترهای پیشرفته",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Dark)
-                                        Spacer(Modifier.weight(1f))
-                                        Text(if(filtersExpanded)"بستن" else "قیمت و مرتب‌سازی",fontSize=10.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Bold)
+                            val activeFilters=(if(minPrice.isNotBlank())1 else 0)+(if(maxPrice.isNotBlank())1 else 0)+(if(areaFilter!="همه محدوده‌ها")1 else 0)+detailFilters.size+(if(onlyWithPhoto)1 else 0)+(if(sortOrder!="جدیدترین")1 else 0)
+                            val areaOptions=remember(sourceAds) { listOf("همه محدوده‌ها")+sourceAds.map{it.area.trim()}.filter{it.isNotBlank()}.distinct().sorted() }
+                            val detailOptions=categoryDetailSpecs(category).filter{it.kind=="select" && it.options.isNotEmpty()}
+                            Surface(Modifier.fillMaxWidth().padding(horizontal=16.dp),shape=RoundedCornerShape(20.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                                Column(Modifier.padding(14.dp).animateContentSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                                    Row(Modifier.fillMaxWidth().clickable { filtersExpanded=!filtersExpanded },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                                        Box(Modifier.size(38.dp).background(Brush.linearGradient(listOf(Color(0xFF3A2A10),Color(0xFF17130B))),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) {
+                                            Icon(Icons.Default.FilterList,null,tint=GoldLight,modifier=Modifier.size(20.dp))
+                                        }
+                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                            Text("فیلترهای پیشرفته",fontSize=13.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                                            Text(if(activeFilters==0)"محدوده، قیمت و ویژگی‌های اختصاصی آگهی" else activeFilters.toString()+" فیلتر فعال · "+visible.size+" نتیجه",fontSize=10.sp,color=Color(0xFFAAA28F))
+                                        }
+                                        if(activeFilters>0) Surface(color=Color(0xFF3A2A10),shape=CircleShape) { Text(activeFilters.toString(),Modifier.padding(horizontal=9.dp,vertical=5.dp),fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal)) }
+                                        Text(if(filtersExpanded)"⌃" else "⌄",fontSize=22.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
                                     }
                                     if(filtersExpanded) {
+                                        Divider(color=BorderGold.copy(alpha=.7f))
+                                        Text("محدوده قیمت (تومان)",fontSize=11.sp,fontWeight=FontWeight.Bold,color=GoldLight)
                                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                            OutlinedTextField(
-                                                minPrice,{minPrice=it.filter(Char::isDigit).take(14)},
-                                                Modifier.weight(1f),label={Text("حداقل قیمت")},
-                                                singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),
-                                                shape=RoundedCornerShape(12.dp)
-                                            )
-                                            OutlinedTextField(
-                                                maxPrice,{maxPrice=it.filter(Char::isDigit).take(14)},
-                                                Modifier.weight(1f),label={Text("حداکثر قیمت")},
-                                                singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),
-                                                shape=RoundedCornerShape(12.dp)
-                                            )
+                                            OutlinedTextField(minPrice,{minPrice=it.filter(Char::isDigit).take(14)},Modifier.weight(1f),label={Text("از قیمت")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(12.dp))
+                                            OutlinedTextField(maxPrice,{maxPrice=it.filter(Char::isDigit).take(14)},Modifier.weight(1f),label={Text("تا قیمت")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(12.dp))
                                         }
-                                        Row(verticalAlignment=Alignment.CenterVertically) {
-                                            Text("مرتب‌سازی",fontSize=11.sp,color=Color(0xFFAAA28F))
-                                            Spacer(Modifier.weight(1f))
-                                            var sortMenuOpen by remember { mutableStateOf(false) }
-                                            Box {
-                                                TextButton(onClick={sortMenuOpen=true}) {
-                                                    Text(sortOrder,fontSize=12.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
-                                                }
-                                                DropdownMenu(expanded=sortMenuOpen,onDismissRequest={sortMenuOpen=false}) {
-                                                    listOf("جدیدترین","ارزان‌ترین","گران‌ترین").forEach { option ->
-                                                        DropdownMenuItem(
-                                                            text={Text(option)},
-                                                            onClick={sortMenuOpen=false;sortOrder=option}
-                                                        )
+                                        Text("محدوده آگهی",fontSize=11.sp,fontWeight=FontWeight.Bold,color=GoldLight)
+                                        var areaMenuOpen by remember { mutableStateOf(false) }
+                                        Box(Modifier.fillMaxWidth()) {
+                                            OutlinedButton(onClick={areaMenuOpen=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,BorderGold),colors=ButtonDefaults.outlinedButtonColors(contentColor=Ink)) {
+                                                Text(areaFilter,Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Start,fontSize=12.sp)
+                                                Text("⌄",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                            }
+                                            DropdownMenu(expanded=areaMenuOpen,onDismissRequest={areaMenuOpen=false},modifier=Modifier.fillMaxWidth(.88f).background(SurfaceRaised)) {
+                                                areaOptions.forEach { option -> DropdownMenuItem(text={Text(option)},onClick={areaFilter=option;areaMenuOpen=false}) }
+                                            }
+                                        }
+                                        if(detailOptions.isNotEmpty()) {
+                                            Text("ویژگی‌های اختصاصی "+category,fontSize=11.sp,fontWeight=FontWeight.Bold,color=GoldLight)
+                                            detailOptions.forEach { spec ->
+                                                var menuOpen by remember(category,spec.label) { mutableStateOf(false) }
+                                                val selected=detailFilters[spec.label] ?: "همه"
+                                                Box(Modifier.fillMaxWidth()) {
+                                                    OutlinedButton(onClick={menuOpen=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,if(selected=="همه")BorderGold else GoldPrimary),colors=ButtonDefaults.outlinedButtonColors(contentColor=Ink)) {
+                                                        Text(spec.label+": "+selected,Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Start,fontSize=11.sp)
+                                                        Text("⌄",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                                    }
+                                                    DropdownMenu(expanded=menuOpen,onDismissRequest={menuOpen=false},modifier=Modifier.fillMaxWidth(.88f).background(SurfaceRaised)) {
+                                                        (listOf("همه")+spec.options).forEach { option -> DropdownMenuItem(text={Text(option)},onClick={detailFilters=if(option=="همه")detailFilters-spec.label else detailFilters+(spec.label to option);menuOpen=false}) }
                                                     }
                                                 }
                                             }
-                                            TextButton(onClick={
-                                                minPrice="";maxPrice="";sortOrder="جدیدترین";query="";category="همه"
-                                            }) { Text("پاک‌کردن فیلترها",fontSize=10.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal)) }
                                         }
-                                        Text("بازه قیمت بر اساس تومان است؛ آگهی‌های توافقی در فیلتر قیمت نمایش داده نمی‌شوند.",fontSize=10.sp,color=Color(0xFFAAA28F))
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Checkbox(checked=onlyWithPhoto,onCheckedChange={onlyWithPhoto=it},colors=CheckboxDefaults.colors(checkedColor=GoldPrimary,uncheckedColor=BorderGold,checkmarkColor=Color(0xFF080808)))
+                                            Text("فقط آگهی‌های دارای تصویر",fontSize=11.sp,color=Ink)
+                                        }
+                                        Divider(color=BorderGold.copy(alpha=.7f))
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            Text("ترتیب نمایش",fontSize=11.sp,color=Color(0xFFAAA28F))
+                                            Spacer(Modifier.weight(1f))
+                                            var sortMenuOpen by remember { mutableStateOf(false) }
+                                            Box {
+                                                TextButton(onClick={sortMenuOpen=true}) { Text(sortOrder,fontSize=12.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal)) }
+                                                DropdownMenu(expanded=sortMenuOpen,onDismissRequest={sortMenuOpen=false}) {
+                                                    listOf("جدیدترین","ارزان‌ترین","گران‌ترین").forEach { option -> DropdownMenuItem(text={Text(option)},onClick={sortMenuOpen=false;sortOrder=option}) }
+                                                }
+                                            }
+                                        }
+                                        Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                                            OutlinedButton(onClick={minPrice="";maxPrice="";areaFilter="همه محدوده‌ها";detailFilters=emptyMap();onlyWithPhoto=false;sortOrder="جدیدترین";query="";category="همه"},modifier=Modifier.weight(1f),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,BorderGold),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldLight)) { Text("حذف همه فیلترها",fontSize=11.sp) }
+                                            Button(onClick={filtersExpanded=false},modifier=Modifier.weight(1f).background(GoldMetal,RoundedCornerShape(12.dp)),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))) { Text("نمایش "+visible.size+" آگهی",fontSize=11.sp,fontWeight=FontWeight.ExtraBold) }
+                                        }
+                                        Text("آگهی‌های توافقی با تعیین بازه قیمت حذف می‌شوند؛ فیلتر ویژگی‌ها فقط روی اطلاعات ثبت‌شده اعمال می‌شود.",fontSize=10.sp,color=Color(0xFFAAA28F),lineHeight=16.sp)
                                     }
                                 }
                             }
@@ -2055,7 +2082,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                     Text(if(tab=="علاقه‌مندی") { if(favoritesSyncing)"در حال همگام‌سازی…" else if(favoritesSyncError.isNotBlank())favoritesSyncError else if(session==null)"ذخیره‌شده روی این دستگاه" else if(hasValidatedInternet)"همگام با حساب کاربری" else "ذخیره محلی؛ همگام‌سازی پس از اتصال" } else if(query.isBlank())"چیزهای تازه‌ای برای کشف کردن" else "نتایج جست‌وجوی «$query»",fontSize=11.sp,color=Color(0xFFAAA28F))
                                 }
                                 Surface(color=Mint,shape=RoundedCornerShape(30.dp)) {
-                                    val exactBadgeCount=if(tab=="خانه" && query.isBlank() && category=="همه" && minPrice.isBlank() && maxPrice.isBlank()) totalAdsCount else visible.size
+                                    val exactBadgeCount=if(tab=="خانه" && query.isBlank() && category=="همه" && minPrice.isBlank() && maxPrice.isBlank() && areaFilter=="همه محدوده‌ها" && detailFilters.isEmpty() && !onlyWithPhoto) totalAdsCount else visible.size
                                     Text(exactBadgeCount.toString()+" آگهی",Modifier.padding(horizontal=12.dp,vertical=7.dp),style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=11.sp,fontWeight=FontWeight.Bold)
                                 }
                             }
