@@ -719,13 +719,14 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 (context as ComponentActivity).runOnUiThread {
                     val incoming=record.optString("sender_id")!=session?.userId
                     when(tab) {
-                        "گفتگو" -> selectedConversation?.let{loadMessages(it,true)}
-                        "پیام‌ها" -> loadConversations(true)
-                        else -> if(eventType=="INSERT" && incoming) {
-                            incomingMessageAlert=true
-                            if(!MainActivity.isAppInForeground) showAdMessageNotification(context)
+                        "گفتگو" -> {
+                            if(selectedConversation?.id==record.optString("conversation_id")) selectedConversation?.let{loadMessages(it,true)}
+                            else if(eventType=="INSERT" && incoming) incomingMessageAlert=true
                         }
+                        "پیام‌ها" -> loadConversations(true)
+                        else -> if(eventType=="INSERT" && incoming) incomingMessageAlert=true
                     }
+                    if(eventType=="INSERT" && incoming && !MainActivity.isAppInForeground) showAdMessageNotification(context)
                     loadUnreadMessageCount()
                 }
             },
@@ -1122,7 +1123,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 tab == "پیام‌ها" -> Column(Modifier.fillMaxSize().background(Pale)) {
                     Row(Modifier.fillMaxWidth().background(SurfaceBlack).padding(horizontal=14.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
                         IconButton(onClick={tab="حساب"}) { Icon(Icons.Default.ArrowBack,"بازگشت") }
-                        Column(Modifier.weight(1f)) { Text("گفت‌وگوهای من",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Dark);Text(if(realtimeConnected)"● پیام‌رسان زنده فعال" else "در حال اتصال پیام‌رسان…",fontSize=11.sp,color=if(realtimeConnected)GoldLight else Color(0xFFAAA28F)) }
+                        Column(Modifier.weight(1f)) { Text("گفت‌وگوهای من",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=Dark);Text((if(unreadMessageCount>0) unreadMessageCount.toString()+" پیام خوانده‌نشده · " else "")+(if(realtimeConnected)"● پیام‌رسان زنده فعال" else "در حال اتصال پیام‌رسان…"),fontSize=11.sp,color=if(realtimeConnected)GoldLight else Color(0xFFAAA28F)) }
                         IconButton(onClick={loadConversations()}) { Icon(Icons.Default.Refresh,"بروزرسانی",tint=GoldPrimary) }
                     }
                     when {
@@ -1153,7 +1154,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         Column(Modifier.weight(1f)) {
                             Text(selectedConversation!!.peer,fontWeight=FontWeight.ExtraBold,color=Dark,fontSize=14.sp)
                             Text(selectedConversation!!.title,fontSize=10.sp,color=Color(0xFFAAA28F),maxLines=1)
-                            Text(if(realtimeConnected)"● اتصال زنده" else "در حال اتصال…",fontSize=9.sp,color=if(realtimeConnected)GoldLight else Color(0xFFAAA28F))
+                            Text(if(incomingMessageAlert)"پیام جدید در گفت‌وگوی دیگر" else if(realtimeConnected)"● اتصال زنده" else "در حال اتصال…",fontSize=9.sp,color=if(incomingMessageAlert)GoldPrimary else if(realtimeConnected)GoldLight else Color(0xFFAAA28F))
                         }
                         IconButton(onClick={loadMessages(selectedConversation!!)}) { Icon(Icons.Default.Refresh,"بروزرسانی پیام‌ها",tint=GoldPrimary) }
                     }
