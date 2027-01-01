@@ -550,6 +550,9 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var adminLoading by remember { mutableStateOf(false) }
     var adminError by remember { mutableStateOf("") }
     var adminActionId by remember { mutableStateOf("") }
+    var logoTapCount by remember { mutableIntStateOf(0) }
+    var logoLastTapAt by remember { mutableLongStateOf(0L) }
+    var adminQuery by remember { mutableStateOf("") }
     fun favoritesStorageKey(userId:String?) = if(userId.isNullOrBlank()) "ids_guest" else "ids_user_$userId"
     fun loadLocalFavorites(userId:String?):Set<String> {
         val prefs=context.getSharedPreferences("native_favorites",0)
@@ -1899,7 +1902,19 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             HomeHero(
                                 query=query,
                                 onQueryChange={query=it},
-                                onPost={postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی"}
+                                onPost={postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی"},
+                                onLogoTap={
+                                    val now=System.currentTimeMillis()
+                                    logoTapCount=if(now-logoLastTapAt<=2500L) logoTapCount+1 else 1
+                                    logoLastTapAt=now
+                                    if(logoTapCount>=7){
+                                        logoTapCount=0
+                                        adminError=""
+                                        adminQuery=""
+                                        if(session==null){tab="حساب";message="برای ورود به بخش مدیریت، ابتدا با حساب مدیر وارد شوید."}
+                                        else {tab="مدیریت";checkAdminAccess()}
+                                    }
+                                }
                             )
                         }
                         if(unreadMessageCount>0 || incomingMessageAlert) item {
@@ -2115,7 +2130,7 @@ private fun SectionHeading(title:String,subtitle:String){
 }
 
 @Composable
-private fun HomeHero(query:String,onQueryChange:(String)->Unit,onPost:()->Unit){
+private fun HomeHero(query:String,onQueryChange:(String)->Unit,onPost:()->Unit,onLogoTap:()->Unit){
     Box {
     Column(
         Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF1A160D),Color(0xFF3A2A10))))
@@ -2123,7 +2138,7 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onPost:()->Unit){
         verticalArrangement=Arrangement.spacedBy(11.dp)
     ){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            TransparentMarvdashtLogo(Modifier.size(49.dp))
+            TransparentMarvdashtLogo(Modifier.size(49.dp).clickable(onClick=onLogoTap))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
                 Text("نیازمندی‌های مرودشت",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal,shadow=Shadow(color=GoldPrimary.copy(alpha=.28f),offset=Offset(0f,2f),blurRadius=8f)))
                 Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=15.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal));Text("مرودشت، فارس",fontSize=11.sp,color=Color.White.copy(alpha=.82f))}
