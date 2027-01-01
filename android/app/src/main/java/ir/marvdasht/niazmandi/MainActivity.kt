@@ -51,7 +51,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.draw.clip
@@ -1447,7 +1446,7 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
         verticalArrangement=Arrangement.spacedBy(11.dp)
     ){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            Image(painter=painterResource(id=R.drawable.marvdasht_logo),contentDescription="نشان نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,filterQuality=FilterQuality.High,modifier=Modifier.size(43.dp))
+            Image(painter=painterResource(id=R.drawable.marvdasht_logo),contentDescription="نشان نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,modifier=Modifier.size(43.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
                 Text("نیازمندی‌های مرودشت",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal,shadow=Shadow(color=GoldPrimary.copy(alpha=.28f),offset=Offset(0f,2f),blurRadius=8f)))
                 Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=15.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal));Text("مرودشت، فارس",fontSize=11.sp,color=Color.White.copy(alpha=.82f))}
@@ -1512,7 +1511,6 @@ private fun LuxurySplashScreen() {
                     painter = painterResource(id = R.drawable.marvdasht_logo),
                     contentDescription = "نشان طلایی نیازمندی‌های مرودشت",
                     contentScale = ContentScale.Fit,
-                    filterQuality = FilterQuality.High,
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         scaleX = pulse
                         scaleY = pulse
