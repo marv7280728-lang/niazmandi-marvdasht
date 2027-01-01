@@ -42,7 +42,7 @@ internal class AdRealtimeSocket(
     private var refCounter = 0
     private var reconnectAttempts = 0
     @Volatile private var activeJoinRef: String? = null
-    @Volatile private var subscriptionIds: Set<Int> = emptySet()
+    @Volatile private var subscriptionIds: Set<Long> = emptySet()
     private var heartbeatTask: ScheduledFuture<*>? = null
     private var reconnectTask: ScheduledFuture<*>? = null
 
@@ -122,14 +122,14 @@ internal class AdRealtimeSocket(
                                 if (payload?.optString("status") == "ok") {
                                     val registrations = payload.optJSONObject("response")
                                         ?.optJSONArray("postgres_changes")
-                                    val ids = mutableSetOf<Int>()
+                                    val ids = mutableSetOf<Long>()
                                     if (registrations != null) {
                                         for (index in 0 until registrations.length()) {
                                             val registration = registrations.optJSONObject(index) ?: continue
                                             if (registration.optString("schema") == "public" &&
                                                 registration.optString("table") == "ad_messages") {
-                                                val id = registration.optInt("id", -1)
-                                                if (id > 0) ids += id
+                                                val id = registration.optLong("id", -1L)
+                                                if (id > 0L) ids += id
                                             }
                                         }
                                     }
@@ -162,7 +162,7 @@ internal class AdRealtimeSocket(
                         "postgres_changes" -> {
                             val payload = envelope.optJSONObject("payload")
                             val ids = payload?.optJSONArray("ids")
-                            val matches = ids != null && (0 until ids.length()).any { ids.optInt(it) in subscriptionIds }
+                            val matches = ids != null && (0 until ids.length()).any { ids.optLong(it) in subscriptionIds }
                             if (matches) runCatching { onEvent() }
                         }
                         "phx_error", "phx_close" -> {
@@ -197,7 +197,7 @@ internal class AdRealtimeSocket(
         if (stopped || socket !== failedSocket) return
         synchronized(lock) {
             if (reconnectTask?.isDone == false) return
-            val delaySeconds = minOf(3L shl reconnectAttempts.coerceAtMost(3), 30L)
+            val delaySeconds = minOf(3L * (1L shl reconnectAttempts.coerceAtMost(4)), 30L)
             reconnectAttempts = (reconnectAttempts + 1).coerceAtMost(4)
             reconnectTask = scheduler.schedule({
                 if (!stopped && socket === failedSocket) connect()
