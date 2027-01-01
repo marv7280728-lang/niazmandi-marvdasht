@@ -47,3 +47,10 @@
 - مدیر می‌تواند آگهی‌های در انتظار بررسی را تأیید و منتشر کند یا رد کند.
 - صندوق گزارش‌های کاربران از `ad_reports` خوانده می‌شود و نتیجه رسیدگی فقط با RPC موجود `admin_resolve_ad_report` ثبت می‌شود.
 - عملیات مستقیم تغییر وضعیت آگهی تحت سیاست RLS مدیر انجام می‌شود؛ APK هیچ کلید service-role ندارد.
+
+
+## Brand mark and refresh motion
+
+- The selected abstract gold ribbon mark is the shared Native identity for the launcher, Android system splash, in-app header, and Compose loading screen.
+- Pull-to-refresh on the ad feed displays the mark centered over the feed with a restrained rocking and floating animation; the previous lightning-bolt indicator is removed.
+- The splash animation uses a gentle scale, glow, and sway. The app remains black and metallic-gold, without city-specific imagery in the mark.
