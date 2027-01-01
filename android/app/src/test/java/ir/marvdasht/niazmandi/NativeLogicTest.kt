@@ -19,6 +19,13 @@ class NativeLogicTest {
     }
 
     @Test
+    fun publicPhoneRequiresExplicitConsentAndValidMobile() {
+        assertTrue(canDisplayPublicPhone("09123456789", true))
+        assertEquals(false, canDisplayPublicPhone("09123456789", false))
+        assertEquals(false, canDisplayPublicPhone("12345", true))
+    }
+
+    @Test
     fun everyListingCategoryHasSpecializedFields() {
         val categories = listOf(
             "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی",
