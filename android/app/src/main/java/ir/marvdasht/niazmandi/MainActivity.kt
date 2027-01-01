@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -392,14 +393,16 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     DisposableEffect(connectivityManager) {
         val callback=object:ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network:Network) {
-                hasValidatedInternet=hasValidatedConnection()
+                ContextCompat.getMainExecutor(context).execute { hasValidatedInternet=hasValidatedConnection() }
             }
             override fun onCapabilitiesChanged(network:Network,capabilities:NetworkCapabilities) {
-                hasValidatedInternet=capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                ContextCompat.getMainExecutor(context).execute {
+                    hasValidatedInternet=capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                }
             }
             override fun onLost(network:Network) {
-                hasValidatedInternet=hasValidatedConnection()
+                ContextCompat.getMainExecutor(context).execute { hasValidatedInternet=hasValidatedConnection() }
             }
         }
         val request=NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
