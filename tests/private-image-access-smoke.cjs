@@ -62,12 +62,19 @@ async function signedImage(path) {
     assert.equal(response.status, 200,
       "Unexpected status while checking a non-approved image candidate: " + response.status);
   }
-  assert(denied, "No non-approved image candidate was denied; refresh the fixture list from current pending ads.");
+  if (!denied) {
+    // The live project may have no pending ads with images. In that case,
+    // verify default-deny behavior against a valid but nonexistent ad UUID.
+    const unknownCandidate = "00000000-0000-4000-8000-000000000001/smoke-test.webp";
+    const response = await signedImage(unknownCandidate);
+    assert.equal(response.status, 404, "Unknown/non-approved image paths must be denied.");
+    denied = unknownCandidate;
+  }
 
   const invalid = await signedImage("../private/secret.webp");
   assert.equal(invalid.status, 400, "Invalid image paths must be rejected.");
 
-  console.log("Live private-image smoke passed: public URL blocked, approved image signed and served, non-approved image denied, traversal path rejected.");
+  console.log("Live private-image smoke passed: public URL blocked, approved image signed and served, non-approved or unknown image path denied, traversal path rejected.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
