@@ -830,3 +830,15 @@ body.modal-scroll-locked{overscroll-behavior:none;overflow:hidden}
 
 /* Mobile touch gestures must stay inside the open dialog. */
 html.modal-scroll-locked,body.modal-scroll-locked{overscroll-behavior:none}
+
+
+/* Authentic Achaemenid gold favorites and transparent brand mark */
+.brand-logo{background:transparent!important;border:0!important;box-shadow:none!important;filter:drop-shadow(0 2px 5px rgba(0,0,0,.16))}
+.brand{background:transparent!important}
+.fav{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .16s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
+.fav:active{transform:scale(.86)}
+.fav.on{color:#75460a!important;background:linear-gradient(145deg,#fff8d5 0%,#f1d27b 28%,#c38a25 66%,#87530e 100%)!important;border:1px solid #f6df9a!important;box-shadow:0 3px 12px rgba(174,119,24,.42),inset 0 1px 3px rgba(255,255,225,.9),inset 0 -2px 4px rgba(91,51,5,.3)!important;text-shadow:0 1px 0 rgba(255,255,255,.45)}
+@media(prefers-reduced-motion:reduce){.fav{transition:none}}
+.site-footer-links{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:9px 18px;margin:10px auto 2px;padding:12px 8px;border-top:1px solid rgba(255,255,255,.14);font-size:11px}
+.site-footer-links a{color:#f5d98e;text-decoration:none;font-weight:700}
+.site-footer-links a:hover{text-decoration:underline}
