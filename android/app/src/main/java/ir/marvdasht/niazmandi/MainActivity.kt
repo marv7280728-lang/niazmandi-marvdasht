@@ -545,6 +545,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 if(pendingDeletes.isNotEmpty()) {
                     val ids=pendingDeletes.joinToString(",")
                     api(context,"/rest/v1/ad_favorites?user_id=eq."+Uri.encode(current.userId)+"&ad_id=in.($ids)","DELETE",token=token)
+                    token=saved(context)?.takeIf{it.userId==current.userId}?.access ?: token
                 }
                 val raw=api(context,"/rest/v1/ad_favorites?select=ad_id&user_id=eq."+Uri.encode(current.userId),token=token)
                 token=saved(context)?.takeIf{it.userId==current.userId}?.access ?: token
@@ -553,18 +554,21 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 val candidates=(serverIds+localIds+guestIds)-pendingDeletes
                 val approvedIds=if(candidates.isEmpty()) emptySet() else {
                     val rawApproved=api(context,"/rest/v1/ads?select=id&status=eq.approved&id=in.("+candidates.joinToString(",")+")",token=token)
+                    token=saved(context)?.takeIf{it.userId==current.userId}?.access ?: token
                     val approvedArray=JSONArray(rawApproved)
                     (0 until approvedArray.length()).map{approvedArray.getJSONObject(it).optString("id")}.filter{it.isNotBlank()}.toSet()
                 }
                 val staleServerIds=serverIds-approvedIds
                 if(staleServerIds.isNotEmpty()) {
-                    api(context,"/rest/v1/ad_favorites?user_id=eq."+Uri.encode(current.userId)+"&ad_id=in.("+staleServerIds.joinToString(",")+")","DELETE",token=saved(context)?.access ?: token)
+                    api(context,"/rest/v1/ad_favorites?user_id=eq."+Uri.encode(current.userId)+"&ad_id=in.("+staleServerIds.joinToString(",")+")","DELETE",token=token)
+                    token=saved(context)?.takeIf{it.userId==current.userId}?.access ?: token
                 }
                 val toAdd=approvedIds-serverIds
                 if(toAdd.isNotEmpty()) {
                     val payload=JSONArray()
                     toAdd.forEach{payload.put(JSONObject().put("ad_id",it))}
-                    api(context,"/rest/v1/ad_favorites?on_conflict=user_id,ad_id","POST",payload.toString(),saved(context)?.access ?: token,prefer="resolution=ignore-duplicates,return=minimal")
+                    api(context,"/rest/v1/ad_favorites?on_conflict=user_id,ad_id","POST",payload.toString(),token,prefer="resolution=ignore-duplicates,return=minimal")
+                    token=saved(context)?.takeIf{it.userId==current.userId}?.access ?: token
                 }
                 prefs.edit().putStringSet(userKey,approvedIds).remove("ids_guest").remove(pendingKey).apply()
                 (context as ComponentActivity).runOnUiThread {
