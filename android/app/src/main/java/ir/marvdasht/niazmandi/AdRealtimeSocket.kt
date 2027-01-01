@@ -91,7 +91,7 @@ internal class AdRealtimeSocket(
                 heartbeatTask?.cancel(false)
                 heartbeatTask = scheduler.scheduleAtFixedRate({
                     if (!stopped && socket === webSocket) {
-                        webSocket.send(
+                        val sent = webSocket.send(
                             JSONObject()
                                 .put("topic", "phoenix")
                                 .put("event", "heartbeat")
@@ -99,6 +99,10 @@ internal class AdRealtimeSocket(
                                 .put("ref", nextRef())
                                 .toString()
                         )
+                        if (!sent) {
+                            setConnected(false)
+                            scheduleReconnect(webSocket)
+                        }
                     }
                 }, 20, 25, TimeUnit.SECONDS)
             }
@@ -120,6 +124,7 @@ internal class AdRealtimeSocket(
                         "postgres_changes" -> runCatching { onEvent() }
                         "phx_error", "phx_close" -> {
                             setConnected(false)
+                            webSocket.close(1011, "Realtime channel needs reconnect")
                             scheduleReconnect(webSocket)
                         }
                     }
