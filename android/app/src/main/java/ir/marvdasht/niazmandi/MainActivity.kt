@@ -1453,7 +1453,7 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
     Column(
         Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF1A160D),Color(0xFF3A2A10))))
             .padding(start=20.dp,end=20.dp,top=18.dp,bottom=22.dp),
-        verticalArrangement=Arrangement.spacedBy(15.dp)
+        verticalArrangement=Arrangement.spacedBy(11.dp)
     ){
         Row(verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
@@ -1461,15 +1461,6 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
                 Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=15.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal));Text("مرودشت، فارس",fontSize=11.sp,color=Color.White.copy(alpha=.82f))}
             }
             IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,"به‌روزرسانی",tint=Color.White)}
-        }
-        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-            Text("هر چیزی که دنبالش هستی،",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Color.White)
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Text("همین نزدیکی‌هاست",fontSize=23.sp,fontWeight=FontWeight.Black,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
-                Spacer(Modifier.width(7.dp))
-                Text("✦",fontSize=19.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
-            }
-            Text("خرید، فروش و خدمات؛ از مردم شهر خودت",fontSize=12.sp,color=Color.White.copy(alpha=.85f))
         }
         OutlinedTextField(
             value=query,onValueChange=onQueryChange,
@@ -1485,11 +1476,7 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
                 focusedTextColor=Dark,unfocusedTextColor=Dark,cursorColor=GoldPrimary
             )
         )
-        Row(verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){
-                Text("چیزی برای آگهی‌کردن داری؟",fontSize=12.sp,fontWeight=FontWeight.Bold,color=Color.White)
-                Text("رایگان ثبت کن و به همشهری‌ها برس",fontSize=10.sp,color=Color.White.copy(alpha=.78f))
-            }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
             Button(onClick=onPost,modifier=Modifier.background(GoldMetal,RoundedCornerShape(13.dp)),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808)),contentPadding=PaddingValues(horizontal=15.dp,vertical=10.dp)){
                 Icon(Icons.Default.AddCircle,null,modifier=Modifier.size(17.dp))
                 Spacer(Modifier.width(5.dp))
