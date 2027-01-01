@@ -532,6 +532,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     fun syncFavorites() {
         val current=session ?: return
         if(!hasValidatedInternet || favoritesSyncing) return
+        var token=saved(context)?.takeIf{it.userId==current.userId}?.access ?: current.access
         favoritesSyncing=true
         pool.execute {
             try {
@@ -541,17 +542,17 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 val localIds=prefs.getStringSet(userKey,emptySet())?.toSet() ?: emptySet()
                 val guestIds=prefs.getStringSet("ids_guest",emptySet())?.toSet() ?: emptySet()
                 val pendingDeletes=prefs.getStringSet(pendingKey,emptySet())?.toSet() ?: emptySet()
-                val token=saved(context)?.access ?: current.access
                 if(pendingDeletes.isNotEmpty()) {
                     val ids=pendingDeletes.joinToString(",")
                     api(context,"/rest/v1/ad_favorites?user_id=eq."+Uri.encode(current.userId)+"&ad_id=in.($ids)","DELETE",token=token)
                 }
-                val raw=api(context,"/rest/v1/ad_favorites?select=ad_id&user_id=eq."+Uri.encode(current.userId),token=saved(context)?.access ?: token)
+                val raw=api(context,"/rest/v1/ad_favorites?select=ad_id&user_id=eq."+Uri.encode(current.userId),token=token)
+                token=saved(context)?.takeIf{it.userId==current.userId}?.access ?: token
                 val serverArray=JSONArray(raw)
                 val serverIds=(0 until serverArray.length()).map{serverArray.getJSONObject(it).optString("ad_id")}.filter{it.isNotBlank()}.toSet()
                 val candidates=(serverIds+localIds+guestIds)-pendingDeletes
                 val approvedIds=if(candidates.isEmpty()) emptySet() else {
-                    val rawApproved=api(context,"/rest/v1/ads?select=id&status=eq.approved&id=in.("+candidates.joinToString(",")+")",token=saved(context)?.access ?: token)
+                    val rawApproved=api(context,"/rest/v1/ads?select=id&status=eq.approved&id=in.("+candidates.joinToString(",")+")",token=token)
                     val approvedArray=JSONArray(rawApproved)
                     (0 until approvedArray.length()).map{approvedArray.getJSONObject(it).optString("id")}.filter{it.isNotBlank()}.toSet()
                 }
@@ -589,13 +590,14 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         val userKey=favoritesStorageKey(current?.userId)
         prefs.edit().putStringSet(userKey,updated).apply()
         if(current!=null) {
+            val token=saved(context)?.takeIf{it.userId==current.userId}?.access ?: current.access
             val pendingKey="pending_delete_"+current.userId
             if(updated.contains(id)) {
                 val pending=(prefs.getStringSet(pendingKey,emptySet())?.toSet() ?: emptySet())-id
                 prefs.edit().putStringSet(pendingKey,pending).apply()
                 pool.execute {
                     try {
-                        api(context,"/rest/v1/ad_favorites?on_conflict=user_id,ad_id","POST",JSONObject().put("ad_id",id).toString(),saved(context)?.access ?: current.access,prefer="resolution=ignore-duplicates,return=minimal")
+                        api(context,"/rest/v1/ad_favorites?on_conflict=user_id,ad_id","POST",JSONObject().put("ad_id",id).toString(),token,prefer="resolution=ignore-duplicates,return=minimal")
                     }catch(e:Exception) {
                         (context as ComponentActivity).runOnUiThread { favoritesSyncError=e.message ?: "ذخیره علاقه‌مندی ناموفق بود" }
                     }
@@ -605,7 +607,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 prefs.edit().putStringSet(pendingKey,pending).apply()
                 pool.execute {
                     try {
-                        api(context,"/rest/v1/ad_favorites?user_id=eq."+Uri.encode(current.userId)+"&ad_id=eq."+Uri.encode(id),"DELETE",token=saved(context)?.access ?: current.access)
+                        api(context,"/rest/v1/ad_favorites?user_id=eq."+Uri.encode(current.userId)+"&ad_id=eq."+Uri.encode(id),"DELETE",token=token)
                         val remaining=(prefs.getStringSet(pendingKey,emptySet())?.toSet() ?: emptySet())-id
                         prefs.edit().putStringSet(pendingKey,remaining).apply()
                         (context as ComponentActivity).runOnUiThread { favoritesSyncError="" }
