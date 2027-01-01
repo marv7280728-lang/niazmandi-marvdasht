@@ -1339,7 +1339,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         if(busy) CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp,color=Color(0xFF080808))
                         else Icon(Icons.Default.Send,null,modifier=Modifier.size(17.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if(busy)"در حال ثبت و بارگذاری…" else if(pendingAdId.isNotBlank())"ادامه تکمیل آگهی" else "ارسال آگهی برای بررسی",fontWeight=FontWeight.ExtraBold)
+                        Text(if(busy)"در حال ثبت و بارگذاری…" else if(pendingAdId.isNotBlank())"ادامه تکمیل آگهی" else "ثبت نهایی و انتشار خودکار آگهی",fontWeight=FontWeight.ExtraBold)
                     }
                     }
                 }
