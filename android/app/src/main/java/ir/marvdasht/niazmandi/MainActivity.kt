@@ -427,6 +427,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var chatBusy by remember { mutableStateOf(false) }
     var chatError by remember { mutableStateOf("") }
     var realtimeConnected by remember { mutableStateOf(false) }
+    var unreadMessageCount by remember { mutableIntStateOf(0) }
+    var incomingMessageAlert by remember { mutableStateOf(false) }
     var reportTarget by remember { mutableStateOf<Ad?>(null) }
     var pendingChatAd by remember { mutableStateOf<Ad?>(null) }
     var reportReason by remember { mutableStateOf("اطلاعات نادرست") }
@@ -574,6 +576,17 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         if(hasValidatedInternet && (!initialLoadComplete || error.isNotBlank())) load()
     }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); splashMinElapsed = true }
+    fun loadUnreadMessageCount() {
+        val current=session
+        if(current==null){unreadMessageCount=0;incomingMessageAlert=false;return}
+        pool.execute {
+            try {
+                val raw=api(context,"/rest/v1/ad_messages?select=id&sender_id=neq."+Uri.encode(current.userId)+"&read_at=is.null&limit=500",token=saved(context)?.access ?: current.access)
+                val count=JSONArray(raw).length()
+                (context as ComponentActivity).runOnUiThread { unreadMessageCount=count }
+            }catch(_:Exception){}
+        }
+    }
     fun loadConversations(silent:Boolean=false) {
         val current=session
         if(current==null){tab="حساب";return}
@@ -598,7 +611,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 val raw=api(context,"/rest/v1/ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+Uri.encode(conversation.id)+"&order=created_at.asc&limit=200",token=saved(context)?.access ?: session?.access)
                 val arr=JSONArray(raw)
                 val result=(0 until arr.length()).map{i->val o=arr.getJSONObject(i);ChatMessage(o.optString("id"),o.optString("sender_id"),o.optString("body"),o.optString("created_at"),o.optString("read_at"))}
-                try{api(context,"/rest/v1/rpc/mark_ad_messages_read","POST",JSONObject().put("p_conversation_id",conversation.id).toString(),saved(context)?.access ?: session?.access)}catch(_:Exception){}
+                try{api(context,"/rest/v1/rpc/mark_ad_messages_read","POST",JSONObject().put("p_conversation_id",conversation.id).toString(),saved(context)?.access ?: session?.access);loadUnreadMessageCount()}catch(_:Exception){}
                 (context as ComponentActivity).runOnUiThread{messages=result;if(!silent)chatBusy=false}
             }catch(e:Exception){(context as ComponentActivity).runOnUiThread{if(!silent){chatError=e.message ?: "دریافت پیام‌ها ناموفق بود";chatBusy=false}}}
         }
@@ -628,14 +641,13 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }catch(e:Exception){(context as ComponentActivity).runOnUiThread{chatError=e.message ?: "ارسال پیام ناموفق بود";chatBusy=false}}
         }
     }
-    LaunchedEffect(tab, selectedConversation?.id, session?.access) {
+    LaunchedEffect(session?.access, hasValidatedInternet) {
         val current=session
-        if(current==null || (tab!="پیام‌ها" && tab!="گفتگو")) {
+        if(current==null || !hasValidatedInternet) {
             realtimeConnected=false
+            if(current==null) { unreadMessageCount=0;incomingMessageAlert=false }
             return@LaunchedEffect
         }
-        val activeConversation=if(tab=="گفتگو") selectedConversation?.id else null
-        if(tab=="گفتگو" && activeConversation.isNullOrBlank()) return@LaunchedEffect
         val socket=AdRealtimeSocket(
             API,
             KEY,
@@ -649,11 +661,16 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 latest.access
             },
             userId=current.userId,
-            conversationId=activeConversation,
-            onEvent={
+            conversationId=null,
+            onEvent={record,eventType->
                 (context as ComponentActivity).runOnUiThread {
-                    if(tab=="گفتگو") selectedConversation?.let{loadMessages(it,true)}
-                    else if(tab=="پیام‌ها") loadConversations(true)
+                    val incoming=record.optString("sender_id")!=session?.userId
+                    when(tab) {
+                        "گفتگو" -> selectedConversation?.let{loadMessages(it,true)}
+                        "پیام‌ها" -> loadConversations(true)
+                        else -> if(eventType=="INSERT" && incoming) incomingMessageAlert=true
+                    }
+                    loadUnreadMessageCount()
                 }
             },
             onConnectionChanged={connected->
@@ -673,13 +690,14 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     LaunchedEffect(messages.size, tab) {
         if(tab=="گفتگو" && messages.isNotEmpty()) chatListState.animateScrollToItem(messages.lastIndex)
     }
-    LaunchedEffect(tab, selectedConversation?.id, realtimeConnected) {
-        if(session==null || (tab!="پیام‌ها" && tab!="گفتگو") || realtimeConnected) return@LaunchedEffect
+    LaunchedEffect(session?.access, hasValidatedInternet, realtimeConnected, tab, selectedConversation?.id) {
+        if(session==null || !hasValidatedInternet || realtimeConnected) return@LaunchedEffect
         while(!realtimeConnected) {
             kotlinx.coroutines.delay(12000)
             if(realtimeConnected) break
             if(tab=="گفتگو") selectedConversation?.let{loadMessages(it,true)}
             else if(tab=="پیام‌ها") loadConversations(true)
+            else loadUnreadMessageCount()
         }
     }
     fun loadMyAds() {
@@ -1233,7 +1251,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                 Box(Modifier.size(42.dp).background(Mint,RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center) {
                                     Icon(when(label){"آگهی‌های من"->Icons.Default.FilterList;"پیام‌ها"->Icons.Default.Send;else->Icons.Default.Favorite},contentDescription=label,tint=GoldLight,modifier=Modifier.size(21.dp))
                                 }
-                                Text(label,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink,fontSize=13.sp)
+                                Text(if(label=="پیام‌ها" && unreadMessageCount>0)"پیام‌ها  •  "+unreadMessageCount else label,Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink,fontSize=13.sp)
                                 Text("‹",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=25.sp)
                             }
                         }
@@ -1489,6 +1507,27 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                 onRefresh={load()},
                                 onPost={postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی"}
                             )
+                        }
+                        if(unreadMessageCount>0 || incomingMessageAlert) item {
+                            Surface(
+                                Modifier.fillMaxWidth().padding(horizontal=16.dp).clickable {
+                                    incomingMessageAlert=false
+                                    tab="پیام‌ها"
+                                    loadConversations()
+                                },
+                                shape=RoundedCornerShape(16.dp),
+                                color=Mint,
+                                border=BorderStroke(1.dp,GoldPrimary)
+                            ) {
+                                Row(Modifier.padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                    Icon(Icons.Default.Send,null,tint=GoldLight)
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                        Text("پیام‌های مربوط به آگهی‌ها",fontWeight=FontWeight.Bold,color=GoldLight,fontSize=12.sp)
+                                        Text(if(unreadMessageCount>0) unreadMessageCount.toString()+" پیام خوانده‌نشده" else "پیام جدید دریافت شد",fontSize=10.sp,color=Ink)
+                                    }
+                                    Text("مشاهده",fontWeight=FontWeight.Bold,color=GoldLight,fontSize=11.sp)
+                                }
+                            }
                         }
                         item {
                             Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
