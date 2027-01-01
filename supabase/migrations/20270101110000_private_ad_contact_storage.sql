@@ -32,6 +32,9 @@ set search_path = ''
 as $function$
 declare new_id uuid;
 begin
+  if auth.uid() is null or coalesce((auth.jwt()->>'is_anonymous')::boolean, false) then
+    raise exception 'برای ثبت آگهی ابتدا با حساب کاربری وارد شوید.' using errcode='42501';
+  end if;
   perform private.consume_ad_submission_rate_limit();
   if char_length(trim(coalesce(p_title,''))) not between 3 and 70
     or char_length(trim(coalesce(p_seller,''))) not between 2 and 60
