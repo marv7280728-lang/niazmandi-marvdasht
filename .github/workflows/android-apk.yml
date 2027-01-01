@@ -94,6 +94,9 @@ jobs:
           grep -Fq 'access_token' AdRealtimeSocket.kt
           grep -Fq 'send_ad_message' MainActivity.kt
           grep -Fq 'mark_ad_messages_read' MainActivity.kt
+          grep -Fq 'unreadMessageCount' MainActivity.kt
+          grep -Fq 'incomingMessageAlert' MainActivity.kt
+          grep -Fq 'eventType=="INSERT"' MainActivity.kt
           ! grep -Fq 'service_role' AdRealtimeSocket.kt
 
       - name: Validate realtime database publication migration
