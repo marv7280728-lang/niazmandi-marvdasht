@@ -229,17 +229,11 @@ footer{padding:22px 10px 12px;line-height:2}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 
 /* Persepolis identity + polished app entrance */
-.app-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#176c55 0%,#0b4e3e 43%,#062f2b 100%);color:#fff;opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
+.app-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:17px;overflow:hidden;background:#080808;color:#fff;opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
 .app-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-.splash-halo{position:absolute;width:min(78vw,370px);aspect-ratio:1;border:1px solid #e4bd6d42;border-radius:50%;box-shadow:0 0 0 24px #e4bd6d0d,0 0 0 54px #e4bd6d08;animation:splash-orbit 5s linear infinite}
-.splash-mark{position:relative;z-index:1;width:112px;height:112px;object-fit:contain;filter:drop-shadow(0 12px 22px #031c16a8);animation:splash-rise .9s cubic-bezier(.2,.8,.2,1) both}
-.splash-title{position:relative;z-index:1;font-size:clamp(20px,5vw,25px);font-weight:800;letter-spacing:-.4px;text-shadow:0 3px 18px #031c1677}
-.splash-caption{position:relative;z-index:1;color:#d5e8df;font-size:11px;letter-spacing:.2px}
-.splash-progress{position:relative;z-index:1;width:118px;height:3px;margin-top:18px;border-radius:9px;background:#ffffff25;overflow:hidden}
-.splash-progress span{display:block;width:42%;height:100%;border-radius:9px;background:linear-gradient(90deg,#e4bd6d,#fff0bf);animation:splash-loading 1.35s ease-in-out infinite}
-@keyframes splash-loading{0%{transform:translateX(160%)}100%{transform:translateX(-260%)}}
-@keyframes splash-rise{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes splash-orbit{to{transform:rotate(360deg)}}
+.splash-mark{position:relative;z-index:1;width:min(66vw,270px);height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 0 18px #d4af3740);animation:splash-emblem-pulse 2.2s ease-in-out infinite}
+.splash-title{position:relative;z-index:1;margin:0;color:#fff1c2;font-size:clamp(20px,5vw,25px);font-weight:800;letter-spacing:-.4px;text-shadow:0 0 20px #d4af3740}
+@keyframes splash-emblem-pulse{0%,100%{transform:scale(.985);filter:brightness(.94) drop-shadow(0 0 12px #d4af3730)}50%{transform:scale(1.015);filter:brightness(1.12) drop-shadow(0 0 25px #d4af3766)}}
 @media(prefers-reduced-motion:reduce){.app-splash *{animation:none!important}.app-splash{transition:none}}
 
 /* Readable Persian listing copy */
