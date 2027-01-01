@@ -567,14 +567,16 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 }
                 prefs.edit().putStringSet(userKey,approvedIds).remove("ids_guest").remove(pendingKey).apply()
                 (context as ComponentActivity).runOnUiThread {
-                    favorites=approvedIds
+                    if(session?.userId==current.userId) favorites=approvedIds
                     favoritesSyncError=""
                     favoritesSyncing=false
+                    if(session?.userId!=current.userId && session!=null && hasValidatedInternet) syncFavorites()
                 }
             }catch(e:Exception) {
                 (context as ComponentActivity).runOnUiThread {
-                    favoritesSyncError=e.message ?: "همگام‌سازی علاقه‌مندی‌ها ناموفق بود"
+                    if(session?.userId==current.userId) favoritesSyncError=e.message ?: "همگام‌سازی علاقه‌مندی‌ها ناموفق بود"
                     favoritesSyncing=false
+                    if(session?.userId!=current.userId && session!=null && hasValidatedInternet) syncFavorites()
                 }
             }
         }
