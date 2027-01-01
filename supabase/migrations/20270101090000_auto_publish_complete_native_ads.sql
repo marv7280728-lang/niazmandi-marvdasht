@@ -28,6 +28,11 @@ begin
   if v_ad.status <> 'pending' or v_ad.source <> 'native' then
     return jsonb_build_object('status',v_ad.status,'reason_fa','این آگهی از مسیر انتشار خودکار پشتیبانی نمی‌کند.');
   end if;
+  if v_ad.contact_consent is distinct from true
+     or v_ad.contact_consent_by is distinct from auth.uid()
+     or v_ad.contact_consent_at is null then
+    return jsonb_build_object('status','pending','reason_fa','رضایت صریح برای نمایش عمومی شماره تماس ثبت نشده است؛ آگهی در صف بررسی مدیر می‌ماند.','manual_review',true);
+  end if;
   v_normalized_title := lower(regexp_replace(trim(coalesce(v_ad.title,'')), '[[:space:][:punct:]]', '', 'g'));
   if char_length(trim(coalesce(v_ad.title,''))) not between 3 and 70
      or char_length(trim(coalesce(v_ad.seller,''))) not between 2 and 60
@@ -74,6 +79,35 @@ begin
   return jsonb_build_object('status','approved','already_published',false,'reason_fa','آگهی کامل و بدون نشانه‌های اولیه اسپم بود.');
 end;
 $function$;
+-- Record the advertiser's explicit choice about public phone-number display.
+create or replace function public.set_ad_contact_consent(p_ad_id uuid, p_consent boolean)
+returns jsonb language plpgsql security definer set search_path = ''
+as $function$
+declare v_ad public.ads%rowtype;
+begin
+  if auth.uid() is null or coalesce((auth.jwt()->>'is_anonymous')::boolean, false) then
+    raise exception 'برای ثبت رضایت ابتدا با حساب کاربری وارد شوید.' using errcode = '42501';
+  end if;
+  select * into v_ad from public.ads where id=p_ad_id and owner_id=auth.uid() for update;
+  if not found then raise exception 'آگهی متعلق به این حساب پیدا نشد.' using errcode = '42501'; end if;
+  if v_ad.status <> 'pending' or v_ad.source <> 'native' then
+    raise exception 'رضایت فقط برای آگهی بومیِ در انتظار بررسی قابل ثبت است.' using errcode = '22023';
+  end if;
+  update public.ads
+  set contact_consent=coalesce(p_consent,false),
+      contact_consent_at=case when coalesce(p_consent,false) then now() else null end,
+      contact_consent_by=case when coalesce(p_consent,false) then auth.uid() else null end,
+      contact_consent_source=case when coalesce(p_consent,false) then 'native_submission' else null end
+  where id=p_ad_id and owner_id=auth.uid() and status='pending';
+  return jsonb_build_object('ok',true,'contact_consent',coalesce(p_consent,false));
+end;
+$function$;
+revoke all on function public.set_ad_contact_consent(uuid, boolean) from public;
+revoke all on function public.set_ad_contact_consent(uuid, boolean) from anon;
+grant execute on function public.set_ad_contact_consent(uuid, boolean) to authenticated;
+comment on function public.set_ad_contact_consent(uuid, boolean) is
+'Records an explicit, owner-authenticated choice for public phone-number display on a pending native ad.';
+
 revoke all on function public.finalize_ad_submission(uuid) from public;
 revoke all on function public.finalize_ad_submission(uuid) from anon;
 grant execute on function public.finalize_ad_submission(uuid) to authenticated;
