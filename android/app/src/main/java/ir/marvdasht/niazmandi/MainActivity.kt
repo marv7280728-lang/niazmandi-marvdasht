@@ -1,6 +1,12 @@
 package ir.marvdasht.niazmandi
 
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -10,6 +16,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Bundle
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -103,6 +110,35 @@ import java.util.concurrent.Executors
 private const val API = "https://mtelrdfxpwokijvbijot.supabase.co"
 private const val KEY = "sb_publishable_tA3ifS2Y60Fjtv7ELWaGLg_R_0hwvW4"
 private const val AUTH_REDIRECT = "ir.marvdasht.niazmandi://auth-callback"
+private const val AD_MESSAGE_NOTIFICATION_CHANNEL = "ad_messages"
+private const val AD_MESSAGE_NOTIFICATION_ID = 4101
+
+private fun ensureAdMessageNotificationChannel(context:Context) {
+    if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O) {
+        val manager=context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel=NotificationChannel(AD_MESSAGE_NOTIFICATION_CHANNEL,"پیام‌های آگهی",NotificationManager.IMPORTANCE_HIGH).apply {
+            description="اعلان پیام‌های جدید درباره آگهی‌های شما"
+            lockscreenVisibility=Notification.VISIBILITY_PRIVATE
+        }
+        manager.createNotificationChannel(channel)
+    }
+}
+
+private fun showAdMessageNotification(context:Context) {
+    if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) return
+    ensureAdMessageNotificationChannel(context)
+    val openApp=Intent(context,MainActivity::class.java).apply { flags=Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP }
+    val pending=PendingIntent.getActivity(context,AD_MESSAGE_NOTIFICATION_ID,openApp,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val builder=if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O) Notification.Builder(context,AD_MESSAGE_NOTIFICATION_CHANNEL) else Notification.Builder(context)
+    builder.setSmallIcon(android.R.drawable.ic_dialog_email)
+        .setContentTitle("پیام جدید درباره آگهی")
+        .setContentText("در نیازمندی‌های مرودشت پیام تازه‌ای دریافت کردید.")
+        .setContentIntent(pending)
+        .setAutoCancel(true)
+        .setVisibility(Notification.VISIBILITY_PRIVATE)
+    if(Build.VERSION.SDK_INT<Build.VERSION_CODES.O) builder.priority=Notification.PRIORITY_HIGH
+    (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(AD_MESSAGE_NOTIFICATION_ID,builder.build())
+}
 private val GoldPrimary = Color(0xFFD4AF37)
 private val GoldLight = Color(0xFFFFF1C2)
 private val GoldDeep = Color(0xFF8B5E14)
@@ -150,14 +186,18 @@ private fun authCallbackParameters(uri:Uri):Map<String,String> {
 }
 
 class MainActivity : FragmentActivity() {
+    companion object { @Volatile var isAppInForeground:Boolean=false }
     private var authCallbackUri by mutableStateOf<Uri?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ensureAdMessageNotificationChannel(this)
         authCallbackUri=intent?.data
         window.statusBarColor = android.graphics.Color.rgb(8,8,8)
         window.navigationBarColor = android.graphics.Color.rgb(8,8,8)
         setContent { Marketplace(this,authCallbackUri) }
     }
+    override fun onStart() { super.onStart();isAppInForeground=true }
+    override fun onStop() { isAppInForeground=false;super.onStop() }
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -429,6 +469,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var realtimeConnected by remember { mutableStateOf(false) }
     var unreadMessageCount by remember { mutableIntStateOf(0) }
     var incomingMessageAlert by remember { mutableStateOf(false) }
+    var notificationPermissionAsked by remember { mutableStateOf(false) }
+    val notificationPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var reportTarget by remember { mutableStateOf<Ad?>(null) }
     var pendingChatAd by remember { mutableStateOf<Ad?>(null) }
     var reportReason by remember { mutableStateOf("اطلاعات نادرست") }
@@ -646,6 +688,12 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }catch(e:Exception){(context as ComponentActivity).runOnUiThread{chatError=e.message ?: "ارسال پیام ناموفق بود";chatBusy=false}}
         }
     }
+    LaunchedEffect(tab) {
+        if(tab=="پیام‌ها" && Build.VERSION.SDK_INT>=33 && !notificationPermissionAsked && ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionAsked=true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     LaunchedEffect(session?.access, hasValidatedInternet) {
         val current=session
         if(current==null || !hasValidatedInternet) {
@@ -673,7 +721,10 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     when(tab) {
                         "گفتگو" -> selectedConversation?.let{loadMessages(it,true)}
                         "پیام‌ها" -> loadConversations(true)
-                        else -> if(eventType=="INSERT" && incoming) incomingMessageAlert=true
+                        else -> if(eventType=="INSERT" && incoming) {
+                            incomingMessageAlert=true
+                            if(!MainActivity.isAppInForeground) showAdMessageNotification(context)
+                        }
                     }
                     loadUnreadMessageCount()
                 }
