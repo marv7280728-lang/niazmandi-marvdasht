@@ -1299,25 +1299,38 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 else -> Scaffold(
                     containerColor=Pale,
                     bottomBar={
-                        Surface(color=SurfaceBlack, shadowElevation=14.dp) {
-                            Row(
-                                Modifier.fillMaxWidth().navigationBarsPadding().height(70.dp).padding(horizontal=7.dp),
-                                verticalAlignment=Alignment.CenterVertically,
-                                horizontalArrangement=Arrangement.SpaceAround
-                            ) {
-                                PremiumNavItem("خانه",Icons.Default.Home,tab=="خانه",Modifier.weight(1f)) { tab="خانه" }
-                                PremiumNavItem("ذخیره‌ها",Icons.Default.Favorite,tab=="علاقه‌مندی",Modifier.weight(1f)) { tab="علاقه‌مندی" }
-                                Column(
-                                    Modifier.weight(1f).fillMaxHeight().clickable { postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی" }.padding(top=4.dp),
-                                    horizontalAlignment=Alignment.CenterHorizontally,
-                                    verticalArrangement=Arrangement.Center
+                        Surface(
+                            color=SurfaceBlack,
+                            shape=RoundedCornerShape(topStart=23.dp,topEnd=23.dp),
+                            border=BorderStroke(1.dp,BorderGold),
+                            shadowElevation=18.dp
+                        ) {
+                            Column {
+                                Box(Modifier.fillMaxWidth().height(1.5.dp).background(GoldMetal))
+                                Row(
+                                    Modifier.fillMaxWidth().navigationBarsPadding().height(76.dp).padding(horizontal=9.dp,vertical=6.dp),
+                                    verticalAlignment=Alignment.CenterVertically,
+                                    horizontalArrangement=Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Box(Modifier.size(43.dp).background(GoldMetal,CircleShape).border(1.dp,GoldLight.copy(alpha=.5f),CircleShape),contentAlignment=Alignment.Center) {
-                                        Icon(Icons.Default.AddCircle,"ثبت آگهی",tint=Color(0xFF080808),modifier=Modifier.size(25.dp))
+                                    PremiumNavItem("خانه",Icons.Default.Home,tab=="خانه",Modifier.weight(1f)) { tab="خانه" }
+                                    PremiumNavItem("ذخیره‌ها",Icons.Default.Favorite,tab=="علاقه‌مندی",Modifier.weight(1f)) { tab="علاقه‌مندی" }
+                                    Column(
+                                        Modifier.weight(1.12f).fillMaxHeight().clickable { postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی" },
+                                        horizontalAlignment=Alignment.CenterHorizontally,
+                                        verticalArrangement=Arrangement.Center
+                                    ) {
+                                        Box(
+                                            Modifier.size(45.dp).shadow(7.dp,CircleShape).background(GoldMetal,CircleShape)
+                                                .border(1.dp,GoldLight.copy(alpha=.8f),CircleShape),
+                                            contentAlignment=Alignment.Center
+                                        ) {
+                                            Icon(Icons.Default.AddCircle,"ثبت آگهی",tint=Color(0xFF080808),modifier=Modifier.size(24.dp))
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text("ثبت آگهی",fontSize=9.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
                                     }
-                                    Text("ثبت آگهی",fontSize=10.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                    PremiumNavItem("حساب من",Icons.Default.AccountCircle,tab=="حساب",Modifier.weight(1f)) { tab="حساب" }
                                 }
-                                PremiumNavItem("حساب من",Icons.Default.AccountCircle,tab=="حساب",Modifier.weight(1f)) { tab="حساب" }
                             }
                         }
                     }
@@ -1440,9 +1453,8 @@ private fun GoldCornerRibbons(modifier:Modifier=Modifier) {
             .background(GoldMetal))
         Box(Modifier.align(Alignment.TopStart).offset(x=(-28).dp,y=37.dp).rotate(-45f).width(112.dp).height(2.dp)
             .background(GoldMetal))
-        Box(Modifier.align(Alignment.BottomEnd).offset(x=34.dp,y=(-20).dp).rotate(-45f).width(138.dp).height(5.dp)
-            .background(GoldMetal))
-        Box(Modifier.align(Alignment.BottomEnd).offset(x=28.dp,y=(-37).dp).rotate(-45f).width(112.dp).height(2.dp)
+        // The former lower-right ribbon crossed the hero's post-ad button; keep the accent safely above the action row.
+        Box(Modifier.align(Alignment.TopEnd).offset(x=34.dp,y=5.dp).rotate(45f).width(92.dp).height(3.dp)
             .background(GoldMetal))
     }
 }
@@ -1760,28 +1772,31 @@ private fun FormSection(title:String,subtitle:String,content:@Composable ColumnS
 @Composable
 private fun PremiumNavItem(label:String,icon:androidx.compose.ui.graphics.vector.ImageVector,selected:Boolean,modifier:Modifier=Modifier,onClick:()->Unit){
     val iconScale by animateFloatAsState(
-        targetValue=if(selected)1.08f else 1f,
-        animationSpec=spring(dampingRatio=.62f,stiffness=520f),
+        targetValue=if(selected)1.06f else 1f,
+        animationSpec=spring(dampingRatio=.7f,stiffness=560f),
         label="navIconScale"
     )
     Column(
-        modifier.fillMaxHeight().clickable(onClick=onClick).padding(vertical=5.dp),
+        modifier.fillMaxHeight().clickable(onClick=onClick).padding(vertical=3.dp),
         horizontalAlignment=Alignment.CenterHorizontally,
         verticalArrangement=Arrangement.Center
     ) {
         Box(
             Modifier
-                .size(if(selected)43.dp else 39.dp)
+                .size(if(selected)39.dp else 35.dp)
                 .graphicsLayer { scaleX=iconScale; scaleY=iconScale }
-                .shadow(if(selected)8.dp else 4.dp,CircleShape)
-                .background(GoldMetal,CircleShape)
-                .border(1.dp,GoldLight.copy(alpha=if(selected).82f else .48f),CircleShape),
+                .shadow(if(selected)5.dp else 1.dp,CircleShape)
+                .background(if(selected)GoldMetal else SurfaceRaised,CircleShape)
+                .border(1.dp,if(selected)GoldLight.copy(alpha=.88f) else BorderGold.copy(alpha=.72f),CircleShape),
             contentAlignment=Alignment.Center
         ) {
-            Icon(icon,contentDescription=label,tint=Color(0xFF080808),modifier=Modifier.size(if(selected)23.dp else 21.dp))
+            Icon(icon,contentDescription=label,tint=if(selected)Color(0xFF080808) else GoldLight.copy(alpha=.9f),modifier=Modifier.size(if(selected)21.dp else 19.dp))
         }
         Spacer(Modifier.height(3.dp))
-        Text(label,fontSize=9.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+        Text(
+            label,fontSize=9.sp,fontWeight=if(selected)FontWeight.ExtraBold else FontWeight.Medium,
+            color=if(selected)GoldLight else Ink.copy(alpha=.82f)
+        )
     }
 }
 
