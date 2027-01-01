@@ -96,6 +96,8 @@ jobs:
           grep -Fq 'mark_ad_messages_read' MainActivity.kt
           grep -Fq 'unreadMessageCount' MainActivity.kt
           grep -Fq 'incomingMessageAlert' MainActivity.kt
+          grep -Fq 'incomingMessageAlertConversationId' MainActivity.kt
+          grep -Fq 'foregroundForCompose' MainActivity.kt
           grep -Fq 'eventType=="INSERT"' MainActivity.kt
           grep -Fq 'showAdMessageNotification(context)' MainActivity.kt
           grep -Fq 'POST_NOTIFICATIONS' ../../../../AndroidManifest.xml
