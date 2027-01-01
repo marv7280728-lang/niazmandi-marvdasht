@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -420,6 +421,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var myAdsError by remember { mutableStateOf("") }
     var conversations by remember { mutableStateOf<List<Conversation>>(emptyList()) }
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
+    val chatListState = rememberLazyListState()
     var selectedConversation by remember { mutableStateOf<Conversation?>(null) }
     var chatBody by remember { mutableStateOf("") }
     var chatBusy by remember { mutableStateOf(false) }
@@ -667,6 +669,9 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             socket.close()
             realtimeConnected=false
         }
+    }
+    LaunchedEffect(messages.size, tab) {
+        if(tab=="گفتگو" && messages.isNotEmpty()) chatListState.animateScrollToItem(messages.lastIndex)
     }
     LaunchedEffect(tab, selectedConversation?.id, realtimeConnected) {
         if(session==null || (tab!="پیام‌ها" && tab!="گفتگو") || realtimeConnected) return@LaunchedEffect
@@ -1081,7 +1086,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     if(chatBusy && messages.isEmpty()) {
                         PremiumLoadingState("در حال دریافت پیام‌ها…",Modifier.weight(1f).fillMaxWidth())
                     } else {
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=13.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                        LazyColumn(state=chatListState,modifier=Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=13.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                             items(messages,key={it.id}) { msg ->
                                 val mine=msg.senderId==session?.userId
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine)Arrangement.Start else Arrangement.End) {
