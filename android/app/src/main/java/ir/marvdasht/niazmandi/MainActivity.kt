@@ -62,6 +62,8 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -248,8 +250,8 @@ private fun api(context:Context, path:String, method:String="GET", body:String?=
     fun request(bearer:String):Pair<Int,String> {
         val connection=URL(API+path).openConnection() as HttpURLConnection
         connection.requestMethod=method
-        connection.connectTimeout=15000
-        connection.readTimeout=20000
+        connection.connectTimeout=9000
+        connection.readTimeout=14000
         connection.setRequestProperty("apikey",KEY)
         connection.setRequestProperty("Authorization","Bearer "+bearer)
         connection.setRequestProperty("Content-Type","application/json")
@@ -396,8 +398,26 @@ private fun loadSessionJson(context:Context):String? {
     return null
 }
 
-private fun resolveAdImages(context:Context,items:List<Ad>,token:String?=null):List<Ad> {
-    val paths=items.flatMap{it.imagePaths}.distinct()
+private fun countApprovedAds(context:Context):Int? {
+    val connection=URL(API+"/rest/v1/ads?select=id&status=eq.approved").openConnection() as HttpURLConnection
+    connection.requestMethod="GET"
+    connection.connectTimeout=9000
+    connection.readTimeout=12000
+    connection.setRequestProperty("apikey",KEY)
+    connection.setRequestProperty("Authorization","Bearer "+KEY)
+    connection.setRequestProperty("Prefer","count=exact")
+    connection.setRequestProperty("Range-Unit","items")
+    connection.setRequestProperty("Range","0-0")
+    return try {
+        val code=connection.responseCode
+        val stream=if(code in 200..299)connection.inputStream else connection.errorStream
+        stream?.use { it.readBytes() }
+        connection.getHeaderField("Content-Range")?.substringAfterLast('/')?.toIntOrNull()
+    } finally { connection.disconnect() }
+}
+
+private fun resolveAdImages(context:Context,items:List<Ad>,token:String?=null,includeGallery:Boolean=false):List<Ad> {
+    val paths=items.flatMap{if(includeGallery)it.imagePaths else it.imagePaths.take(1)}.distinct()
     if(paths.isEmpty())return items
     val signed=mutableMapOf<String,String>()
     paths.chunked(50).forEach { batch ->
@@ -413,8 +433,9 @@ private fun resolveAdImages(context:Context,items:List<Ad>,token:String?=null):L
         } catch (_:Exception) { }
     }
     return items.map { ad ->
-        val urls=ad.imagePaths.mapNotNull{signed[it]}
-        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls,imageUrlMap=ad.imagePaths.mapNotNull{path->signed[path]?.let{path to it}}.toMap())
+        val selectedPaths=if(includeGallery)ad.imagePaths else ad.imagePaths.take(1)
+        val urls=selectedPaths.mapNotNull{signed[it]}
+        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls,imageUrlMap=selectedPaths.mapNotNull{path->signed[path]?.let{path to it}}.toMap())
     }
 }
 
@@ -429,10 +450,10 @@ private fun saved(context:Context):Session? {
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
-    val pool = remember { Executors.newSingleThreadExecutor() }
+    val pool = remember { Executors.newFixedThreadPool(4) }
     val connectivityManager = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
     fun hasValidatedConnection():Boolean {
         val network=connectivityManager.activeNetwork ?: return false
@@ -461,6 +482,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         onDispose { runCatching { connectivityManager.unregisterNetworkCallback(callback) } }
     }
     var ads by remember { mutableStateOf<List<Ad>>(emptyList()) }
+    var totalAdsCount by remember { mutableIntStateOf(0) }
     var myAds by remember { mutableStateOf<List<Ad>>(emptyList()) }
     var myAdsLoading by remember { mutableStateOf(false) }
     var myAdsError by remember { mutableStateOf("") }
@@ -729,10 +751,20 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         pool.execute {
             try {
                 val result = resolveAdImages(context,readAds(api(context,"/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,details,contact_consent,source,source_sync_managed,status,owner_id,image_paths&status=eq.approved&order=created_at.desc,id.desc&limit=200")))
-                (context as ComponentActivity).runOnUiThread { ads = result; loading = false; initialLoadComplete = true }
+                val accurateCount=runCatching { countApprovedAds(context) }.getOrNull()
+                (context as ComponentActivity).runOnUiThread { ads = result; totalAdsCount=accurateCount ?: maxOf(totalAdsCount,result.size); loading = false; initialLoadComplete = true }
             } catch (e:Exception) {
                 (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false; initialLoadComplete = true }
             }
+        }
+    }
+    fun openAdDetail(ad:Ad) {
+        detail=ad
+        if(ad.imagePaths.size<=1 || ad.imageUrls.size>=ad.imagePaths.size) return
+        val token=session?.access
+        pool.execute {
+            val full=runCatching { resolveAdImages(context,listOf(ad),token,includeGallery=true).firstOrNull() }.getOrNull()
+            if(full!=null) (context as ComponentActivity).runOnUiThread { if(detail?.id==ad.id) detail=full }
         }
     }
     fun refreshConnection() {
@@ -742,7 +774,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     LaunchedEffect(hasValidatedInternet) {
         if(hasValidatedInternet && (!initialLoadComplete || error.isNotBlank())) load()
     }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); splashMinElapsed = true }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(850); splashMinElapsed = true }
     fun loadUnreadMessageCount() {
         val current=session
         if(current==null){unreadMessageCount=0;incomingMessageAlert=false;return}
@@ -792,7 +824,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 val allowed=raw.trim().trim('"').equals("true",ignoreCase=true)
                 (context as ComponentActivity).runOnUiThread {
                     isAdmin=allowed
-                    if(!allowed && tab=="مدیریت") tab="حساب"
+                    if(allowed && tab=="مدیریت") loadAdminData()
+                    else if(!allowed && tab=="مدیریت") adminError="این حساب دسترسی مدیر ندارد. اگر نقش مدیر تازه فعال شده، دوباره بررسی کن."
                 }
             }catch(_:Exception) {
                 (context as ComponentActivity).runOnUiThread { isAdmin=false }
@@ -1484,7 +1517,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         else -> LazyColumn(contentPadding=PaddingValues(13.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                             items(myAds,key={it.id}){ad->
                                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-                                    AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})
+                                    AdCard(ad,favorites.contains(ad.id),{openAdDetail(ad)},{toggleFavorite(ad.id)})
                                     FlowRow(
                                         Modifier.fillMaxWidth().padding(horizontal=16.dp),
                                         horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.End),
@@ -1539,7 +1572,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             }
                         }
                     }
-                    if(isAdmin) Surface(Modifier.fillMaxWidth().clickable { tab="مدیریت";loadAdminData() },shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
+                    Surface(Modifier.fillMaxWidth().clickable { tab="مدیریت";adminError="";if(isAdmin)loadAdminData() else checkAdminAccess() },shape=RoundedCornerShape(17.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
                         Row(Modifier.padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.size(42.dp).background(Mint,RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center) { Icon(Icons.Default.Security,null,tint=GoldLight,modifier=Modifier.size(21.dp)) }
                             Text("پنل مدیریت آگهی‌ها و گزارش‌ها",Modifier.weight(1f),fontWeight=FontWeight.SemiBold,color=Ink,fontSize=13.sp)
@@ -1600,7 +1633,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     }
                     if(adminError.isNotBlank()) Text(adminError,Modifier.fillMaxWidth().padding(horizontal=16.dp),color=MaterialTheme.colorScheme.error,fontSize=11.sp)
                     when {
-                        !isAdmin -> BlankState("دسترسی مدیر برای این حساب فعال نیست.","بازگشت"){tab="حساب"}
+                        !isAdmin -> BlankState("دسترسی مدیر برای این حساب فعال نیست.","بررسی دوباره دسترسی"){checkAdminAccess()}
                         adminLoading -> PremiumLoadingState("در حال دریافت اطلاعات مدیریت…",Modifier.fillMaxSize())
                         adminSection=="آگهی‌ها" && adminPendingAds.isEmpty() -> BlankState("آگهی در انتظار بررسی وجود ندارد.","بروزرسانی"){loadAdminData()}
                         adminSection=="گزارش‌ها" && adminReports.isEmpty() -> BlankState("گزارش در انتظار رسیدگی وجود ندارد.","بروزرسانی"){loadAdminData()}
@@ -1839,8 +1872,13 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         }
                     }
                 ){ padding ->
+                    PullToRefreshBox(
+                        isRefreshing=loading,
+                        onRefresh={load()},
+                        modifier=Modifier.fillMaxSize().padding(padding)
+                    ) {
                     LazyColumn(
-                        Modifier.fillMaxSize().padding(padding),
+                        Modifier.fillMaxSize(),
                         contentPadding=PaddingValues(bottom=18.dp),
                         verticalArrangement=Arrangement.spacedBy(14.dp)
                     ){
@@ -1848,7 +1886,6 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             HomeHero(
                                 query=query,
                                 onQueryChange={query=it},
-                                onRefresh={load()},
                                 onPost={postOpenedAt=System.currentTimeMillis();tab="ثبت آگهی"}
                             )
                         }
@@ -1945,16 +1982,18 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                     Text(if(tab=="علاقه‌مندی") { if(favoritesSyncing)"در حال همگام‌سازی…" else if(favoritesSyncError.isNotBlank())favoritesSyncError else if(session==null)"ذخیره‌شده روی این دستگاه" else if(hasValidatedInternet)"همگام با حساب کاربری" else "ذخیره محلی؛ همگام‌سازی پس از اتصال" } else if(query.isBlank())"چیزهای تازه‌ای برای کشف کردن" else "نتایج جست‌وجوی «$query»",fontSize=11.sp,color=Color(0xFFAAA28F))
                                 }
                                 Surface(color=Mint,shape=RoundedCornerShape(30.dp)) {
-                                    Text(visible.size.toString()+" آگهی",Modifier.padding(horizontal=12.dp,vertical=7.dp),style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=11.sp,fontWeight=FontWeight.Bold)
+                                    val exactBadgeCount=if(tab=="خانه" && query.isBlank() && category=="همه" && minPrice.isBlank() && maxPrice.isBlank()) totalAdsCount else visible.size
+                                    Text(exactBadgeCount.toString()+" آگهی",Modifier.padding(horizontal=12.dp,vertical=7.dp),style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=11.sp,fontWeight=FontWeight.Bold)
                                 }
                             }
                         }
                         when {
-                            loading -> item { ListingSkeletons() }
-                            error.isNotBlank() -> item { BlankState(error,"تلاش دوباره"){load()} }
+                            loading && ads.isEmpty() -> item { ListingSkeletons() }
+                            error.isNotBlank() && ads.isEmpty() -> item { BlankState(error,"تلاش دوباره"){load()} }
                             visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
-                            else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{detail=ad},{toggleFavorite(ad.id)})}
+                            else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{openAdDetail(ad)},{toggleFavorite(ad.id)})}
                         }
+                    }
                     }
                 }
             }
@@ -1996,6 +2035,25 @@ private fun OfflineConnectionScreen(onRetry:()->Unit) {
 }
 
 @Composable
+private fun TransparentMarvdashtLogo(modifier:Modifier=Modifier) {
+    val context=LocalContext.current
+    val bitmap=remember(context) {
+        BitmapFactory.decodeResource(context.resources,R.drawable.marvdasht_logo)?.copy(Bitmap.Config.ARGB_8888,true)?.apply {
+            for(y in 0 until height) for(x in 0 until width) {
+                val pixel=getPixel(x,y)
+                val red=android.graphics.Color.red(pixel)
+                val green=android.graphics.Color.green(pixel)
+                val blue=android.graphics.Color.blue(pixel)
+                val luminance=(red*.2126+green*.7152+blue*.0722).toInt()
+                val alpha=when { luminance<=12 -> 0; luminance>=66 -> 255; else -> ((luminance-12)*255/54).coerceIn(0,255) }
+                setPixel(x,y,android.graphics.Color.argb(alpha,red,green,blue))
+            }
+        }
+    }
+    if(bitmap!=null) Image(bitmap=bitmap.asImageBitmap(),contentDescription="نشان طلایی نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,modifier=modifier)
+}
+
+@Composable
 private fun SectionHeading(title:String,subtitle:String){
     Column(Modifier.padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
         Text(title,fontSize=18.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
@@ -2004,7 +2062,7 @@ private fun SectionHeading(title:String,subtitle:String){
 }
 
 @Composable
-private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Unit,onPost:()->Unit){
+private fun HomeHero(query:String,onQueryChange:(String)->Unit,onPost:()->Unit){
     Box {
     Column(
         Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF080808),Color(0xFF1A160D),Color(0xFF3A2A10))))
@@ -2012,12 +2070,12 @@ private fun HomeHero(query:String,onQueryChange:(String)->Unit,onRefresh:()->Uni
         verticalArrangement=Arrangement.spacedBy(11.dp)
     ){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            Image(painter=painterResource(id=R.drawable.marvdasht_logo),contentDescription="نشان نیازمندی‌های مرودشت",contentScale=ContentScale.Fit,modifier=Modifier.size(43.dp))
+            TransparentMarvdashtLogo(Modifier.size(49.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
                 Text("نیازمندی‌های مرودشت",fontSize=18.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal,shadow=Shadow(color=GoldPrimary.copy(alpha=.28f),offset=Offset(0f,2f),blurRadius=8f)))
                 Row(verticalAlignment=Alignment.CenterVertically){Text("⌖",fontSize=15.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal));Text("مرودشت، فارس",fontSize=11.sp,color=Color.White.copy(alpha=.82f))}
             }
-            IconButton(onClick=onRefresh){Icon(Icons.Default.Refresh,"به‌روزرسانی",tint=Color.White)}
+            Spacer(Modifier.width(2.dp))
         }
         OutlinedTextField(
             value=query,onValueChange=onQueryChange,
@@ -2185,7 +2243,18 @@ private fun FavoriteHeart(favorite:Boolean,onClick:()->Unit,modifier:Modifier=Mo
             },fontSize=11.sp,color=GoldPrimary)
         }
         IconButton(onClick={pulse++;onClick()},modifier=Modifier.fillMaxSize()) {
-            Icon(Icons.Default.Favorite,contentDescription=if(favorite)"حذف آگهی از ذخیره‌ها" else "ذخیره آگهی",tint=if(favorite)GoldPrimary else Color(0xFFBBC5C0),modifier=Modifier.size(19.dp).scale(selectedScale*(1f+burst*.34f)).rotate(burst*12f))
+            Canvas(Modifier.size(20.dp).scale(selectedScale*(1f+burst*.34f)).rotate(burst*12f)) {
+                val heart=androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width*.5f,size.height*.9f)
+                    cubicTo(size.width*.38f,size.height*.78f,size.width*.06f,size.height*.52f,size.width*.06f,size.height*.30f)
+                    cubicTo(size.width*.06f,size.height*.10f,size.width*.32f,size.height*.02f,size.width*.5f,size.height*.22f)
+                    cubicTo(size.width*.68f,size.height*.02f,size.width*.94f,size.height*.10f,size.width*.94f,size.height*.30f)
+                    cubicTo(size.width*.94f,size.height*.52f,size.width*.62f,size.height*.78f,size.width*.5f,size.height*.9f)
+                    close()
+                }
+                drawPath(heart,if(favorite)GoldMetal else Color(0xFFBBC5C0))
+                if(favorite) drawPath(heart,Color(0xFFFFE9A0).copy(alpha=.85f),style=androidx.compose.ui.graphics.drawscope.Stroke(width=size.minDimension*.045f))
+            }
         }
     }
 }
