@@ -587,7 +587,12 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }catch(_:Exception){}
         }
     }
+    LaunchedEffect(session?.userId) {
+        if(session!=null) loadUnreadMessageCount()
+        else { unreadMessageCount=0;incomingMessageAlert=false }
+    }
     fun loadConversations(silent:Boolean=false) {
+        if(!silent) incomingMessageAlert=false
         val current=session
         if(current==null){tab="حساب";return}
         if(!silent){chatBusy=true;chatError=""}
@@ -605,7 +610,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         }
     }
     fun loadMessages(conversation:Conversation,silent:Boolean=false) {
-        if(!silent){selectedConversation=conversation;chatBusy=true;chatError="";messages=emptyList();tab="گفتگو"}
+        if(!silent){incomingMessageAlert=false;selectedConversation=conversation;chatBusy=true;chatError="";messages=emptyList();tab="گفتگو"}
         pool.execute {
             try {
                 val raw=api(context,"/rest/v1/ad_messages?select=id,sender_id,body,created_at,read_at&conversation_id=eq."+Uri.encode(conversation.id)+"&order=created_at.asc&limit=200",token=saved(context)?.access ?: session?.access)
