@@ -200,8 +200,8 @@ private fun api(context:Context, path:String, method:String="GET", body:String?=
         connection.disconnect()
         return code to response
     }
-    val current=if(token==null)null else saved(context)
-    var bearer=token ?: current?.access ?: KEY
+    val current=if(token==null)null else saved(context)?.takeIf{it.access==token}
+    var bearer=token ?: KEY
     var (code,response)=request(bearer)
     if(code==401 && current?.refresh?.isNotBlank()==true){
         val refreshConnection=URL(API+"/auth/v1/token?grant_type=refresh_token").openConnection() as HttpURLConnection
