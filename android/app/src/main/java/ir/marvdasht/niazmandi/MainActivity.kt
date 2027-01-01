@@ -771,8 +771,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             loadConversations(true)
         } else loadUnreadMessageCount()
     }
-    LaunchedEffect(session?.access, hasValidatedInternet, realtimeConnected, tab, selectedConversation?.id) {
-        if(session==null || !hasValidatedInternet || realtimeConnected) return@LaunchedEffect
+    LaunchedEffect(session?.access, hasValidatedInternet, realtimeConnected, tab, selectedConversation?.id, (context as MainActivity).foregroundForCompose) {
+        if(session==null || !hasValidatedInternet || realtimeConnected || !(context as MainActivity).foregroundForCompose) return@LaunchedEffect
         while(!realtimeConnected) {
             kotlinx.coroutines.delay(12000)
             if(realtimeConnected) break
