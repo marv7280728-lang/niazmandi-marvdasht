@@ -227,12 +227,7 @@ internal fun classifyAdIntent(category:String,title:String,description:String,de
     }
 }
 
-internal fun compatibleAdIntent(category:String,intent:String,candidateIntent:String):Boolean {
-    if(category=="املاک" || category=="استخدام" || category=="خدمات") {
-        return intent=="unknown" || candidateIntent=="unknown" || intent==candidateIntent
-    }
-    return intent=="unknown" || candidateIntent=="unknown" || intent==candidateIntent
-}
+internal fun compatibleAdIntent(intent:String,candidateIntent:String):Boolean = intent==candidateIntent
 
 internal fun relatedAdScore(
     category:String,title:String,description:String,detailsJson:String,area:String,price:String,
@@ -241,7 +236,7 @@ internal fun relatedAdScore(
     if(category.isBlank() || category!=candidateCategory) return 0
     val intent=classifyAdIntent(category,title,description,detailsJson)
     val otherIntent=classifyAdIntent(candidateCategory,candidateTitle,candidateDescription,candidateDetailsJson)
-    if(!compatibleAdIntent(category,intent,otherIntent)) return 0
+    if(!compatibleAdIntent(intent,otherIntent)) return 0
     val a=runCatching{JSONObject(detailsJson)}.getOrDefault(JSONObject())
     val b=runCatching{JSONObject(candidateDetailsJson)}.getOrDefault(JSONObject())
     val subtypeKeys=when(category) {
