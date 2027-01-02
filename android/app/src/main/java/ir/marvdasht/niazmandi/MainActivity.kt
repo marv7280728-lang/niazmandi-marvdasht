@@ -1302,7 +1302,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             when {
                 !hasValidatedInternet -> OfflineConnectionScreen(onRetry={refreshConnection()})
                 !splashMinElapsed && tab == "خانه" && detail == null -> LuxurySplashScreen()
-                detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), ads.filter { it.id!=detail!!.id }.sortedWith(compareByDescending<Ad>{relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)}.thenByDescending{it.id}).filter { relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)>0 }.take(6), { detail=null }, {
+                detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), ads.filter { it.id!=detail!!.id }.sortedWith(compareByDescending<Ad>{relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)}.thenByDescending{it.id}).filter { relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)>0 }.take(6), ads.filter { detail!!.ownerId.isNotBlank() && it.ownerId==detail!!.ownerId && it.id!=detail!!.id && it.status=="approved" }.take(6), { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, {
                     reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
@@ -2499,7 +2499,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
 }
 
 @Composable
-private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit,onOpenRelatedAd:(Ad)->Unit){
+private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List<Ad>,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit,onOpenRelatedAd:(Ad)->Unit){
     val ctx=LocalContext.current
     Column(Modifier.fillMaxSize().background(Pale)){
         val galleryState=rememberPagerState(pageCount={ad.imageUrls.size})
@@ -2562,6 +2562,38 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,onBack:()->Uni
                 }
             }
             item{Surface(color=Color(0xFF211B10),shape=RoundedCornerShape(14.dp)){Text("برای امنیت خود، پیش از پرداخت یا بیعانه کالا و مدارک را حضوری بررسی کن. رمز یک‌بارمصرف و اطلاعات بانکی را در اختیار دیگران نگذار.",Modifier.padding(13.dp),fontSize=11.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),lineHeight=19.sp)}}
+            if(sellerAds.isNotEmpty()) item {
+                Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text("آگهی‌های دیگر این فروشنده",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                        Spacer(Modifier.weight(1f))
+                        Text("${sellerAds.size} مورد در نتایج فعلی",fontSize=10.sp,color=Color(0xFFAAA28F))
+                    }
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        items(sellerAds,key={it.id}) { sellerAd ->
+                            Surface(
+                                Modifier.width(190.dp).clickable { onOpenRelatedAd(sellerAd) },
+                                color=SurfaceRaised,shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,BorderGold)
+                            ) {
+                                Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    if(sellerAd.imageUrl.isNotBlank()) {
+                                        AsyncImage(model=sellerAd.imageUrl,contentDescription=sellerAd.title,modifier=Modifier.fillMaxWidth().height(94.dp),contentScale=ContentScale.Crop)
+                                    } else {
+                                        Box(Modifier.fillMaxWidth().height(64.dp).background(Color(0xFF211B10)),contentAlignment=Alignment.Center) {
+                                            Text(categoryIcon(sellerAd.category),fontSize=28.sp)
+                                        }
+                                    }
+                                    Column(Modifier.padding(horizontal=10.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        Text(sellerAd.title,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                        Text(sellerAd.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color(0xFFAAA28F))
+                                        Text(if(sellerAd.price.isBlank()||sellerAd.price=="توافقی")"توافقی" else sellerAd.price+" تومان",fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if(relatedAds.isNotEmpty()) item {
                 Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
                     Text("آگهی‌های مشابه در مرودشت",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
