@@ -41,6 +41,20 @@ assert(adFormSource.includes("const APPROVED_AD_PAGE_SIZE=60;") &&
   adFormSource.includes("privateImageLoadObserver") &&
   adFormSource.includes('&offset="+offset'),
   "Marketplace must render a cached first batch, progressively fetch older approved ads in ordered pages, and defer private image signing until cards approach the viewport.");
+const draftSaverStart = adFormSource.indexOf("function savePostDraft()");
+const draftSaverEnd = adFormSource.indexOf("function schedulePostDraftSave()", draftSaverStart);
+assert(draftSaverStart >= 0 && draftSaverEnd > draftSaverStart &&
+  adFormSource.includes('const POST_DRAFT_KEY="nm_post_draft_v1"') &&
+  adFormSource.includes("function restorePostDraft()") &&
+  adFormSource.includes("POST_DRAFT_TTL_MS") &&
+  adFormSource.includes('localStorage.removeItem(POST_DRAFT_KEY)'),
+  "Ad form must persist and restore expiring local drafts, then clear them after successful submission.");
+const draftSaver = adFormSource.slice(draftSaverStart, draftSaverEnd);
+assert(draftSaver.includes("phone|seller|company_site|form_started_at|password|email|otp|token|secret") &&
+  adFormSource.includes('window.addEventListener("pagehide"') &&
+  adFormHtml.includes("postDraftNote") &&
+  adFormHtml.includes("شماره تماس"),
+  "Local ad drafts must exclude contact credentials, flush on page exit, and explain the privacy behavior to users.");
 assert(!/status=eq\\.approved&order=created_at\\.desc&limit=1000/.test(adFormSource),
   "The old single-page 1000-ad cap must not return.");
 assert(adminAdvancedSource.includes("function stopPolling()") &&
