@@ -86,7 +86,7 @@ function listingSubtype(ad){
 function relatedAdRelevance(source,candidate){
  if(!source||!candidate||String(source.id)===String(candidate.id)||source.category!==candidate.category)return 0;
  const leftIntent=listingIntent(source),rightIntent=listingIntent(candidate);
- if(leftIntent!=="unknown"&&rightIntent!=="unknown"&&leftIntent!==rightIntent)return 0;
+ if(leftIntent!==rightIntent)return 0;
  const leftSubtype=listingSubtype(source),rightSubtype=listingSubtype(candidate);
  if(leftSubtype&&rightSubtype&&leftSubtype!==rightSubtype)return 0;
  let score=40;
