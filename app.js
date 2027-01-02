@@ -589,7 +589,7 @@ function setPendingAdSubmissionUI(pending){
 }
 const POST_DRAFT_KEY="nm_post_draft_v1";
 const POST_DRAFT_TTL_MS=7*24*60*60*1000;
-let postDraftSaveTimer=null;
+let postDraftSaveTimer=null,postDraftActive=false;
 function savePostDraft(){
  if(pendingAdSubmission)return false;
  const form=$("#form");if(!form)return false;
@@ -603,8 +603,8 @@ function savePostDraft(){
   values[name]=String(control.value??"");
  }
  const meaningful=Object.entries(values).some(([key,value])=>key!=="category"&&(typeof value==="boolean"?value:String(value).trim()!==""));
- if(!meaningful){try{localStorage.removeItem(POST_DRAFT_KEY)}catch(_){}return false}
- try{localStorage.setItem(POST_DRAFT_KEY,JSON.stringify({version:1,savedAt:Date.now(),values}));return true}catch(_){return false}
+ if(!meaningful){try{localStorage.removeItem(POST_DRAFT_KEY)}catch(_){}postDraftActive=false;return false}
+ try{localStorage.setItem(POST_DRAFT_KEY,JSON.stringify({version:1,savedAt:Date.now(),values}));postDraftActive=true;return true}catch(_){return false}
 }
 function schedulePostDraftSave(){
  if(pendingAdSubmission)return;
@@ -634,7 +634,7 @@ function restorePostDraft(){
  }
  updateVehicleModelOptions($("#dynamicFields"));
  $("#descriptionCount").textContent=(form.elements.description?.value||"").length.toLocaleString("fa-IR");
- return true;
+ postDraftActive=true;return true;
 }
 async function openPostForm(){
  if(pendingSubmissionRestorePromise)await pendingSubmissionRestorePromise;
@@ -717,7 +717,7 @@ async function submitAd(e){
   }
   if(submission.uploadedPaths.length)await sb("rpc/attach_ad_images",{method:"POST",body:JSON.stringify({p_ad_id:submission.id,p_paths:submission.uploadedPaths})});
   await deletePendingSubmissionRecord();
-  try{localStorage.removeItem(POST_DRAFT_KEY)}catch(_){}
+  if(postDraftActive){try{localStorage.removeItem(POST_DRAFT_KEY)}catch(_){}postDraftActive=false}
   if(postDraftSaveTimer!==null){clearTimeout(postDraftSaveTimer);postDraftSaveTimer=null}
   pendingAdSubmission=null;setPendingAdSubmissionUI(false);setPhotoStatus("");
   form.reset();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];renderPreviews();renderFields();postStep=0;updatePostWizard();
