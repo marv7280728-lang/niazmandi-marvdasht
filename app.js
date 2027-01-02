@@ -117,7 +117,7 @@ async function loadSellerOtherAds(ad){
  try{
   const all=[];let offset=0;
   while(true){
-   const page=await sb("ads?select=id,title,category,price,area,description,details,icon,created_at,published_at,status&owner_id=eq."+encodeURIComponent(owner)+"&status=eq.approved&order=created_at.desc,id.desc&limit=500&offset="+offset);
+   const page=await sb("ads?select=id,title,category,price,area,description,details,icon,created_at,published_at,status&owner_id=eq."+encodeURIComponent(owner)+"&category=eq."+encodeURIComponent(String(ad.category||""))+"&status=eq.approved&order=created_at.desc,id.desc&limit=500&offset="+offset);
    if(!Array.isArray(page))throw Error("پاسخ آگهی‌های آگهی‌دهنده معتبر نیست");
    all.push(...page.filter(item=>String(item.id)!==String(ad.id)&&item.status==="approved"));
    offset+=page.length;if(page.length<500)break;
