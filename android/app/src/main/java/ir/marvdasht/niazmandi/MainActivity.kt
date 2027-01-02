@@ -939,7 +939,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
 
     fun load() {
         if(!hasValidatedInternet) { loading=false; return }
-        loading = true; error = ""
+        // Keep cached listings visible while a slow network refresh runs.
+        loading = ads.isEmpty(); error = ""
         pool.execute {
             try {
                 val raw=api(context,"/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,details,contact_consent,source,source_sync_managed,status,owner_id,image_paths&status=eq.approved&order=created_at.desc,id.desc&limit=200")
