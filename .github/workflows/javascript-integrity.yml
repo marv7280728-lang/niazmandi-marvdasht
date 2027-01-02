@@ -333,3 +333,19 @@ jobs:
 
       - name: Verify listing form layers above bottom navigation
         run: grep -q '#formModal.show{z-index:170!important}' app.css
+
+      - name: Verify offline-first draft and image cache safeguards
+        run: |
+          grep -q 'function savePostDraft()' app.js
+          grep -q 'function restorePostDraft()' app.js
+          grep -q 'postDraftActive' app.js
+          grep -q 'POST_DRAFT_TTL_MS' app.js
+          grep -q 'postDraftNote' index.html
+          grep -q 'PRIVATE_IMAGE_DB="nm-approved-image-cache-v1"' app.js
+          grep -q 'async function trimPrivateImageCache' app.js
+          grep -q 'async function prunePrivateImageCache' app.js
+          grep -q 'isApprovedPublicImage(path)' app.js
+          grep -Fq 'image_paths:safeImages(ad)' app.js
+          grep -q 'Local ad drafts must exclude contact credentials' tests/free-browser-smoke.cjs
+          grep -q 'Offline image cache must be bounded' tests/free-browser-smoke.cjs
+          echo "Offline draft and approved-image cache safeguards verified"
