@@ -64,6 +64,10 @@ assert(adFormSource.includes('const PRIVATE_IMAGE_DB="nm-approved-image-cache-v1
   adFormSource.includes("if(isApprovedPublicImage(path)){try{blob=await readPrivateImageBlob(path)}catch(_){}}") &&
   adFormSource.includes("image_paths:safeImages(ad)"),
   "Offline image cache must be bounded, retain only currently approved ad images, and include safe image paths in the local public-ad cache.");
+assert(adFormSource.includes("function privateImageRootMargin()") &&
+  adFormSource.includes('["slow-2g","2g"].includes(connection?.effectiveType)') &&
+  adFormSource.includes('rootMargin:privateImageRootMargin()'),
+  "Image prefetch must stay close to the viewport on constrained connections while preserving normal prefetch on faster networks.");
 assert(!/status=eq\\.approved&order=created_at\\.desc&limit=1000/.test(adFormSource),
   "The old single-page 1000-ad cap must not return.");
 assert(adminAdvancedSource.includes("function stopPolling()") &&
