@@ -124,6 +124,7 @@ async function loadSellerOtherAds(ad){
   }
   if($("#detail")?.dataset.currentAd!==String(ad.id))return;
   const unique=[...new Map(all.map(item=>[String(item.id),item])).values()];
+  unique.sort((a,b)=>relatedAdRelevance(ad,b)-relatedAdRelevance(ad,a)||(Date.parse(b.published_at||b.created_at||0)||0)-(Date.parse(a.published_at||a.created_at||0)||0));
   const visible=unique.slice(0,6);
   sellerOtherAdsMarkup(visible,unique.length);
   hydratePrivateImages(host);
