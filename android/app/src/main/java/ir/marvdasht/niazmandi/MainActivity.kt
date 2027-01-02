@@ -270,7 +270,7 @@ internal fun relatedAdScore(
 internal fun displayAdPrice(price:String):String {
     val value=normalizeSearch(price).trim()
     return when {
-        value.isBlank() -> "قیمت ثبت نشده"
+        value.isBlank() || value=="قیمت ثبت نشده" -> "قیمت ثبت نشده"
         value in listOf("توافقی","قابل توافق") -> "توافقی"
         value in listOf("رایگان","مجانی","۰","0") -> "رایگان"
         else -> price+" تومان"
@@ -1698,7 +1698,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         }
                         Text("دسته‌بندی فعلی: "+editingAd!!.category,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontSize=12.sp)
                         OutlinedTextField(editTitle,{editTitle=it},modifier=Modifier.fillMaxWidth(),label={Text("عنوان آگهی")},singleLine=true)
-                        OutlinedTextField(editPrice,{editPrice=it},modifier=Modifier.fillMaxWidth(),label={Text("قیمت به تومان")},singleLine=true)
+                        OutlinedTextField(editPrice,{editPrice=it.take(30)},modifier=Modifier.fillMaxWidth(),label={Text("مبلغ، توافقی یا رایگان")},singleLine=true)
                         OutlinedTextField(editArea,{editArea=it},modifier=Modifier.fillMaxWidth(),label={Text("محدوده / محله")},singleLine=true)
                         OutlinedTextField(editSeller,{editSeller=it},modifier=Modifier.fillMaxWidth(),label={Text("نام آگهی‌دهنده")},singleLine=true)
                         OutlinedTextField(editPhone,{editPhone=it.filter{ch->ch.isDigit() || ch=='+'}.take(13)},modifier=Modifier.fillMaxWidth(),label={Text("شماره تماس")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
@@ -2025,8 +2025,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                         }
                     }
                     item {
-                        FormSection("قیمت و موقعیت","قیمت را به تومان وارد کن؛ برای قیمت توافقی فیلد را خالی بگذار.") {
-                            OutlinedTextField(price,{price=it.filter{ch->ch.isDigit() || ch=='٬' || ch==','}.take(14)},Modifier.fillMaxWidth(),label={Text("قیمت (تومان)، خالی = توافقی")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
+                        FormSection("قیمت و موقعیت","مبلغ را وارد کن؛ برای قیمت نامشخص خالی بگذار و برای توافقی یا رایگان همان واژه را بنویس.") {
+                            OutlinedTextField(price,{price=it.take(30)},Modifier.fillMaxWidth(),label={Text("مبلغ، توافقی یا رایگان")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Text),shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
                             OutlinedTextField(area,{area=it.take(80)},Modifier.fillMaxWidth(),label={Text("محدوده یا محله")},singleLine=true,shape=RoundedCornerShape(14.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=GoldPrimary,focusedLabelColor=GoldPrimary))
                         }
                     }
@@ -2084,7 +2084,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                 if(adId.isBlank()){
                                     context.getSharedPreferences("native_pending_ad",0).edit().putString("key",submissionKey).apply()
                                     val p=JSONObject().put("p_title",title.trim()).put("p_category",postCategory)
-                                        .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
+                                        .put("p_price",if(price.isBlank())"قیمت ثبت نشده" else if(normalizeSearch(price) in listOf("توافقی","رایگان","مجانی")) if(normalizeSearch(price)=="مجانی")"رایگان" else price.trim() else price.filter{it.isDigit()})
                                         .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
                                         .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon",categoryIcon(postCategory))
                                         .put("p_details",JSONObject().apply{postDetailValues.forEach{(key,value)->put(key,value)}}).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
@@ -2647,7 +2647,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
                     Text(ad.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color(0xFFAAA28F),maxLines=1)
                 }
                 Spacer(Modifier.height(1.dp))
-                Text(if(ad.price.isBlank() || ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=13.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.ExtraBold)
+                Text(displayAdPrice(ad.price),fontSize=13.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.ExtraBold)
             }
         }
     }
@@ -2673,7 +2673,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
                     val shareText=buildString {
                         append(ad.title)
                         append("\nقیمت: ")
-                        append(if(ad.price.isBlank()||ad.price=="توافقی")"توافقی" else ad.price+" تومان")
+                        append(displayAdPrice(ad.price))
                         append("\nمحدوده: ")
                         append(ad.area.ifBlank{"مرودشت"})
                         if(ad.description.isNotBlank()) append("\n"+ad.description.take(350))
@@ -2701,7 +2701,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
             item{
                 Surface(color=SurfaceRaised,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,BorderGold)){
                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text("قیمت پیشنهادی",fontSize=11.sp,color=Color(0xFFAAA28F));Text(if(ad.price.isBlank()||ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=20.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Black)}
+                        Column(Modifier.weight(1f)){Text("قیمت پیشنهادی",fontSize=11.sp,color=Color(0xFFAAA28F));Text(displayAdPrice(ad.price),fontSize=20.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Black)}
                         OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldPrimary),border=BorderStroke(1.dp,BorderGold)){FavoriteHeart(favorite=favorite,onClick=onFavorite,modifier=Modifier.size(28.dp));Text(if(favorite)"ذخیره شد" else "ذخیره",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))}
                     }
                 }
