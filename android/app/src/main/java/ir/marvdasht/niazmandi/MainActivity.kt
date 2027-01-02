@@ -782,15 +782,6 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var sortOrder by remember { mutableStateOf("جدیدترین") }
     val searchPresetPrefs=remember { context.getSharedPreferences("native_saved_searches",0) }
     var savedSearches by remember { mutableStateOf(parseSavedSearches(searchPresetPrefs.getString("presets",null))) }
-    val postDraftPrefs=remember { context.getSharedPreferences("native_post_draft",0) }
-    val hasValidPostDraft=remember {
-        val savedAt=postDraftPrefs.getLong("saved_at",0L)
-        val valid=savedAt>0L && System.currentTimeMillis()-savedAt<=7L*24L*60L*60L*1000L
-        if(!valid)postDraftPrefs.edit().clear().apply()
-        valid
-    }
-    var postCategory by remember { mutableStateOf(if(hasValidPostDraft) postDraftPrefs.getString("category",null)?.takeIf{Cats.drop(1).contains(it)} ?: "املاک" else "املاک") }
-    var postOpenedAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf(if(context.getSharedPreferences("native_account",0).getBoolean("recovery_pending",false)) "حساب" else "خانه") }
     var infoPage by remember { mutableStateOf("درباره ما") }
     var detail by remember { mutableStateOf<Ad?>(null) }
@@ -818,6 +809,15 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var biometricEnabled by remember { mutableStateOf(context.getSharedPreferences("native_account",0).getBoolean("biometric_enabled",false)) }
     var biometricMessage by remember { mutableStateOf("") }
     var session by remember { mutableStateOf(if (biometricEnabled) null else saved(context)) }
+    val postDraftPrefs=remember(session?.userId) { context.getSharedPreferences("native_post_draft_"+(session?.userId ?: "guest"),0) }
+    val hasValidPostDraft=remember(session?.userId) {
+        val savedAt=postDraftPrefs.getLong("saved_at",0L)
+        val valid=savedAt>0L && System.currentTimeMillis()-savedAt<=7L*24L*60L*60L*1000L
+        if(!valid)postDraftPrefs.edit().clear().apply()
+        valid
+    }
+    var postCategory by remember(session?.userId) { mutableStateOf(if(hasValidPostDraft) postDraftPrefs.getString("category",null)?.takeIf{Cats.drop(1).contains(it)} ?: "املاک" else "املاک") }
+    var postOpenedAt by remember(session?.userId) { mutableStateOf(System.currentTimeMillis()) }
     var isAdmin by remember { mutableStateOf(false) }
     var adminSection by remember { mutableStateOf("آگهی‌ها") }
     var adminPendingAds by remember { mutableStateOf<List<Ad>>(emptyList()) }
@@ -993,14 +993,14 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             } else { message="پیوند تأیید ناقص یا منقضی شده است. دوباره درخواست بده.";tab="حساب" }
         }
     }
-    var title by remember { mutableStateOf(if(hasValidPostDraft)postDraftPrefs.getString("title","") ?: "" else "") }
-    var price by remember { mutableStateOf(if(hasValidPostDraft)postDraftPrefs.getString("price","") ?: "" else "") }
-    var area by remember { mutableStateOf(if(hasValidPostDraft)postDraftPrefs.getString("area","مرودشت") ?: "مرودشت" else "مرودشت") }
-    var seller by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
+    var title by remember(session?.userId) { mutableStateOf(if(hasValidPostDraft)postDraftPrefs.getString("title","") ?: "" else "") }
+    var price by remember(session?.userId) { mutableStateOf(if(hasValidPostDraft)postDraftPrefs.getString("price","") ?: "" else "") }
+    var area by remember(session?.userId) { mutableStateOf(if(hasValidPostDraft)postDraftPrefs.getString("area","مرودشت") ?: "مرودشت" else "مرودشت") }
+    var seller by remember(session?.userId) { mutableStateOf("") }
+    var phone by remember(session?.userId) { mutableStateOf("") }
     var contactConsent by remember { mutableStateOf(context.getSharedPreferences("native_pending_ad",0).getBoolean("contact_consent",false)) }
-    var description by remember { mutableStateOf(if(hasValidPostDraft)postDraftPrefs.getString("description","") ?: "" else "") }
-    var postDetailValues by remember { mutableStateOf(run {
+    var description by remember(session?.userId) { mutableStateOf(if(hasValidPostDraft)postDraftPrefs.getString("description","") ?: "" else "") }
+    var postDetailValues by remember(session?.userId) { mutableStateOf(run {
         if(!hasValidPostDraft) emptyMap() else runCatching {
             val json=JSONObject(postDraftPrefs.getString("details","{}") ?: "{}")
             val values=mutableMapOf<String,String>();val keys=json.keys()
@@ -1019,8 +1019,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         val a=JSONArray(raw);(0 until a.length()).map{a.getString(it)}
     }) }
     var photoIndex by remember { mutableIntStateOf(context.getSharedPreferences("native_pending_ad",0).getInt("photo_index",0)) }
-    LaunchedEffect(title,price,area,description,postDetailValues,postCategory,pendingAdId) {
-        if(pendingAdId.isNotBlank()) return@LaunchedEffect
+    LaunchedEffect(title,price,area,description,postDetailValues,postCategory,pendingAdId,session?.userId) {
+        if(session?.userId.isNullOrBlank()||pendingAdId.isNotBlank()) return@LaunchedEffect
         val hasContent=title.isNotBlank()||price.isNotBlank()||description.isNotBlank()||postDetailValues.isNotEmpty()
         if(!hasContent){postDraftPrefs.edit().clear().apply();return@LaunchedEffect}
         val details=JSONObject().apply{postDetailValues.forEach{(key,value)->put(key,value)}}
