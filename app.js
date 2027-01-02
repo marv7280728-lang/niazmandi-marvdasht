@@ -33,6 +33,98 @@ function readLocalArray(key){
 function formatAdText(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.formatAdText(value):String(value??"").trim()}
 function formattedAdHTML(value){return esc(formatAdText(value)).replace(/\n/g,"<br>")}
 function displayPrice(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.displayPrice(value):(String(value??"").trim()||"توافقی")}
+function listingPriceLabel(value){
+ const raw=String(value??"").trim(),normalized=normalizeSearchText(raw);
+ if(!raw)return "قیمت ثبت نشده";
+ if(["رایگان","مجانی","بلاعوض","0","۰"].includes(normalized))return "رایگان";
+ if(["توافقی","قابل توافق"].includes(normalized))return "توافقی";
+ return displayPrice(raw);
+}
+function listingIntent(ad){
+ const category=String(ad?.category||""),details=ad?.details&&typeof ad.details==="object"?ad.details:{};
+ const entries=Object.entries(details).map(([key,value])=>[normalizeSearchText(key),normalizeSearchText(value)]);
+ const get=(...keys)=>entries.find(([key])=>keys.some(k=>key===normalizeSearchText(k)))?.[1]||"";
+ const explicit=get("نوع آگهی","نوع درخواست","نوع فعالیت","نوع معامله","جهت آگهی");
+ const text=normalizeSearchText([ad?.title,ad?.description].join(" "));
+ const has=(...words)=>words.some(word=>text.includes(normalizeSearchText(word)));
+ if(category==="املاک"){
+  const deal=get("نوع معامله","deal");
+  if(deal.includes("فروش"))return "sale";
+  if(deal.includes("اجاره")||deal.includes("رهن"))return "rent";
+  return "unknown";
+ }
+ if(category==="استخدام"){
+  if(has("جویای کار","متقاضی کار","آماده به کار","به دنبال کار","رزومه"))return "job_seeker";
+  if(has("استخدام","نیازمند نیرو","دعوت به همکاری","جذب نیرو","کارگر میپذیریم"))return "hiring";
+  return "unknown";
+ }
+ if(category==="خدمات"){
+  if(explicit.includes("درخواست")||has("نیازمند خدمات","درخواست خدمات","به دنبال تعمیرکار","دنبال استادکار"))return "service_request";
+  if(explicit.includes("ارائه")||has("ارائه خدمات","انجام خدمات","پذیرش سفارش","خدمات انجام میدهم"))return "service_offer";
+  return "unknown";
+ }
+ if(explicit.includes("رایگان")||has("رایگان","مجانی","بلاعوض"))return "free";
+ if(explicit.includes("معاوضه")||has("معاوضه","تهاتر"))return "barter";
+ if(explicit.includes("خرید")||has("خریدارم","خریدار هستم","خریداری میکنم","نیاز به خرید"))return "buy_request";
+ if(explicit.includes("فروش")||has("فروشی","به فروش میرسد","فروشنده"))return "sell_offer";
+ return "unknown";
+}
+function listingIntentLabel(intent){
+ return ({sale:"برای فروش",sell_offer:"برای فروش",rent:"اجاره",buy_request:"درخواست خرید",free:"واگذاری رایگان",barter:"معاوضه",hiring:"استخدام نیرو",job_seeker:"جویای کار",service_offer:"ارائه خدمات",service_request:"درخواست خدمات"})[intent]||"آگهی";
+}
+function listingSubtype(ad){
+ const details=ad?.details&&typeof ad.details==="object"?ad.details:{};
+ const keys={"املاک":["نوع ملک"],"خودرو و موتور":["نوع وسیله","نوع خودرو"],"خانه و زندگی":["نوع کالا"],"موبایل و دیجیتال":["نوع دستگاه"],"کشاورزی":["گروه محصول","محصول یا نهاده"],"خرید و فروش":["گروه کالا"],"خدمات":["نوع خدمت"],"استخدام":["عنوان شغلی"]}[ad?.category]||[];
+ for(const key of keys){const value=String(details[key]??"").trim();if(value)return normalizeSearchText(value)}
+ return "";
+}
+function relatedAdRelevance(source,candidate){
+ if(!source||!candidate||String(source.id)===String(candidate.id)||source.category!==candidate.category)return 0;
+ const leftIntent=listingIntent(source),rightIntent=listingIntent(candidate);
+ if(leftIntent!=="unknown"&&rightIntent!=="unknown"&&leftIntent!==rightIntent)return 0;
+ const leftSubtype=listingSubtype(source),rightSubtype=listingSubtype(candidate);
+ if(leftSubtype&&rightSubtype&&leftSubtype!==rightSubtype)return 0;
+ let score=40;
+ if(leftIntent!=="unknown"&&leftIntent===rightIntent)score+=18;
+ if(leftSubtype&&leftSubtype===rightSubtype)score+=16;
+ if(normalizeSearchText(source.area)===normalizeSearchText(candidate.area))score+=10;
+ const tokens=value=>[...new Set(normalizeSearchText([value.title,value.description].join(" ")).split(" ").filter(t=>t.length>2))];
+ const target=new Set(tokens(candidate));
+ score+=Math.min(10,tokens(source).filter(t=>target.has(t)).length*2);
+ const amount=value=>{const digits=String(value??"").replace(/[^0-9۰-۹٠-٩]/g,"").replace(/[۰-۹]/g,c=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(c))).replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c)));const n=Number(digits);return Number.isFinite(n)&&n>0?n:null};
+ const p1=amount(source.price),p2=amount(candidate.price);
+ if(p1&&p2){const ratio=Math.max(p1,p2)/Math.min(p1,p2);if(ratio<=1.5)score+=8;else if(ratio<=2.5)score+=3}
+ const date=a=>Date.parse(a?.published_at||a?.created_at||a?.date)||0;
+ score+=Math.max(0,6-Math.floor(Math.max(0,Date.now()-date(candidate))/86400000/30));
+ return score;
+}
+function sellerOtherAdsMarkup(items,total,loading=false){
+ const host=$("#sellerOtherAds");if(!host)return;
+ if(loading&&!items.length){host.innerHTML='<section class="related-ads"><div class="related-head"><div><span>پروفایل آگهی‌دهنده</span><h3>آگهی‌های دیگر این آگهی‌دهنده</h3></div></div><p class="description">در حال بررسی آگهی‌های منتشرشده این آگهی‌دهنده…</p></section>';return}
+ if(!items.length){host.innerHTML="";return}
+ host.innerHTML='<section class="related-ads" aria-label="آگهی‌های دیگر آگهی‌دهنده"><div class="related-head"><div><span>آگهی‌دهنده</span><h3>آگهی‌های دیگر این آگهی‌دهنده</h3></div><small>'+total.toLocaleString("fa-IR")+' آگهی منتشرشده</small></div><div class="related-list">'+items.map(ad=>'<button type="button" class="related-item" data-seller-ad="'+esc(ad.id)+'"><span class="related-icon">'+esc(ad.icon||"📦")+'</span><span class="related-copy"><b>'+esc(ad.title)+'</b><small>'+esc(ad.area||"مرودشت")+' · '+esc(ad.category)+' · '+esc(listingIntentLabel(listingIntent(ad)))+'</small></span><strong>'+esc(listingPriceLabel(ad.price))+'</strong><span class="related-arrow">←</span></button>').join("")+'</div></section>';
+ host.querySelectorAll("[data-seller-ad]").forEach(button=>button.addEventListener("click",()=>{const next=items.find(item=>String(item.id)===button.dataset.sellerAd)||ads.find(item=>String(item.id)===button.dataset.sellerAd);if(next)showDetails(next)}));
+}
+async function loadSellerOtherAds(ad){
+ const host=$("#sellerOtherAds");if(!host)return;
+ const owner=String(ad?.owner_id||"");if(!owner){host.innerHTML="";return}
+ sellerOtherAdsMarkup([],0,true);
+ try{
+  const all=[];let offset=0;
+  while(true){
+   const page=await sb("ads?select=id,title,category,price,area,description,details,icon,image_paths,created_at,published_at,status&owner_id=eq."+encodeURIComponent(owner)+"&status=eq.approved&order=created_at.desc,id.desc&limit=500&offset="+offset);
+   if(!Array.isArray(page))throw Error("پاسخ آگهی‌های آگهی‌دهنده معتبر نیست");
+   all.push(...page.filter(item=>String(item.id)!==String(ad.id)&&item.status==="approved"));
+   offset+=page.length;if(page.length<500)break;
+  }
+  if($("#detail")?.dataset.currentAd!==String(ad.id))return;
+  const unique=[...new Map(all.map(item=>[String(item.id),item])).values()];
+  const visible=unique.slice(0,6);
+  sellerOtherAdsMarkup(visible,unique.length);
+  hydratePrivateImages(host);
+ }catch(error){if($("#detail")?.dataset.currentAd===String(ad.id))host.innerHTML='<section class="related-ads"><div class="related-head"><div><span>آگهی‌دهنده</span><h3>آگهی‌های دیگر این آگهی‌دهنده</h3></div></div><p class="description">دریافت فهرست کامل آگهی‌های این آگهی‌دهنده در حال حاضر ممکن نشد.</p></section>';console.warn("seller ads lookup failed:",error)}
+}
+
 
 let session=readLocalJSON("nm_session",null);
 const headers={"apikey":SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY)};
@@ -884,20 +976,14 @@ function showDetails(a){
   (a.source_updated_at?'<div class="detailitem"><b>آخرین بروزرسانی منبع</b><span>'+esc(formatAdDateTime(a.source_updated_at))+'</span></div>':"")+
   '<div class="detailitem"><b>کد آگهی</b><span dir="ltr">'+esc(String(a.id||"").slice(0,8).toUpperCase())+'</span></div>';
  const sourceLink="";
- const stopWords=new Set(["برای","از","با","در","به","و","که","این","آن","را","یک","فروش","خرید","مناسب","عالی","سالم","تمیز","مرودشت","شیراز"]);
- const terms=value=>normalizeSearchText(value).split(" ").filter(t=>t.length>1&&!stopWords.has(t));
- const sourceTerms=[...new Set(terms([a.title,a.description,a.category,...Object.values(a.details||{})].join(" ")))];
- const related=ads.filter(x=>String(x.id)!==String(a.id)).map(x=>{
-  const target=[...new Set(terms([x.title,x.description,x.category,...Object.values(x.details||{})].join(" ")))];
-  const overlap=sourceTerms.reduce((n,t)=>n+(target.includes(t)?1:0),0);
-  const sameCategory=x.category===a.category;
-  return {ad:x,score:overlap*5+(sameCategory?12:0)};
- }).filter(x=>x.score>0).sort((x,y)=>y.score-x.score||new Date(y.ad.published_at||y.ad.created_at||y.ad.date)-new Date(x.ad.published_at||x.ad.created_at||x.ad.date)).slice(0,4);
- const relatedHtml=related.length?'<section class="related-ads" aria-label="آگهی‌های مشابه"><div class="related-head"><div><span>پیشنهادهای هوشمند</span><h3>آگهی‌های مرتبط</h3></div><small>بر اساس دسته و مشخصات آگهی</small></div><div class="related-list">'+related.map(({ad:r})=>'<button type="button" class="related-item" data-related-ad="'+esc(r.id)+'"><span class="related-icon">'+esc(r.icon||"📦")+'</span><span class="related-copy"><b>'+esc(r.title)+'</b><small>'+esc(r.area||"مرودشت")+' · '+esc(r.category)+'</small></span><strong>'+esc(displayPrice(r.price))+'</strong><span class="related-arrow">←</span></button>').join("")+'</div></section>':"";
+ const related=ads.filter(x=>String(x.id)!==String(a.id)&&(!a.owner_id||x.owner_id!==a.owner_id)).map(x=>({ad:x,score:relatedAdRelevance(a,x)})).filter(x=>x.score>0).sort((x,y)=>y.score-x.score||new Date(y.ad.published_at||y.ad.created_at||y.ad.date)-new Date(x.ad.published_at||x.ad.created_at||x.ad.date)).slice(0,4);
+ const relatedHtml=related.length?'<section class="related-ads" aria-label="آگهی‌های مشابه"><div class="related-head"><div><span>پیشنهادهای هوشمند</span><h3>آگهی‌های مشابه در همین دسته</h3></div><small>نوع آگهی، مشخصات، محدوده و قیمت</small></div><div class="related-list">'+related.map(({ad:r})=>'<button type="button" class="related-item" data-related-ad="'+esc(r.id)+'"><span class="related-icon">'+esc(r.icon||"📦")+'</span><span class="related-copy"><b>'+esc(r.title)+'</b><small>'+esc(r.area||"مرودشت")+' · '+esc(r.category)+' · '+esc(listingIntentLabel(listingIntent(r)))+'</small></span><strong>'+esc(listingPriceLabel(r.price))+'</strong><span class="related-arrow">←</span></button>').join("")+'</div></section>':"";
 
  $("#detailModal").classList.add("show");
- $("#detail").innerHTML=gallery+'<div class="detail-heading"><div><span class="detail-kicker">'+esc(a.category)+(a.source==="divar"?" · منبع دیوار":" · آگهی محلی")+'</span><h2>'+formattedAdHTML(a.title)+'</h2></div><div class="price big">'+esc(displayPrice(a.price))+'</div></div><p class="description">'+formattedAdHTML(a.description||"توضیحی ثبت نشده است.")+'</p><div class="detailgrid">'+publicationInfo+'<div class="detailitem"><b>دسته‌بندی</b><span>'+esc(a.category)+'</span></div><div class="detailitem"><b>محدوده</b><span>'+esc(a.area||"مرودشت")+'</span></div><div class="detailitem"><b>آگهی‌دهنده</b><span>'+esc(a.seller||"ثبت نشده")+'</span></div>'+phoneRow+details+'</div><section class="contact-panel"><b>ارتباط با آگهی‌دهنده</b><div class="actions">'+contact+sourceLink+'</div></section><div class="actions secondary-actions">'+(!isOwner&&a.owner_id&&a.source!=="divar"?'<button class="secondary" id="startChat">ارسال پیام</button>':'')+'<button class="secondary" id="reportAd">گزارش آگهی</button><button class="secondary" id="shareAd">اشتراک‌گذاری</button></div>'+relatedHtml;
+ $("#detail").dataset.currentAd=String(a.id);$("#detail").innerHTML=gallery+'<div id="sellerOtherAds"></div><div class="detail-heading"><div><span class="detail-kicker">'+esc(a.category)+(a.source==="divar"?" · منبع دیوار":" · آگهی محلی")+'</span><h2>'+formattedAdHTML(a.title)+'</h2></div><div class="price big">'+esc(displayPrice(a.price))+'</div></div><p class="description">'+formattedAdHTML(a.description||"توضیحی ثبت نشده است.")+'</p><div class="detailgrid">'+publicationInfo+'<div class="detailitem"><b>دسته‌بندی</b><span>'+esc(a.category)+'</span></div><div class="detailitem"><b>محدوده</b><span>'+esc(a.area||"مرودشت")+'</span></div><div class="detailitem"><b>آگهی‌دهنده</b><span>'+esc(a.seller||"ثبت نشده")+'</span></div>'+phoneRow+details+'</div><section class="contact-panel"><b>ارتباط با آگهی‌دهنده</b><div class="actions">'+contact+sourceLink+'</div></section><div class="actions secondary-actions">'+(!isOwner&&a.owner_id&&a.source!=="divar"?'<button class="secondary" id="startChat">ارسال پیام</button>':'')+'<button class="secondary" id="reportAd">گزارش آگهی</button><button class="secondary" id="shareAd">اشتراک‌گذاری</button></div>'+relatedHtml;
  $("#detail").querySelectorAll("[data-related-ad]").forEach(button=>button.addEventListener("click",()=>{const next=ads.find(item=>String(item.id)===button.dataset.relatedAd);if(next)showDetails(next)}));
+ $("#detail").querySelectorAll("[data-seller-ad]").forEach(button=>button.addEventListener("click",()=>{const next=ads.find(item=>String(item.id)===button.dataset.sellerAd);if(next)showDetails(next)}));
+ void loadSellerOtherAds(a);
  if($("#startChat"))$("#startChat").onclick=async()=>{if(!session?.access_token){$("#accountModal").classList.add("show");return}try{const id=await sb("rpc/open_ad_conversation",{method:"POST",body:JSON.stringify({p_ad_id:a.id})});await openChat(id,a.title,a.id,a.seller||"فروشنده آگهی")}catch(e){alert("شروع گفت‌وگو ممکن نشد: "+e.message)}};
  $("#reportAd").onclick=()=>{if(!session?.access_token){alert("برای ثبت گزارش محرمانه ابتدا وارد حساب رایگان شوید.");$("#accountModal").classList.add("show");return}$("#reportForm").elements.ad_id.value=a.id;$("#reportModal").classList.add("show")};
  $("#shareAd").onclick=async()=>{const url=location.origin+location.pathname+"?ad="+encodeURIComponent(a.id);if(navigator.share){try{await navigator.share({title:a.title,text:a.description||"آگهی در نیازمندی مرودشت",url})}catch(_){}}else{try{await navigator.clipboard.writeText(url);alert("لینک آگهی کپی شد.")}catch(_){alert(url)}}};
