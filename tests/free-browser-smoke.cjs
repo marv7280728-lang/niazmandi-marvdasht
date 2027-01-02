@@ -20,6 +20,12 @@ const adFormCss = fs.readFileSync(path.join(process.cwd(), "app.css"), "utf8");
 const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-session.js"), "utf8");
 const adminAdvancedSource = fs.readFileSync(path.join(process.cwd(), "admin-advanced.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(process.cwd(), "admin.js"), "utf8");
+
+assert(adFormSource.includes("async function fetchPrivateImagePayload(url,options,errorMessage,asBlob=false)") &&
+  adFormSource.includes("window.setTimeout(()=>controller.abort(),20000)") &&
+  adFormSource.includes('},"image access denied")') &&
+  adFormSource.includes('},"image download failed",true)'),
+  "Private image signing and download requests must have bounded timeouts, including response-body reads.");
 const serviceWorkerSource = fs.readFileSync(path.join(process.cwd(), "sw.js"), "utf8");
 assert(adFormHtml.includes('fonts.googleapis.com/css2?family=Vazirmatn') &&
   adFormHtml.includes("media=\"print\" onload=\"this.media='all'\"") &&
