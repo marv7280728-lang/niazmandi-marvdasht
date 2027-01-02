@@ -51,8 +51,38 @@ class NativeLogicTest {
     fun relatedAdsPreferSameCategoryAndArea() {
         assertEquals(8, relatedAdScore("املاک", "مرودشت", "املاک", "مرودشت"))
         assertEquals(5, relatedAdScore("املاک", "مرودشت", "املاک", "سیدان"))
-        assertEquals(3, relatedAdScore("املاک", "مرودشت", "خودرو و موتور", "مرودشت"))
+        assertEquals(0, relatedAdScore("املاک", "مرودشت", "خودرو و موتور", "مرودشت"))
         assertEquals(0, relatedAdScore("املاک", "مرودشت", "خدمات", "سیدان"))
+    }
+
+    @Test
+    fun listingIntentSeparatesSellingBuyingServicesAndEmployment() {
+        assertEquals("sale", classifyAdIntent("املاک","فروش آپارتمان","", """{"نوع معامله":"فروش"}"""))
+        assertEquals("rent", classifyAdIntent("املاک","اجاره آپارتمان","", """{"نوع معامله":"رهن و اجاره"}"""))
+        assertEquals("buy_request", classifyAdIntent("خرید و فروش","خریدار گوشی هستم","به دنبال خرید گوشی", "{}"))
+        assertEquals("free", classifyAdIntent("خرید و فروش","میز رایگان","واگذاری رایگان", "{}"))
+        assertEquals("barter", classifyAdIntent("خرید و فروش","معاوضه موتور با خودرو","", "{}"))
+        assertEquals("service_offer", classifyAdIntent("خدمات","ارائه خدمات تعمیر کولر","", "{}"))
+        assertEquals("service_request", classifyAdIntent("خدمات","نیازمند خدمات تعمیرکار","", "{}"))
+        assertEquals("hiring", classifyAdIntent("استخدام","استخدام نیروی فروش","", "{}"))
+        assertEquals("job_seeker", classifyAdIntent("استخدام","جویای کار","آماده به کار", "{}"))
+    }
+
+    @Test
+    fun similarAdsNeverCrossPrimaryCategoriesOrConflictingDealTypes() {
+        assertEquals(0, relatedAdScore("املاک","فروش آپارتمان","","""{"نوع معامله":"فروش","نوع ملک":"آپارتمان"}""","مرودشت","5000000000",
+            "خودرو و موتور","فروش خودرو","","{}","مرودشت","5000000000"))
+        assertEquals(0, relatedAdScore("املاک","فروش آپارتمان","","""{"نوع معامله":"فروش","نوع ملک":"آپارتمان"}""","مرودشت","5000000000",
+            "املاک","اجاره آپارتمان","","""{"نوع معامله":"اجاره","نوع ملک":"آپارتمان"}""","مرودشت","50000000"))
+        assertTrue(relatedAdScore("املاک","فروش آپارتمان","","""{"نوع معامله":"فروش","نوع ملک":"آپارتمان"}""","مرودشت","5000000000",
+            "املاک","فروش آپارتمان دیگر","","""{"نوع معامله":"فروش","نوع ملک":"آپارتمان"}""","مرودشت","5200000000")>0)
+    }
+
+    @Test
+    fun priceLabelsDistinguishMissingNegotiableAndFree() {
+        assertEquals("قیمت ثبت نشده", displayAdPrice(""))
+        assertEquals("توافقی", displayAdPrice("توافقی"))
+        assertEquals("رایگان", displayAdPrice("رایگان"))
     }
 
     @Test
