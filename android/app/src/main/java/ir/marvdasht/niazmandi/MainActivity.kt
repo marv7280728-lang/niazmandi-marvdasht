@@ -2198,7 +2198,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             loading && ads.isEmpty() -> item { ListingSkeletons() }
                             error.isNotBlank() && ads.isEmpty() -> item { BlankState(error,"تلاش دوباره"){load()} }
                             visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";areaFilter="همه محدوده‌ها";detailFilters=emptyMap();onlyWithPhoto=false;sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
-                            else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{openAdDetail(ad)},{toggleFavorite(ad.id)},ad.id in compareIds,{ compareIds=toggleCompareSelection(compareIds,ad.id); if(ad.id !in compareIds && compareIds.size>=3)message="حداکثر ۳ آگهی را می‌توانی مقایسه کنی." })}
+                            else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{openAdDetail(ad)},{toggleFavorite(ad.id)},ad.id in compareIds,{ compareIds=toggleCompareSelection(compareIds,ad.id); if(ad.id !in compareIds && compareIds.size>=3)message="حداکثر ۳ آگهی را می‌توانی مقایسه کنی." },true)}
                         }
                     }
                     }
@@ -2544,7 +2544,7 @@ private fun FavoriteHeart(favorite:Boolean,onClick:()->Unit,modifier:Modifier=Mo
 }
 
 @Composable
-private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit,compareSelected:Boolean=false,onCompare:()->Unit={}){
+private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit,compareSelected:Boolean=false,onCompare:()->Unit={},showCompare:Boolean=false){
     Card(
         Modifier.fillMaxWidth().padding(horizontal=16.dp).clickable{onOpen()},
         shape=RoundedCornerShape(21.dp),
@@ -2578,7 +2578,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit,co
                 }
                 Spacer(Modifier.height(1.dp))
                 Text(if(ad.price.isBlank() || ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=13.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.ExtraBold)
-                TextButton(onClick=onCompare,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)) { Text(if(compareSelected)"✓ انتخاب شد" else "＋ مقایسه",fontSize=10.sp,color=if(compareSelected)GoldLight else Ink) }
+                if(showCompare) TextButton(onClick=onCompare,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)) { Text(if(compareSelected)"✓ انتخاب شد" else "＋ مقایسه",fontSize=10.sp,color=if(compareSelected)GoldLight else Ink) }
             }
         }
     }
