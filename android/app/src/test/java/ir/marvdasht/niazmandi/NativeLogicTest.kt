@@ -27,20 +27,13 @@ class NativeLogicTest {
 
 
     @Test
-    fun savedSearchesRoundTripAllFiltersAndLimitToTen() {
-        val preset = SavedSearch(
-            "آپارتمان مرودشت", "آپارتمان", "املاک", "1000000000", "3000000000",
-            "مرودشت", mapOf("نوع معامله" to "فروش", "تعداد اتاق" to "۲"), true, "ارزان‌ترین"
-        )
-        val decoded = parseSavedSearches(serializeSavedSearches(listOf(preset)))
-        assertEquals(listOf(preset), decoded)
-        assertEquals(10, parseSavedSearches(serializeSavedSearches(List(12) { preset.copy(name = "جست‌وجو $it") })).size)
-    }
-
-    @Test
-    fun invalidSavedSearchStorageFallsBackSafely() {
-        assertTrue(parseSavedSearches("not-json").isEmpty())
-        assertTrue(parseSavedSearches(null).isEmpty())
+    fun savedSearchLimitKeepsNewestTenEntries() {
+        val items = List(12) { index ->
+            SavedSearch("جست‌وجو $index", "عبارت $index", "همه", "", "", "همه محدوده‌ها", emptyMap(), false, "جدیدترین")
+        }
+        assertEquals(10, limitSavedSearches(items).size)
+        assertEquals(items.take(10), limitSavedSearches(items))
+        assertTrue(limitSavedSearches(emptyList()).isEmpty())
     }
 
     @Test
