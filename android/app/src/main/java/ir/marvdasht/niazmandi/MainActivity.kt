@@ -191,26 +191,37 @@ internal fun toggleCompareSelection(current:List<String>,id:String):List<String>
     else -> current
 }
 
+internal fun comparisonRequiredFields(category:String):List<String> = when(category) {
+    "املاک" -> listOf("نوع معامله","نوع ملک")
+    "خودرو و موتور" -> listOf("نوع وسیله")
+    "استخدام" -> listOf("عنوان شغلی","نوع همکاری")
+    "خانه و زندگی" -> listOf("نوع کالا")
+    "موبایل و دیجیتال" -> listOf("نوع دستگاه")
+    "خدمات" -> listOf("نوع خدمت")
+    "کشاورزی" -> listOf("گروه محصول")
+    "خرید و فروش" -> listOf("گروه کالا")
+    else -> emptyList()
+}
+
 internal fun comparisonGroupKey(category:String,detailsJson:String):String {
-    val labels=when(category) {
-        "املاک" -> listOf("نوع معامله","نوع ملک")
-        "خودرو و موتور" -> listOf("نوع وسیله")
-        "استخدام" -> listOf("عنوان شغلی","نوع همکاری")
-        "خانه و زندگی" -> listOf("نوع کالا")
-        "موبایل و دیجیتال" -> listOf("نوع دستگاه")
-        "خدمات" -> listOf("نوع خدمت")
-        "کشاورزی" -> listOf("گروه محصول")
-        "خرید و فروش" -> listOf("گروه کالا")
-        else -> emptyList()
-    }
     val details=runCatching { JSONObject(detailsJson) }.getOrNull()
-    return (listOf(normalizeSearch(category)) + labels.map { label ->
+    return (listOf(normalizeSearch(category)) + comparisonRequiredFields(category).map { label ->
         normalizeSearch(details?.optString(label,"")?.trim().orEmpty())
     }).joinToString("|")
 }
 
-internal fun areComparableAds(firstCategory:String,firstDetails:String,secondCategory:String,secondDetails:String):Boolean =
-    comparisonGroupKey(firstCategory,firstDetails)==comparisonGroupKey(secondCategory,secondDetails)
+internal fun areComparableAds(firstCategory:String,firstDetails:String,secondCategory:String,secondDetails:String):Boolean {
+    val category=normalizeSearch(firstCategory)
+    if(category.isBlank() || category!=normalizeSearch(secondCategory)) return false
+    val required=comparisonRequiredFields(firstCategory)
+    if(required.isEmpty()) return true
+    fun hasAllRequired(detailsJson:String):Boolean {
+        val details=runCatching { JSONObject(detailsJson) }.getOrNull() ?: return false
+        return required.all { label -> details.optString(label,"").trim().isNotBlank() }
+    }
+    if(!hasAllRequired(firstDetails) || !hasAllRequired(secondDetails)) return false
+    return comparisonGroupKey(firstCategory,firstDetails)==comparisonGroupKey(secondCategory,secondDetails)
+}
 
 internal fun relatedAdScore(category:String,area:String,candidateCategory:String,candidateArea:String):Int {
     var score=0
