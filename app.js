@@ -65,7 +65,7 @@ function listingIntent(ad){
  if(category==="خدمات"){
   if(explicit.includes("درخواست")||has("نیازمند خدمات","درخواست خدمات","به دنبال تعمیرکار","دنبال استادکار"))return "service_request";
   if(explicit.includes("ارائه")||has("ارائه خدمات","انجام خدمات","پذیرش سفارش","خدمات انجام میدهم")||details["نوع خدمت"]||details["نوع خدمت آموزشی"])return "service_offer";
-  return "service_offer";
+  return "unknown";
  }
  if(explicit.includes("رایگان")||has("رایگان","مجانی","بلاعوض"))return "free";
  if(explicit.includes("معاوضه")||has("معاوضه","تهاتر"))return "barter";
