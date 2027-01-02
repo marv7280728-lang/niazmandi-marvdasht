@@ -51,22 +51,27 @@ function listingIntent(ad){
   const deal=get("نوع معامله","deal");
   if(deal.includes("فروش"))return "sale";
   if(deal.includes("اجاره")||deal.includes("رهن"))return "rent";
+  const rentEvidence=["ودیعه","اجارهٔ ماهانه","ودیعه و اجاره"].some(key=>String(details[key]??"").trim())||has("اجاره","رهن");
+  const saleEvidence=["قیمت کل","قیمت هر متر","قیمت کل ملک"].some(key=>String(details[key]??"").trim())||has("فروش");
+  if(rentEvidence&&!saleEvidence)return "rent";
+  if(saleEvidence&&!rentEvidence)return "sale";
   return "unknown";
  }
  if(category==="استخدام"){
   if(explicit.includes("جویای کار")||has("جویای کار","متقاضی کار","آماده به کار","به دنبال کار","رزومه"))return "job_seeker";
-  if(explicit.includes("استخدام")||has("استخدام","نیازمند نیرو","دعوت به همکاری","جذب نیرو","کارگر میپذیریم"))return "hiring";
+  if(explicit.includes("استخدام")||has("استخدام","نیازمند نیرو","دعوت به همکاری","جذب نیرو","کارگر میپذیریم")||details["عنوان شغلی"]||details["دستمزد"])return "hiring";
   return "unknown";
  }
  if(category==="خدمات"){
   if(explicit.includes("درخواست")||has("نیازمند خدمات","درخواست خدمات","به دنبال تعمیرکار","دنبال استادکار"))return "service_request";
-  if(explicit.includes("ارائه")||has("ارائه خدمات","انجام خدمات","پذیرش سفارش","خدمات انجام میدهم"))return "service_offer";
-  return "unknown";
+  if(explicit.includes("ارائه")||has("ارائه خدمات","انجام خدمات","پذیرش سفارش","خدمات انجام میدهم")||details["نوع خدمت"]||details["نوع خدمت آموزشی"])return "service_offer";
+  return "service_offer";
  }
  if(explicit.includes("رایگان")||has("رایگان","مجانی","بلاعوض"))return "free";
  if(explicit.includes("معاوضه")||has("معاوضه","تهاتر"))return "barter";
  if(explicit.includes("خرید")||has("خریدارم","خریدار هستم","خریداری میکنم","نیاز به خرید"))return "buy_request";
  if(explicit.includes("فروش")||has("فروشی","به فروش میرسد","فروشنده"))return "sell_offer";
+ if(["خرید و فروش","خودرو و موتور","خانه و زندگی","موبایل و دیجیتال","کشاورزی"].includes(category))return "sell_offer";
  return "unknown";
 }
 function listingIntentLabel(intent){
