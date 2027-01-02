@@ -484,7 +484,7 @@ function renderPostSummary(){
 function updatePostWizard(){const titles=["اطلاعات اصلی آگهی","قیمت، توضیحات و تصاویر","اطلاعات تماس و مرور نهایی"];document.querySelectorAll("[data-post-step]").forEach((p,i)=>p.hidden=i!==postStep);const actionBar=$(".post-wizard-actions");const activePanel=document.querySelector(`[data-post-step="${postStep}"]`);if(actionBar&&activePanel)activePanel.append(actionBar);$("#postStepTitle").textContent=titles[postStep];$("#postStepCount").textContent="مرحله "+(postStep+1).toLocaleString("fa-IR")+" از ۳";$("#postProgressFill").style.width=((postStep+1)/3*100)+"%";const progress=$(".post-progress-track");progress.setAttribute("aria-valuenow",String(postStep+1));progress.setAttribute("aria-valuetext",titles[postStep]);$("#postBack").hidden=postStep===0;const action=$("#submitAd");action.hidden=false;action.innerHTML=postStep===2?"ثبت نهایی آگهی برای بررسی <span>✓</span>":"ادامه به مرحله بعد <span>←</span>";action.setAttribute("aria-label",postStep===2?"ثبت نهایی آگهی برای بررسی":"رفتن به مرحله بعد");document.querySelectorAll("[data-step-label]").forEach((el,i)=>{el.classList.toggle("active",i===postStep);el.classList.toggle("done",i<postStep);if(i===postStep)el.setAttribute("aria-current","step");else el.removeAttribute("aria-current")});if(postStep===2)renderPostSummary();$("#formModal .sheet").scrollTo({top:0,behavior:"smooth"})}
 function validatePostStep(){const panel=document.querySelector('[data-post-step="'+postStep+'"]');for(const control of panel.querySelectorAll("input,select,textarea")){if(control.willValidate&&!control.checkValidity()){control.reportValidity();control.focus();return false}}return true}
 function changePostStep(direction){if(direction>0&&!validatePostStep())return;postStep=Math.max(0,Math.min(2,postStep+direction));updatePostWizard()}
-function closePostForm(){const modal=$("#formModal");if(!modal)return;modal.classList.remove("show");modal.setAttribute("aria-hidden","true")}
+function closePostForm(){const modal=$("#formModal");if(!modal)return;if(postDraftSaveTimer!==null){clearTimeout(postDraftSaveTimer);postDraftSaveTimer=null}savePostDraft();modal.classList.remove("show");modal.setAttribute("aria-hidden","true")}
 function closeNavigationOverlays(){if($("#editAdModal")?.classList.contains("show")&&!closeEditAd())return false;const chatWasOpen=$("#chatModal")?.classList.contains("show"),inboxWasOpen=$("#messagesModal")?.classList.contains("show");if(chatWasOpen){clearInterval(chatTimer);activeConversation=null}if(inboxWasOpen)clearInterval(inboxTimer);document.querySelectorAll(".modal").forEach(modal=>{modal.classList.remove("show");modal.setAttribute("aria-hidden","true")});return true}
 function setPendingAdSubmissionUI(pending){
  const form=$("#form"),banner=$("#pendingAdSubmissionNotice"),button=$("#submitAd");if(!form||!button)return;
@@ -505,8 +505,58 @@ function setPendingAdSubmissionUI(pending){
   button.setAttribute("aria-label",postStep===2?"ثبت نهایی آگهی برای بررسی":"رفتن به مرحله بعد");
  }
 }
+const POST_DRAFT_KEY="nm_post_draft_v1";
+const POST_DRAFT_TTL_MS=7*24*60*60*1000;
+let postDraftSaveTimer=null;
+function savePostDraft(){
+ if(pendingAdSubmission)return false;
+ const form=$("#form");if(!form)return false;
+ const values={};
+ for(const control of form.querySelectorAll("input[name],select[name],textarea[name]")){
+  const name=control.name;
+  if(!name||/^(phone|seller|company_site|form_started_at|password|email|otp|token|secret)$/i.test(name))continue;
+  if(control.type==="file"||control.type==="hidden"||control.disabled)continue;
+  if(control.type==="checkbox"){values[name]=Boolean(control.checked);continue}
+  if(control.type==="radio"){if(control.checked)values[name]=control.value;continue}
+  values[name]=String(control.value??"");
+ }
+ const meaningful=Object.entries(values).some(([key,value])=>key!=="category"&&(typeof value==="boolean"?value:String(value).trim()!==""));
+ if(!meaningful){try{localStorage.removeItem(POST_DRAFT_KEY)}catch(_){}return false}
+ try{localStorage.setItem(POST_DRAFT_KEY,JSON.stringify({version:1,savedAt:Date.now(),values}));return true}catch(_){return false}
+}
+function schedulePostDraftSave(){
+ if(pendingAdSubmission)return;
+ if(postDraftSaveTimer!==null)clearTimeout(postDraftSaveTimer);
+ postDraftSaveTimer=setTimeout(()=>{postDraftSaveTimer=null;savePostDraft()},350);
+}
+function restorePostDraft(){
+ if(pendingAdSubmission||new URLSearchParams(location.search).has("cat"))return false;
+ let draft;
+ try{draft=JSON.parse(localStorage.getItem(POST_DRAFT_KEY)||"null")}catch(_){draft=null}
+ if(!draft||draft.version!==1||!draft.values||typeof draft.values!=="object")return false;
+ if(!Number.isFinite(draft.savedAt)||Date.now()-draft.savedAt>POST_DRAFT_TTL_MS){try{localStorage.removeItem(POST_DRAFT_KEY)}catch(_){}return false}
+ const form=$("#form");if(!form||form.elements.title?.value||form.elements.description?.value)return false;
+ const values=draft.values;
+ if(typeof values.category==="string"&&[...$("#category").options].some(option=>option.value===values.category)){
+  form.elements.category.value=values.category;renderFields();
+ }
+ const entries=Object.entries(values).filter(([name])=>name!=="category").sort(([a],[b])=>(a==="brand"?-1:b==="brand"?1:0));
+ for(const [name,value] of entries){
+  const field=form.elements.namedItem(name);if(!field)continue;
+  const controls=typeof RadioNodeList!=="undefined"&&field instanceof RadioNodeList?[...field]:[field];
+  for(const control of controls){
+   if(control.type==="checkbox"){control.checked=Boolean(value);continue}
+   if(control.type==="radio"){control.checked=control.value===String(value);continue}
+   if("value" in control)control.value=String(value??"");
+  }
+ }
+ updateVehicleModelOptions($("#dynamicFields"));
+ $("#descriptionCount").textContent=(form.elements.description?.value||"").length.toLocaleString("fa-IR");
+ return true;
+}
 async function openPostForm(){
  if(pendingSubmissionRestorePromise)await pendingSubmissionRestorePromise;
+ const restoredPostDraft=!pendingAdSubmission&&restorePostDraft();
  postStep=pendingAdSubmission?2:0;updatePostWizard();
  const started=$("#postStartedAt"),trap=$("#form")?.elements.company_site;
  if(!pendingAdSubmission&&started)started.value=new Date().toISOString();
@@ -516,6 +566,7 @@ async function openPostForm(){
  }
  setPendingAdSubmissionUI(Boolean(pendingAdSubmission));
  const modal=$("#formModal");modal.classList.add("show");modal.setAttribute("aria-hidden","false");
+ if(restoredPostDraft)showAppToast("پیش‌نویس بازیابی شد","اطلاعات اصلی آگهی از همین دستگاه بازیابی شد؛ نام و شماره تماس ذخیره نمی‌شوند.","success");
  if(pendingSubmissionRestoreError)showAppToast("بازیابی نیازمند بررسی",String(pendingSubmissionRestoreError.message||pendingSubmissionRestoreError),"warning");
  $("#submitAd").disabled=Boolean(pendingAdSubmission&&pendingAdSubmission.ownerId!==currentSubmissionOwner());
 }
@@ -584,6 +635,8 @@ async function submitAd(e){
   }
   if(submission.uploadedPaths.length)await sb("rpc/attach_ad_images",{method:"POST",body:JSON.stringify({p_ad_id:submission.id,p_paths:submission.uploadedPaths})});
   await deletePendingSubmissionRecord();
+  try{localStorage.removeItem(POST_DRAFT_KEY)}catch(_){}
+  if(postDraftSaveTimer!==null){clearTimeout(postDraftSaveTimer);postDraftSaveTimer=null}
   pendingAdSubmission=null;setPendingAdSubmissionUI(false);setPhotoStatus("");
   form.reset();photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];renderPreviews();renderFields();postStep=0;updatePostWizard();
   $("#formModal").classList.remove("show");$("#formModal").setAttribute("aria-hidden","true");
@@ -604,7 +657,7 @@ $("#discardPendingSubmission")?.addEventListener("click",async()=>{
  photos.forEach(p=>{if(p.url)URL.revokeObjectURL(p.url)});photos=[];pendingAdSubmission=null;pendingSubmissionRestoreError=null;
  setPendingAdSubmissionUI(false);setPhotoStatus("");renderPreviews();$("#form").reset();renderFields();postStep=0;updatePostWizard();
 });
-$("#cats").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(b){active=b.dataset.cat;categories();render()}});$("#category").addEventListener("change",renderFields);$("#dynamicFields").addEventListener("change",e=>{if(e.target.name==="brand")updateVehicleModelOptions($("#dynamicFields"))});$("#editDynamicFields")?.addEventListener("change",e=>{if(e.target.name==="brand")updateVehicleModelOptions($("#editDynamicFields"))});
+$("#cats").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(b){active=b.dataset.cat;categories();render()}});$("#form").addEventListener("input",schedulePostDraftSave);$("#form").addEventListener("change",schedulePostDraftSave);window.addEventListener("pagehide",()=>{if(postDraftSaveTimer!==null){clearTimeout(postDraftSaveTimer);postDraftSaveTimer=null}savePostDraft()});$("#category").addEventListener("change",renderFields);$("#dynamicFields").addEventListener("change",e=>{if(e.target.name==="brand")updateVehicleModelOptions($("#dynamicFields"))});$("#editDynamicFields")?.addEventListener("change",e=>{if(e.target.name==="brand")updateVehicleModelOptions($("#editDynamicFields"))});
 $("#editCategory")?.addEventListener("change",e=>{const before=editCurrentAd?.category;$("#editDynamicFields").innerHTML=(FIELDS[e.target.value]||[]).map(fieldMarkup).join("");updateVehicleModelOptions($("#editDynamicFields"));if(before&&before!==e.target.value)showAppToast("دسته‌بندی تغییر کرد","مشخصات دسته قبلی جایگزین می‌شوند؛ فیلدهای جدید را تکمیل کنید.","info");if(editCurrentAd)editCurrentAd.category=e.target.value});
 $("#editAdForm")?.addEventListener("input",()=>{editAdDirty=true;updateEditCounters()});$("#editAdForm")?.addEventListener("change",()=>{editAdDirty=true});$("#editAdForm")?.elements.title?.addEventListener("input",updateEditCounters);$("#editAdForm")?.elements.phone?.addEventListener("input",e=>{if(editCurrentAd?.source!=="divar"||editCurrentAd.source_sync_managed===true)return;const current=digits(e.target.value||"").replace(/\D/g,"");if(current!==e.target.dataset.originalPhone&&$("#editAdForm")?.elements.contact_consent)$("#editAdForm").elements.contact_consent.checked=false;});
 $("#editAdForm")?.elements.description?.addEventListener("input",updateEditCounters);
