@@ -1950,7 +1950,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                         .put("p_price",price.filter{it.isDigit()}.ifBlank{"توافقی"})
                                         .put("p_area",area.trim().ifBlank{"مرودشت"}).put("p_description",description.trim().take(700))
                                         .put("p_seller",seller.trim()).put("p_phone",phone).put("p_icon",categoryIcon(postCategory))
-                                        .put("p_details",JSONObject().apply{postDetailValues.forEach{(key,value)->put(key,value)}}).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
+                                        .put("p_details",JSONObject().apply{postDetailValues.forEach{(key,value)->put(key,value)}}).put("p_website","").put("p_form_started_at",java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ",java.util.Locale.US).format(java.util.Date(postOpenedAt)))
                                         .put("p_idempotency_key",submissionKey)
                                     val raw=api(context,"/rest/v1/rpc/submit_ad_guarded","POST",p.toString(),session!!.access)
                                     adId=raw.trim().trim('"')
