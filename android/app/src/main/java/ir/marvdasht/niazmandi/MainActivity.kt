@@ -174,9 +174,10 @@ private data class Conversation(val id:String,val adId:String,val title:String,v
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String,val readAt:String)
 private data class AdminReport(val id:String,val adId:String,val title:String,val category:String,val reason:String,val description:String,val createdAt:String)
 internal data class SavedSearch(val name:String,val query:String,val category:String,val minPrice:String,val maxPrice:String,val area:String,val detailFilters:Map<String,String>,val onlyWithPhoto:Boolean,val sortOrder:String)
+internal fun limitSavedSearches(items:List<SavedSearch>):List<SavedSearch> = items.take(10)
 internal fun serializeSavedSearches(items:List<SavedSearch>):String {
     val array=JSONArray()
-    items.take(10).forEach { item ->
+    limitSavedSearches(items).forEach { item ->
         val details=JSONObject()
         item.detailFilters.forEach { (key,value)->details.put(key,value) }
         array.put(JSONObject().put("name",item.name).put("query",item.query).put("category",item.category)
