@@ -2679,7 +2679,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
                     val shareText=buildString {
                         append(ad.title)
                         append("\nقیمت: ")
-                        append(displayAdPrice(ad.price))
+                        append(displayAdPrice(ad.price,ad.category,ad.detailsJson))
                         append("\nمحدوده: ")
                         append(ad.area.ifBlank{"مرودشت"})
                         if(ad.description.isNotBlank()) append("\n"+ad.description.take(350))
@@ -2707,7 +2707,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
             item{
                 Surface(color=SurfaceRaised,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,BorderGold)){
                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text(if(ad.category=="استخدام")"حقوق و دستمزد" else "قیمت پیشنهادی",fontSize=11.sp,color=Color(0xFFAAA28F));Text(displayAdPrice(ad.price),fontSize=20.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Black)}
+                        Column(Modifier.weight(1f)){Text(if(ad.category=="استخدام")"حقوق و دستمزد" else "قیمت پیشنهادی",fontSize=11.sp,color=Color(0xFFAAA28F));Text(displayAdPrice(ad.price,ad.category,ad.detailsJson),fontSize=20.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Black)}
                         OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldPrimary),border=BorderStroke(1.dp,BorderGold)){FavoriteHeart(favorite=favorite,onClick=onFavorite,modifier=Modifier.size(28.dp));Text(if(favorite)"ذخیره شد" else "ذخیره",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))}
                     }
                 }
