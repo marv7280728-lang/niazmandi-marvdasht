@@ -198,26 +198,31 @@ internal fun classifyAdIntent(category:String,title:String,description:String,de
     val text=normalizeSearch(listOf(title,description).joinToString(" "))
     fun has(vararg words:String)=words.any { normalizeSearch(it) in text }
     val deal=value("نوع معامله","deal")
-    if(category=="املاک") return when {
-        deal.contains("فروش") -> "sale"
-        deal.contains("اجاره") || deal.contains("رهن") -> "rent"
-        else -> "unknown"
+    if(category=="املاک") {
+        if(deal.contains("فروش")) return "sale"
+        if(deal.contains("اجاره") || deal.contains("رهن")) return "rent"
+        val rentEvidence=listOf("ودیعه","اجارهٔ ماهانه","ودیعه و اجاره").any { details.optString(it,"").isNotBlank() } || has("اجاره","رهن")
+        val saleEvidence=listOf("قیمت کل","قیمت هر متر","قیمت کل ملک").any { details.optString(it,"").isNotBlank() } || has("فروش")
+        if(rentEvidence && !saleEvidence) return "rent"
+        if(saleEvidence && !rentEvidence) return "sale"
+        return "unknown"
     }
     if(category=="استخدام") return when {
         explicit.contains("جویای کار") || has("جویای کار","متقاضی کار","آماده به کار","به دنبال کار","رزومه") -> "job_seeker"
-        explicit.contains("استخدام") || has("استخدام","نیازمند نیرو","دعوت به همکاری","جذب نیرو","کارگر میپذیریم") -> "hiring"
+        explicit.contains("استخدام") || has("استخدام","نیازمند نیرو","دعوت به همکاری","جذب نیرو","کارگر میپذیریم") || details.has("عنوان شغلی") || details.has("دستمزد") -> "hiring"
         else -> "unknown"
     }
     if(category=="خدمات") return when {
         explicit.contains("درخواست") || has("نیازمند خدمات","درخواست خدمات","به دنبال تعمیرکار","دنبال استادکار") -> "service_request"
-        explicit.contains("ارائه") || has("ارائه خدمات","انجام خدمات","پذیرش سفارش","خدمات انجام میدهم") -> "service_offer"
-        else -> "unknown"
+        explicit.contains("ارائه") || has("ارائه خدمات","انجام خدمات","پذیرش سفارش","خدمات انجام میدهم") || details.has("نوع خدمت") || details.has("نوع خدمت آموزشی") -> "service_offer"
+        else -> "service_offer"
     }
     return when {
         explicit.contains("رایگان") || has("رایگان","مجانی","بلاعوض") -> "free"
         explicit.contains("معاوضه") || has("معاوضه","تهاتر") -> "barter"
         explicit.contains("خرید") || has("خریدار","به دنبال خرید","خریداری میکنم","نیاز به خرید") -> "buy_request"
         explicit.contains("فروش") || has("فروشی","به فروش میرسد","فروشنده") -> "sell_offer"
+        category in listOf("خرید و فروش","خودرو و موتور","خانه و زندگی","موبایل و دیجیتال","کشاورزی") -> "sell_offer"
         else -> "unknown"
     }
 }
