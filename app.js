@@ -36,7 +36,7 @@ function displayPrice(value){return window.PersianMarketplaceText?window.Persian
 function listingPriceLabel(value){
  const raw=String(value??"").trim(),normalized=normalizeSearchText(raw);
  if(!raw)return "قیمت ثبت نشده";
- if(["رایگان","مجانی","بلاعوض","0","۰"].includes(normalized))return "رایگان";
+ if(["رایگان","مجانی","بلاعوض"].includes(normalized))return "رایگان";
  if(["توافقی","قابل توافق"].includes(normalized))return "توافقی";
  return displayPrice(raw);
 }
