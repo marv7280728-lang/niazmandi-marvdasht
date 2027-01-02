@@ -26,6 +26,13 @@ assert(adFormSource.includes("async function fetchPrivateImagePayload(url,option
   adFormSource.includes('},"image access denied")') &&
   adFormSource.includes('},"image download failed",true)'),
   "Private image signing and download requests must have bounded timeouts, including response-body reads.");
+const supabaseHelperStart = adFormSource.indexOf("async function sb(path,options={})");
+const supabaseHelperEnd = adFormSource.indexOf("let pendingAdSubmission=", supabaseHelperStart);
+const supabaseHelperSource = adFormSource.slice(supabaseHelperStart, supabaseHelperEnd);
+assert(supabaseHelperStart >= 0 && supabaseHelperEnd > supabaseHelperStart &&
+  supabaseHelperSource.includes("const text=await response.text()") &&
+  supabaseHelperSource.indexOf("await response.text()") < supabaseHelperSource.indexOf("finally{clearTimeout(timeout)}"),
+  "Supabase request timeouts must remain active until the complete response body has been read.");
 const serviceWorkerSource = fs.readFileSync(path.join(process.cwd(), "sw.js"), "utf8");
 const serviceIntentStart = adFormSource.indexOf('if(category==="خدمات"){');
 const serviceIntentEnd = adFormSource.indexOf('if(explicit.includes("رایگان")', serviceIntentStart);
