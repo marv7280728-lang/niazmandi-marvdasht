@@ -544,7 +544,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         }.getOrDefault(emptyList())
     }
     var ads by remember { mutableStateOf(cachedFeed) }
-    var totalAdsCount by remember { mutableIntStateOf(0) }
+    var totalAdsCount by remember { mutableIntStateOf(cachedFeed.size) }
     var myAds by remember { mutableStateOf<List<Ad>>(emptyList()) }
     var myAdsLoading by remember { mutableStateOf(false) }
     var myAdsError by remember { mutableStateOf("") }
