@@ -398,7 +398,11 @@ function updateAdsAfterLoad(){
  render();renderSearchSuggestions();
 }
 function saveFastAdsCache(){
- try{localStorage.setItem("nm_ads_cache_v1",JSON.stringify(ads.slice(0,60)))}catch(_){}
+ try{
+  const publicFields=["id","title","category","price","area","description","seller","details","source","status","published_at","created_at"];
+  const safeAds=ads.slice(0,60).map(ad=>Object.fromEntries(publicFields.filter(key=>ad[key]!==undefined).map(key=>[key,ad[key]])));
+  localStorage.setItem("nm_ads_cache_v1",JSON.stringify(safeAds));
+ }catch(_){}
 }
 let adsRefreshInFlight=false,adsBackfillInFlight=false;
 async function loadRemainingApprovedAds(offset){
