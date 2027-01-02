@@ -88,6 +88,15 @@ jobs:
           ! grep -Fq '/storage/v1/object/public/ad-images/' MainActivity.kt
           grep -Fq 'return=representation' MainActivity.kt
 
+      - name: Validate lazy marketplace image loading
+        working-directory: android/app/src/main/java/ir/marvdasht/niazmandi
+        run: |
+          grep -Fq 'val result=parsed' MainActivity.kt
+          grep -Fq 'LaunchedEffect(ad.id,ad.status,ad.imageUrl,ad.imagePaths)' MainActivity.kt
+          grep -Fq 'resolveAdImages(context,listOf(ad))' MainActivity.kt
+          grep -Fq 'hasAdPhoto(a.imagePaths)' MainActivity.kt
+          grep -Fq 'if(ad.imagePaths.isEmpty() || ad.imageUrls.size>=ad.imagePaths.size) return' MainActivity.kt
+
       - name: Validate native ad-chat realtime safeguards
         working-directory: android/app/src/main/java/ir/marvdasht/niazmandi
         run: |
