@@ -58,8 +58,11 @@ class NativeLogicTest {
         assertTrue(areComparableAds("املاک",propertySale,"املاک",propertySale))
         assertEquals(false,areComparableAds("املاک",propertySale,"املاک",propertyRent))
         assertEquals(false,areComparableAds("املاک",propertySale,"املاک",propertyLand))
+        assertEquals(false,areComparableAds("املاک","{}","املاک","{}"))
+        assertEquals(false,areComparableAds("املاک",propertySale,"املاک","{}"))
         assertTrue(areComparableAds("خودرو و موتور",car,"خودرو و موتور",car))
         assertEquals(false,areComparableAds("خودرو و موتور",car,"خودرو و موتور",motorcycle))
+        assertEquals(false,areComparableAds("خودرو و موتور","{}","خودرو و موتور","{}"))
         assertEquals(false,areComparableAds("خودرو و موتور",car,"موبایل و دیجیتال",phone))
     }
 
