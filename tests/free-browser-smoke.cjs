@@ -55,6 +55,14 @@ assert(draftSaver.includes("phone|seller|company_site|form_started_at|password|e
   adFormHtml.includes("postDraftNote") &&
   adFormHtml.includes("شماره تماس"),
   "Local ad drafts must exclude contact credentials, flush on page exit, and explain the privacy behavior to users.");
+assert(adFormSource.includes('const PRIVATE_IMAGE_DB="nm-approved-image-cache-v1"') &&
+  adFormSource.includes("PRIVATE_IMAGE_CACHE_LIMIT=40") &&
+  adFormSource.includes("async function readPrivateImageBlob") &&
+  adFormSource.includes("async function trimPrivateImageCache") &&
+  adFormSource.includes("async function prunePrivateImageCache") &&
+  adFormSource.includes("if(isApprovedPublicImage(path)){try{blob=await readPrivateImageBlob(path)}catch(_){}}") &&
+  adFormSource.includes("image_paths:safeImages(ad)"),
+  "Offline image cache must be bounded, retain only currently approved ad images, and include safe image paths in the local public-ad cache.");
 assert(!/status=eq\\.approved&order=created_at\\.desc&limit=1000/.test(adFormSource),
   "The old single-page 1000-ad cap must not return.");
 assert(adminAdvancedSource.includes("function stopPolling()") &&
