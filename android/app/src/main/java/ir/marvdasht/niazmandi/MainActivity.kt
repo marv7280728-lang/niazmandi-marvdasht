@@ -172,6 +172,7 @@ private val Cats = listOf("همه", "املاک", "خودرو و موتور", "�
 private data class Ad(val id:String, val title:String, val category:String, val price:String, val area:String, val description:String, val seller:String, val phone:String, val details:String, val detailsJson:String, val contactConsent:Boolean, val source:String, val sourceSyncManaged:Boolean, val status:String, val ownerId:String, val imageUrl:String, val imageUrls:List<String> = if(imageUrl.isBlank()) emptyList() else listOf(imageUrl), val imagePaths:List<String> = emptyList(), val imageUrlMap:Map<String,String> = emptyMap())
 internal fun canDisplayPublicPhone(phone:String, consent:Boolean):Boolean =
     consent && phone.matches(Regex("09[0-9]{9}"))
+internal fun hasAdPhoto(imagePaths:List<String>):Boolean = imagePaths.any { it.isNotBlank() }
 
 private data class Session(val access:String, val refresh:String, val email:String, val userId:String)
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
@@ -1066,7 +1067,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     feedCachePrefs.edit().putString("approved_ads_json",safe.toString()).apply()
                 }
                 val parsed=readAds(raw)
-                val result=runCatching { resolveAdImages(context,parsed) }.getOrDefault(parsed)
+                val result=parsed
                 (context as ComponentActivity).runOnUiThread { ads = result; totalAdsCount=maxOf(totalAdsCount,result.size); loading = false }
                 pool.execute {
                     val accurateCount=runCatching { countApprovedAds(context) }.getOrNull()
@@ -1100,7 +1101,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 }
             }
         }
-        if(ad.imagePaths.size<=1 || ad.imageUrls.size>=ad.imagePaths.size) return
+        if(ad.imagePaths.isEmpty() || ad.imageUrls.size>=ad.imagePaths.size) return
         val token=session?.access
         pool.execute {
             val full=runCatching { resolveAdImages(context,listOf(ad),token,includeGallery=true).firstOrNull() }.getOrNull()
@@ -1526,7 +1527,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             (minValue == null || (adPrice != null && adPrice >= minValue)) &&
             (maxValue == null || (adPrice != null && adPrice <= maxValue)) &&
             (areaFilter == "همه محدوده‌ها" || normalizeSearch(a.area).contains(normalizeSearch(areaFilter))) &&
-            (!onlyWithPhoto || a.imageUrls.isNotEmpty()) && structuredMatches
+            (!onlyWithPhoto || hasAdPhoto(a.imagePaths)) && structuredMatches
         }.let { filtered ->
             when(sortOrder) {
                 "ارزان‌ترین" -> filtered.sortedBy { parseToman(it.price) ?: Long.MAX_VALUE }
@@ -2749,6 +2750,16 @@ private fun FavoriteHeart(favorite:Boolean,onClick:()->Unit,modifier:Modifier=Mo
 
 @Composable
 private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
+    val context=LocalContext.current
+    var resolvedImageUrl by remember(ad.id,ad.imageUrl) { mutableStateOf(ad.imageUrl) }
+    LaunchedEffect(ad.id,ad.status,ad.imageUrl,ad.imagePaths) {
+        if(resolvedImageUrl.isBlank() && ad.status=="approved" && ad.imagePaths.isNotEmpty()) {
+            val loaded=withContext(Dispatchers.IO) {
+                runCatching { resolveAdImages(context,listOf(ad)).firstOrNull()?.imageUrl.orEmpty() }.getOrDefault("")
+            }
+            if(loaded.isNotBlank()) resolvedImageUrl=loaded
+        }
+    }
     Card(
         Modifier.fillMaxWidth().padding(horizontal=16.dp).clickable{onOpen()},
         shape=RoundedCornerShape(21.dp),
@@ -2758,8 +2769,8 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
     ){
         Row(Modifier.padding(11.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
             Box(Modifier.size(width=116.dp,height=122.dp).clip(RoundedCornerShape(16.dp)).background(Mint),contentAlignment=Alignment.Center){
-                if(ad.imageUrl.isNotBlank()){
-                    AsyncImage(model=ad.imageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                if(resolvedImageUrl.isNotBlank()){
+                    AsyncImage(model=resolvedImageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                 }else{
                     Text(categoryIcon(ad.category),fontSize=35.sp)
                 }
