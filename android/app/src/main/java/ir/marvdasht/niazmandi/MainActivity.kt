@@ -2515,12 +2515,12 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,onBack:()->Uni
                     val shareUrl="https://marv7280728-lang.github.io/niazmandi-marvdasht/?ad="+Uri.encode(ad.id)
                     val shareText=buildString {
                         append(ad.title)
-                        append("\\nقیمت: ")
+                        append("\nقیمت: ")
                         append(if(ad.price.isBlank()||ad.price=="توافقی")"توافقی" else ad.price+" تومان")
-                        append("\\nمحدوده: ")
+                        append("\nمحدوده: ")
                         append(ad.area.ifBlank{"مرودشت"})
-                        if(ad.description.isNotBlank()) append("\\n"+ad.description.take(350))
-                        append("\\n\\nمشاهده آگهی و جزئیات: ")
+                        if(ad.description.isNotBlank()) append("\n"+ad.description.take(350))
+                        append("\n\\nمشاهده آگهی و جزئیات: ")
                         append(shareUrl)
                     }
                     val intent=Intent(Intent.ACTION_SEND).apply { type="text/plain";putExtra(Intent.EXTRA_TEXT,shareText) }
