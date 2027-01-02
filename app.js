@@ -395,9 +395,13 @@ function requestPrivateImage(img){
   document.querySelectorAll("img[data-private-image]").forEach(node=>{if(node.getAttribute("data-private-image")===path)delete node.dataset.privateImageLoading});
  });
 }
+function privateImageRootMargin(){
+ const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+ return connection?.saveData||["slow-2g","2g"].includes(connection?.effectiveType)?"120px 0px":"420px 0px";
+}
 const privateImageLoadObserver="IntersectionObserver" in window?new IntersectionObserver(entries=>{
  entries.forEach(entry=>{if(!entry.isIntersecting)return;privateImageLoadObserver.unobserve(entry.target);requestPrivateImage(entry.target)});
-},{rootMargin:"420px 0px"}):null;
+},{rootMargin:privateImageRootMargin()}):null;
 function hydratePrivateImages(root=document){
  const nodes=[];if(root instanceof HTMLImageElement&&root.hasAttribute("data-private-image"))nodes.push(root);
  if(root.querySelectorAll)nodes.push(...root.querySelectorAll("img[data-private-image]"));
