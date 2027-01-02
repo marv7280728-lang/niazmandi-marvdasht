@@ -39,8 +39,9 @@ const sellerLookupStart = adFormSource.indexOf("async function loadSellerOtherAd
 const sellerLookupEnd = adFormSource.indexOf("let session=", sellerLookupStart);
 const sellerLookupSource = adFormSource.slice(sellerLookupStart, sellerLookupEnd);
 assert(sellerLookupStart >= 0 && sellerLookupEnd > sellerLookupStart &&
-  !sellerLookupSource.includes("image_paths") && !sellerLookupSource.includes("hydratePrivateImages("),
-  "Seller listing cards must not fetch unused private image metadata or start unnecessary image requests.");
+  !sellerLookupSource.includes("image_paths") && !sellerLookupSource.includes("hydratePrivateImages(") &&
+  sellerLookupSource.includes('&category=eq."+encodeURIComponent(String(ad.category||""))'),
+  "Seller recommendations must filter by category at the database, and avoid unused private image requests.");
 assert(adFormHtml.includes('fonts.googleapis.com/css2?family=Vazirmatn') &&
   adFormHtml.includes("media=\"print\" onload=\"this.media='all'\"") &&
   adFormHtml.includes('<noscript><link rel="stylesheet"'),
