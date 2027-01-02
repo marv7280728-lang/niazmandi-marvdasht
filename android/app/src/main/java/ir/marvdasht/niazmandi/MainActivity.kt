@@ -272,7 +272,8 @@ internal fun displayAdPrice(price:String):String {
     return when {
         value.isBlank() || value=="قیمت ثبت نشده" -> "قیمت ثبت نشده"
         value in listOf("توافقی","قابل توافق") -> "توافقی"
-        value in listOf("رایگان","مجانی","۰","0") -> "رایگان"
+        value in listOf("رایگان","مجانی") -> "رایگان"
+        parseToman(price)==0L -> "قیمت ثبت نشده"
         else -> price+" تومان"
     }
 }
