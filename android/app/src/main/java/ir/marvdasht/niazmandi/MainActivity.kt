@@ -2132,7 +2132,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                                             TextButton(onClick={applySearchPreset(preset)},contentPadding=PaddingValues(horizontal=7.dp,vertical=3.dp)) {
                                                                 Text(preset.name,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=10.sp,color=GoldLight)
                                                             }
-                                                            TextButton(onClick={persistSearchPresets(savedSearches.filterNot { it==preset }),contentPadding=PaddingValues(horizontal=5.dp,vertical=3.dp)) {
+                                                            TextButton(onClick={persistSearchPresets(savedSearches.filterNot { it==preset })},contentPadding=PaddingValues(horizontal=5.dp,vertical=3.dp)) {
                                                                 Text("×",fontSize=15.sp,color=Color(0xFFE5B7A8))
                                                             }
                                                         }
