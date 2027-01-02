@@ -69,6 +69,16 @@ class NativeLogicTest {
     }
 
     @Test
+    fun categoryFormsExposeExplicitListingDirection() {
+        assertEquals("نوع آگهی", categoryDetailSpecs("خدمات").first().label)
+        assertEquals(listOf("ارائه خدمات","درخواست خدمات"), categoryDetailSpecs("خدمات").first().options)
+        assertEquals(listOf("استخدام نیرو","جویای کار"), categoryDetailSpecs("استخدام").first().options)
+        assertEquals(listOf("فروش کالا","درخواست خرید","واگذاری رایگان","معاوضه"), categoryDetailSpecs("خرید و فروش").first().options)
+        assertEquals("service_request", classifyAdIntent("خدمات","تعمیرکار کولر","", """{"نوع آگهی":"درخواست خدمات"}"""))
+        assertEquals("job_seeker", classifyAdIntent("استخدام","نیروی فروش","", """{"نوع آگهی":"جویای کار"}"""))
+    }
+
+    @Test
     fun similarAdsNeverCrossPrimaryCategoriesOrConflictingDealTypes() {
         assertEquals(0, relatedAdScore("املاک","فروش آپارتمان","","""{"نوع معامله":"فروش","نوع ملک":"آپارتمان"}""","مرودشت","5000000000",
             "خودرو و موتور","فروش خودرو","","{}","مرودشت","5000000000"))
