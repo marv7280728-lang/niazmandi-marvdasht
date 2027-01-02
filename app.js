@@ -32,7 +32,7 @@ function readLocalArray(key){
 /* Shared Persian text helpers used by cards, details, and submission. */
 function formatAdText(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.formatAdText(value):String(value??"").trim()}
 function formattedAdHTML(value){return esc(formatAdText(value)).replace(/\n/g,"<br>")}
-function displayPrice(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.displayPrice(value):(String(value??"").trim()||"توافقی")}
+function displayPrice(value){return window.PersianMarketplaceText?window.PersianMarketplaceText.displayPrice(value):(String(value??"").trim()||"قیمت ثبت نشده")}
 function listingPriceLabel(value){
  const raw=String(value??"").trim(),normalized=normalizeSearchText(raw);
  if(!raw)return "قیمت ثبت نشده";
