@@ -917,12 +917,12 @@ async function saveEditAd(e){
  if(String(d.title||"").trim().length<3||String(d.title||"").trim().length>70){showAppToast("عنوان معتبر نیست","عنوان باید بین ۳ تا ۷۰ نویسه باشد.","error");f.elements.title.focus();return}
  if(String(d.seller||"").trim().length<2){showAppToast("نام آگهی‌دهنده ناقص است","نام باید حداقل ۲ نویسه داشته باشد.","error");f.elements.seller.focus();return}
  if(!/^09\d{9}$/.test(phone)){showAppToast("شماره موبایل معتبر نیست","شماره را به شکل 09xxxxxxxxx وارد کنید.","error");f.elements.phone.focus();return}
- if(priceText&&!priceDigits&&!/^توافقی$/.test(priceText)){showAppToast("قیمت معتبر نیست","فقط مبلغ عددی یا عبارت «توافقی» را وارد کنید.","error");f.elements.price.focus();return}
+ if(priceText&&!priceDigits&&!["توافقی","قابل توافق","رایگان","مجانی","قیمت ثبت نشده"].includes(normalizeSearchText(priceText))){showAppToast("قیمت معتبر نیست","مبلغ، «توافقی» یا «رایگان» را وارد کنید.","error");f.elements.price.focus();return}
  if(priceDigits&&Number(priceDigits)>999999999999){showAppToast("قیمت بیش از حد مجاز است","مبلغ واردشده را بررسی کنید.","error");f.elements.price.focus();return}
  if(editImagePaths.length+editNewPhotos.length>5){showAppToast("تعداد تصاویر بیش از حد مجاز است","حداکثر ۵ تصویر برای هر آگهی مجاز است.","error");return}
  const details={};
  for(const field of FIELDS[d.category]||[]){const v=f.elements[field[0]]?.value?.trim();if(v)details[field[1]]=v}
- const payload={p_ad_id:d.id,p_title:formatAdText(d.title).slice(0,70),p_category:d.category,p_price:priceDigits?String(Number(priceDigits)):"توافقی",p_area:(d.area||"مرودشت").trim().slice(0,80),p_description:formatAdText(d.description||"").slice(0,700),p_seller:d.seller.trim(),p_phone:phone,p_details:details,p_contact_consent:editCurrentAd?.source==="divar"&&editCurrentAd.source_sync_managed!==true&&f.elements.contact_consent?.checked===true};
+ const payload={p_ad_id:d.id,p_title:formatAdText(d.title).slice(0,70),p_category:d.category,p_price:priceDigits?String(Number(priceDigits)):["رایگان","مجانی"].includes(normalizeSearchText(priceText))?"رایگان":["توافقی","قابل توافق"].includes(normalizeSearchText(priceText))?"توافقی":"قیمت ثبت نشده",p_area:(d.area||"مرودشت").trim().slice(0,80),p_description:formatAdText(d.description||"").slice(0,700),p_seller:d.seller.trim(),p_phone:phone,p_details:details,p_contact_consent:editCurrentAd?.source==="divar"&&editCurrentAd.source_sync_managed!==true&&f.elements.contact_consent?.checked===true};
  let textSaved=false;
  button.disabled=true;button.setAttribute("aria-busy","true");button.innerHTML='<span class="edit-button-spinner"></span> در حال ذخیره…';
  try{
