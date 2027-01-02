@@ -25,6 +25,24 @@ class NativeLogicTest {
         assertEquals(false, canDisplayPublicPhone("12345", true))
     }
 
+
+    @Test
+    fun savedSearchesRoundTripAllFiltersAndLimitToTen() {
+        val preset = SavedSearch(
+            "آپارتمان مرودشت", "آپارتمان", "املاک", "1000000000", "3000000000",
+            "مرودشت", mapOf("نوع معامله" to "فروش", "تعداد اتاق" to "۲"), true, "ارزان‌ترین"
+        )
+        val decoded = parseSavedSearches(serializeSavedSearches(listOf(preset)))
+        assertEquals(listOf(preset), decoded)
+        assertEquals(10, parseSavedSearches(serializeSavedSearches(List(12) { preset.copy(name = "جست‌وجو $it") })).size)
+    }
+
+    @Test
+    fun invalidSavedSearchStorageFallsBackSafely() {
+        assertTrue(parseSavedSearches("not-json").isEmpty())
+        assertTrue(parseSavedSearches(null).isEmpty())
+    }
+
     @Test
     fun everyListingCategoryHasSpecializedFields() {
         val categories = listOf(
