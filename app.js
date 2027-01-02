@@ -350,13 +350,20 @@ async function storePrivateImageBlob(path,blob){
  });
  db.close();await trimPrivateImageCache();
 }
+async function fetchPrivateImagePayload(url,options,errorMessage,asBlob=false){
+ const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),20000);
+ try{
+  const response=await fetch(url,{...options,signal:controller.signal});
+  if(!response.ok)throw Error(errorMessage);
+  return asBlob?await response.blob():await response.json();
+ }finally{clearTimeout(timeout)}
+}
 async function resolvePrivateImage(path){
  const cached=privateImageCache.get(path);if(cached&&cached.expires>Date.now()+30000)return cached.url;
  if(privateImageRequests.has(path))return privateImageRequests.get(path);
  const task=(async()=>{
-  const response=await fetch(SB_URL+"/functions/v1/ad-image-access",{method:"POST",headers:{apikey:SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"application/json"},body:JSON.stringify({path})});
-  if(!response.ok)throw Error("image access denied");
-  const data=await response.json();if(typeof data.signedUrl!=="string")throw Error("signed image URL missing");
+  const data=await fetchPrivateImagePayload(SB_URL+"/functions/v1/ad-image-access",{method:"POST",headers:{apikey:SB_KEY,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"application/json"},body:JSON.stringify({path})},"image access denied");
+  if(typeof data.signedUrl!=="string")throw Error("signed image URL missing");
   privateImageCache.set(path,{url:data.signedUrl,expires:Date.now()+Math.max(60,Number(data.expiresIn)||3600)*1000});
   return data.signedUrl;
  })().finally(()=>privateImageRequests.delete(path));
@@ -370,9 +377,8 @@ async function loadPrivateImageObjectUrl(path){
   if(isApprovedPublicImage(path)){try{blob=await readPrivateImageBlob(path)}catch(_){}}
   if(!blob){
    if(navigator.onLine===false)throw Error("image unavailable offline");
-   const signedUrl=await resolvePrivateImage(path),response=await fetch(signedUrl);
-   if(!response.ok)throw Error("image download failed");
-   blob=await response.blob();
+   const signedUrl=await resolvePrivateImage(path);
+   blob=await fetchPrivateImagePayload(signedUrl,{},"image download failed",true);
    if(!blob.type.startsWith("image/"))throw Error("invalid image response");
    try{await storePrivateImageBlob(path,blob)}catch(_){}
   }
