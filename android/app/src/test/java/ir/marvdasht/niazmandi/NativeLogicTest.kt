@@ -105,6 +105,8 @@ class NativeLogicTest {
         assertEquals("قیمت ثبت نشده", displayAdPrice("0 تومان"))
         assertEquals("توافقی", displayAdPrice("توافقی"))
         assertEquals("رایگان", displayAdPrice("رایگان"))
+        assertEquals("حقوق: ۱۵ میلیون تومان", displayAdPrice("0 تومان","استخدام", """{"دستمزد":"۱۵ میلیون تومان"}"""))
+        assertEquals("حقوق اعلام نشده", displayAdPrice("0 تومان","استخدام","{}"))
     }
 
     @Test
