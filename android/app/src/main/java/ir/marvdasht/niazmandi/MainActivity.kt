@@ -173,6 +173,35 @@ private data class Session(val access:String, val refresh:String, val email:Stri
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String,val readAt:String)
 private data class AdminReport(val id:String,val adId:String,val title:String,val category:String,val reason:String,val description:String,val createdAt:String)
+internal data class SavedSearch(val name:String,val query:String,val category:String,val minPrice:String,val maxPrice:String,val area:String,val detailFilters:Map<String,String>,val onlyWithPhoto:Boolean,val sortOrder:String)
+internal fun serializeSavedSearches(items:List<SavedSearch>):String {
+    val array=JSONArray()
+    items.take(10).forEach { item ->
+        val details=JSONObject()
+        item.detailFilters.forEach { (key,value)->details.put(key,value) }
+        array.put(JSONObject().put("name",item.name).put("query",item.query).put("category",item.category)
+            .put("minPrice",item.minPrice).put("maxPrice",item.maxPrice).put("area",item.area)
+            .put("detailFilters",details).put("onlyWithPhoto",item.onlyWithPhoto).put("sortOrder",item.sortOrder))
+    }
+    return array.toString()
+}
+internal fun parseSavedSearches(raw:String?):List<SavedSearch> = runCatching {
+    if(raw.isNullOrBlank()) return@runCatching emptyList()
+    val array=JSONArray(raw)
+    (0 until minOf(array.length(),10)).mapNotNull { index ->
+        val item=array.optJSONObject(index) ?: return@mapNotNull null
+        val details=item.optJSONObject("detailFilters") ?: JSONObject()
+        val filters=details.keys().asSequence().mapNotNull { key ->
+            val value=details.optString(key,"")
+            if(value.isBlank()) null else key to value
+        }.toMap()
+        val name=item.optString("name","جست‌وجوی ذخیره‌شده").take(48)
+        SavedSearch(name,item.optString("query",""),item.optString("category","همه"),
+            item.optString("minPrice",""),item.optString("maxPrice",""),
+            item.optString("area","همه محدوده‌ها"),filters,item.optBoolean("onlyWithPhoto",false),
+            item.optString("sortOrder","جدیدترین"))
+    }
+}.getOrDefault(emptyList())
 internal data class DetailFieldSpec(val label:String,val kind:String="text",val options:List<String> = emptyList())
 
 internal fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(category) {
@@ -524,6 +553,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var detailFilters by remember { mutableStateOf<Map<String,String>>(emptyMap()) }
     var onlyWithPhoto by remember { mutableStateOf(false) }
     var sortOrder by remember { mutableStateOf("جدیدترین") }
+    val searchPresetPrefs=remember { context.getSharedPreferences("native_saved_searches",0) }
+    var savedSearches by remember { mutableStateOf(parseSavedSearches(searchPresetPrefs.getString("presets",null))) }
     var postCategory by remember { mutableStateOf("املاک") }
     var postOpenedAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var tab by remember { mutableStateOf(if(context.getSharedPreferences("native_account",0).getBoolean("recovery_pending",false)) "حساب" else "خانه") }
@@ -1161,6 +1192,26 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 }
             }
         }
+    }
+    fun persistSearchPresets(items:List<SavedSearch>) {
+        savedSearches=items.take(10)
+        searchPresetPrefs.edit().putString("presets",serializeSavedSearches(savedSearches)).apply()
+    }
+    fun saveCurrentSearch() {
+        val name=when {
+            query.isNotBlank()->query.trim().take(48)
+            category!="همه"->category
+            areaFilter!="همه محدوده‌ها"->areaFilter
+            else->"جست‌وجوی مرودشت"
+        }
+        val preset=SavedSearch(name,query,category,minPrice,maxPrice,areaFilter,detailFilters.toMap(),onlyWithPhoto,sortOrder)
+        persistSearchPresets((listOf(preset)+savedSearches.filterNot { it==preset }).take(10))
+        message="جست‌وجو روی همین دستگاه ذخیره شد."
+    }
+    fun applySearchPreset(preset:SavedSearch) {
+        query=preset.query;category=preset.category;minPrice=preset.minPrice;maxPrice=preset.maxPrice
+        areaFilter=preset.area;detailFilters=preset.detailFilters;onlyWithPhoto=preset.onlyWithPhoto
+        sortOrder=preset.sortOrder;tab="خانه";filtersExpanded=false;message="جست‌وجوی ذخیره‌شده اعمال شد."
     }
     val sourceAds = if(tab=="آگهی‌های من") myAds else ads
     val normalizedQuery=normalizeSearch(query)
@@ -2068,8 +2119,26 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                             }
                                         }
                                         Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                                            OutlinedButton(onClick={minPrice="";maxPrice="";areaFilter="همه محدوده‌ها";detailFilters=emptyMap();onlyWithPhoto=false;sortOrder="جدیدترین";query="";category="همه"},modifier=Modifier.weight(1f),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,BorderGold),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldLight)) { Text("حذف همه فیلترها",fontSize=11.sp) }
-                                            Button(onClick={filtersExpanded=false},modifier=Modifier.weight(1f).background(GoldMetal,RoundedCornerShape(12.dp)),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))) { Text("نمایش "+visible.size+" آگهی",fontSize=11.sp,fontWeight=FontWeight.ExtraBold) }
+                                            OutlinedButton(onClick={saveCurrentSearch()},modifier=Modifier.weight(1f),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,GoldPrimary),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldLight)) { Text("ذخیره جست‌وجو",fontSize=11.sp) }
+                                            OutlinedButton(onClick={minPrice="";maxPrice="";areaFilter="همه محدوده‌ها";detailFilters=emptyMap();onlyWithPhoto=false;sortOrder="جدیدترین";query="";category="همه"},modifier=Modifier.weight(1f),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,BorderGold),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldLight)) { Text("پاک‌سازی",fontSize=11.sp) }
+                                        }
+                                        Button(onClick={filtersExpanded=false},modifier=Modifier.fillMaxWidth().background(GoldMetal,RoundedCornerShape(12.dp)),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))) { Text("نمایش "+visible.size+" آگهی",fontSize=11.sp,fontWeight=FontWeight.ExtraBold) }
+                                        if(savedSearches.isNotEmpty()) {
+                                            Text("جست‌وجوهای ذخیره‌شده",fontSize=11.sp,fontWeight=FontWeight.Bold,color=GoldLight)
+                                            LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                                items(savedSearches,key={it.name+"|"+it.query+"|"+it.category+"|"+it.area}) { preset ->
+                                                    Surface(shape=RoundedCornerShape(13.dp),color=Color(0xFF211807),border=BorderStroke(1.dp,BorderGold)) {
+                                                        Row(Modifier.padding(start=10.dp,end=4.dp,top=5.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                                            TextButton(onClick={applySearchPreset(preset)},contentPadding=PaddingValues(horizontal=7.dp,vertical=3.dp)) {
+                                                                Text(preset.name,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=10.sp,color=GoldLight)
+                                                            }
+                                                            TextButton(onClick={persistSearchPresets(savedSearches.filterNot { it==preset }),contentPadding=PaddingValues(horizontal=5.dp,vertical=3.dp)) {
+                                                                Text("×",fontSize=15.sp,color=Color(0xFFE5B7A8))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                         Text("آگهی‌های توافقی با تعیین بازه قیمت حذف می‌شوند؛ فیلتر ویژگی‌ها فقط روی اطلاعات ثبت‌شده اعمال می‌شود.",fontSize=10.sp,color=Color(0xFFAAA28F),lineHeight=16.sp)
                                     }
