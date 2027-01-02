@@ -315,24 +315,30 @@ async function readPrivateImageBlob(path){
  });
  db.close();return result;
 }
-async function prunePrivateImageCache(){
- const allowed=new Set(ads.filter(ad=>ad.status==="approved").flatMap(safeImages));
+async function trimPrivateImageCache(allowed=null){
  const db=await openPrivateImageDb();
  await new Promise((resolve,reject)=>{
   const tx=db.transaction("images","readwrite"),store=tx.objectStore("images"),request=store.getAll();
   request.onsuccess=()=>{
-   const records=request.result||[];let total=records.reduce((sum,item)=>sum+(Number(item.size)||item.blob?.size||0),0);
-   records.sort((a,b)=>(Number(a.lastUsed)||0)-(Number(b.lastUsed)||0));
+   const records=(request.result||[]).sort((a,b)=>(Number(b.lastUsed)||0)-(Number(a.lastUsed)||0));
+   let count=0,total=0;
    for(const item of records){
-    if(!allowed.has(item.path)||records.length>PRIVATE_IMAGE_CACHE_LIMIT||total>PRIVATE_IMAGE_CACHE_MAX_BYTES){
-     store.delete(item.path);total-=Number(item.size)||item.blob?.size||0;records.shift();
-    }
+    const size=Number(item.size)||item.blob?.size||0;
+    if((allowed&&!allowed.has(item.path))||count>=PRIVATE_IMAGE_CACHE_LIMIT||total+size>PRIVATE_IMAGE_CACHE_MAX_BYTES){store.delete(item.path);continue}
+    count++;total+=size;
    }
   };
   request.onerror=()=>reject(request.error||Error("image cache cleanup failed"));
   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("image cache cleanup failed"));
  });
  db.close();
+}
+async function prunePrivateImageCache(){
+ const allowed=new Set(ads.filter(ad=>ad.status==="approved").flatMap(safeImages));
+ await trimPrivateImageCache(allowed);
+ for(const [path,url] of privateImageObjectUrls){
+  if(!allowed.has(path)){URL.revokeObjectURL(url);privateImageObjectUrls.delete(path)}
+ }
 }
 async function storePrivateImageBlob(path,blob){
  if(!isApprovedPublicImage(path)||!(blob instanceof Blob)||!blob.type.startsWith("image/")||blob.size>5*1024*1024)return;
@@ -342,7 +348,7 @@ async function storePrivateImageBlob(path,blob){
   tx.objectStore("images").put({path,blob,size:blob.size,lastUsed:Date.now()});
   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("image cache write failed"));
  });
- db.close();await prunePrivateImageCache();
+ db.close();await trimPrivateImageCache();
 }
 async function resolvePrivateImage(path){
  const cached=privateImageCache.get(path);if(cached&&cached.expires>Date.now()+30000)return cached.url;
@@ -361,7 +367,7 @@ async function loadPrivateImageObjectUrl(path){
  if(privateImageBlobRequests.has(path))return privateImageBlobRequests.get(path);
  const task=(async()=>{
   let blob=null;
-  try{blob=await readPrivateImageBlob(path)}catch(_){}
+  if(isApprovedPublicImage(path)){try{blob=await readPrivateImageBlob(path)}catch(_){}}
   if(!blob){
    if(navigator.onLine===false)throw Error("image unavailable offline");
    const signedUrl=await resolvePrivateImage(path),response=await fetch(signedUrl);
