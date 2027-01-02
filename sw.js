@@ -23,7 +23,8 @@ async function updateCache(request, timeoutMs) {
   try {
     const response = await fetchWithTimeout(request, timeoutMs);
     if (response && response.ok) {
-        await cache.put(request, response.clone());
+      const cache = await caches.open(CACHE);
+      await cache.put(request, response.clone());
     }
     return response;
   } catch (_) {
@@ -33,7 +34,6 @@ async function updateCache(request, timeoutMs) {
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
     // Bound each asset request so a stalled connection cannot hold installation indefinitely.
     // Successful assets are cached independently; unavailable assets can be retried on the next visit.
     await Promise.allSettled(SHELL.map(path =>
