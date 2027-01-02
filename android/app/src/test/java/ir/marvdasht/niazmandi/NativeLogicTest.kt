@@ -37,6 +37,17 @@ class NativeLogicTest {
     }
 
     @Test
+    fun comparisonSelectionIsUniqueAndLimitedToThreeAds() {
+        val first = toggleCompareSelection(emptyList(), "a")
+        val second = toggleCompareSelection(first, "b")
+        val third = toggleCompareSelection(second, "c")
+        assertEquals(listOf("a", "b", "c"), third)
+        assertEquals(third, toggleCompareSelection(third, "d"))
+        assertEquals(listOf("a", "c"), toggleCompareSelection(third, "b"))
+        assertEquals(listOf("a", "b", "c"), toggleCompareSelection(listOf("a", "b"), "c"))
+    }
+
+    @Test
     fun suggestedQuestionsAreRelevantToListingCategory() {
         val property = suggestedQuestionsForCategory("املاک")
         val vehicle = suggestedQuestionsForCategory("خودرو و موتور")
