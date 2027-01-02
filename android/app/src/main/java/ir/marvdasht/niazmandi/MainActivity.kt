@@ -1270,7 +1270,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             val uploadedThisAttempt=mutableListOf<String>()
             try {
                 val payload=JSONObject().put("p_ad_id",target.id).put("p_title",editTitle.trim())
-                    .put("p_category",editCategory).put("p_price",editPrice.trim())
+                    .put("p_category",editCategory).put("p_price",if(editPrice.isBlank())"قیمت ثبت نشده" else if(normalizeSearch(editPrice) in listOf("توافقی","قابل توافق","رایگان","مجانی")) if(normalizeSearch(editPrice) in listOf("رایگان","مجانی"))"رایگان" else "توافقی" else editPrice.filter{it.isDigit()})
                     .put("p_area",editArea.trim()).put("p_description",editDescription.trim())
                     .put("p_seller",editSeller.trim()).put("p_phone",editPhone.trim())
                     .put("p_details",detailsObject).put("p_contact_consent",editConsent)
