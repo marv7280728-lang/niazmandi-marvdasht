@@ -152,7 +152,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v141"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v142"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -718,7 +718,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV140: worker.includes("niazmandi-marvdasht-v141"),
+        cacheV140: worker.includes("niazmandi-marvdasht-v142"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV134: app.includes('sw.js?v=140'),
