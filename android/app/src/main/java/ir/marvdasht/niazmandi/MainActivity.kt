@@ -186,10 +186,107 @@ internal fun suggestedQuestionsForCategory(category:String):List<String> = when(
 }
 
 internal fun relatedAdScore(category:String,area:String,candidateCategory:String,candidateArea:String):Int {
-    var score=0
-    if(category.isNotBlank() && category==candidateCategory) score+=5
-    if(area.isNotBlank() && normalizeSearch(area)==normalizeSearch(candidateArea)) score+=3
+    if(category.isBlank() || category!=candidateCategory) return 0
+    return 5 + if(area.isNotBlank() && normalizeSearch(area)==normalizeSearch(candidateArea)) 3 else 0
+}
+
+internal fun classifyAdIntent(category:String,title:String,description:String,detailsJson:String):String {
+    val details=runCatching { JSONObject(detailsJson) }.getOrDefault(JSONObject())
+    val values=details.keys().asSequence().map { key -> key to normalizeSearch(details.optString(key,"")) }.toList()
+    fun value(vararg keys:String)=values.firstOrNull { (key,_) -> keys.any { normalizeSearch(it)==normalizeSearch(key) } }?.second.orEmpty()
+    val explicit=value("نوع آگهی","نوع درخواست","نوع فعالیت","نوع معامله","جهت آگهی")
+    val text=normalizeSearch(listOf(title,description).joinToString(" "))
+    fun has(vararg words:String)=words.any { normalizeSearch(it) in text }
+    val deal=value("نوع معامله","deal")
+    if(category=="املاک") return when {
+        deal.contains("فروش") -> "sale"
+        deal.contains("اجاره") || deal.contains("رهن") -> "rent"
+        else -> "unknown"
+    }
+    if(category=="استخدام") return when {
+        has("جویای کار","متقاضی کار","آماده به کار","به دنبال کار","رزومه") -> "job_seeker"
+        has("استخدام","نیازمند نیرو","دعوت به همکاری","جذب نیرو","کارگر میپذیریم") -> "hiring"
+        else -> "unknown"
+    }
+    if(category=="خدمات") return when {
+        explicit.contains("درخواست") || has("نیازمند خدمات","درخواست خدمات","به دنبال تعمیرکار","دنبال استادکار") -> "service_request"
+        explicit.contains("ارائه") || has("ارائه خدمات","انجام خدمات","پذیرش سفارش","خدمات انجام میدهم") -> "service_offer"
+        else -> "unknown"
+    }
+    return when {
+        explicit.contains("رایگان") || has("رایگان","مجانی","بلاعوض") -> "free"
+        explicit.contains("معاوضه") || has("معاوضه","تهاتر") -> "barter"
+        explicit.contains("خرید") || has("خریدارم","خریدار هستم","خریداری میکنم","نیاز به خرید") -> "buy_request"
+        explicit.contains("فروش") || has("فروشی","به فروش میرسد","فروشنده") -> "sell_offer"
+        else -> "unknown"
+    }
+}
+
+internal fun compatibleAdIntent(category:String,intent:String,candidateIntent:String):Boolean {
+    if(category=="املاک" || category=="استخدام" || category=="خدمات") {
+        return intent=="unknown" || candidateIntent=="unknown" || intent==candidateIntent
+    }
+    return intent=="unknown" || candidateIntent=="unknown" || intent==candidateIntent
+}
+
+internal fun relatedAdScore(
+    category:String,title:String,description:String,detailsJson:String,area:String,price:String,
+    candidateCategory:String,candidateTitle:String,candidateDescription:String,candidateDetailsJson:String,candidateArea:String,candidatePrice:String
+):Int {
+    if(category.isBlank() || category!=candidateCategory) return 0
+    val intent=classifyAdIntent(category,title,description,detailsJson)
+    val otherIntent=classifyAdIntent(candidateCategory,candidateTitle,candidateDescription,candidateDetailsJson)
+    if(!compatibleAdIntent(category,intent,otherIntent)) return 0
+    val a=runCatching{JSONObject(detailsJson)}.getOrDefault(JSONObject())
+    val b=runCatching{JSONObject(candidateDetailsJson)}.getOrDefault(JSONObject())
+    val subtypeKeys=when(category) {
+        "املاک" -> listOf("نوع ملک")
+        "خودرو و موتور" -> listOf("نوع وسیله","نوع خودرو")
+        "خانه و زندگی" -> listOf("نوع کالا")
+        "موبایل و دیجیتال" -> listOf("نوع دستگاه")
+        "کشاورزی" -> listOf("گروه محصول","محصول یا نهاده")
+        "خرید و فروش" -> listOf("گروه کالا")
+        "خدمات" -> listOf("نوع خدمت")
+        "استخدام" -> listOf("عنوان شغلی")
+        else -> emptyList()
+    }
+    for(key in subtypeKeys) {
+        val left=normalizeSearch(a.optString(key,"")); val right=normalizeSearch(b.optString(key,""))
+        if(left.isNotBlank() && right.isNotBlank() && left!=right) return 0
+    }
+    var score=10
+    if(area.isNotBlank() && normalizeSearch(area)==normalizeSearch(candidateArea)) score+=4
+    val leftPrice=parseToman(price);val rightPrice=parseToman(candidatePrice)
+    if(leftPrice!=null && rightPrice!=null && leftPrice>0 && rightPrice>0) {
+        val ratio=maxOf(leftPrice,rightPrice).toDouble()/minOf(leftPrice,rightPrice).toDouble()
+        if(ratio<=1.5) score+=3 else if(ratio<=2.5) score+=1
+    }
+    val leftTokens=normalizeSearch(listOf(title,description).joinToString(" ")).split(" ").filter{it.length>2}.toSet()
+    val rightTokens=normalizeSearch(listOf(candidateTitle,candidateDescription).joinToString(" ")).split(" ").filter{it.length>2}.toSet()
+    score+=(leftTokens intersect rightTokens).size.coerceAtMost(5)
     return score
+}
+
+internal fun displayAdPrice(price:String):String {
+    val value=normalizeSearch(price).trim()
+    return when {
+        value.isBlank() -> "قیمت ثبت نشده"
+        value in listOf("توافقی","قابل توافق") -> "توافقی"
+        value in listOf("رایگان","مجانی","۰","0") -> "رایگان"
+        else -> price+" تومان"
+    }
+}
+internal fun adIntentLabel(category:String,title:String,description:String,detailsJson:String):String = when(classifyAdIntent(category,title,description,detailsJson)) {
+    "sale","sell_offer" -> "برای فروش"
+    "rent" -> "اجاره"
+    "buy_request" -> "درخواست خرید"
+    "free" -> "واگذاری رایگان"
+    "barter" -> "معاوضه"
+    "hiring" -> "استخدام نیرو"
+    "job_seeker" -> "جویای کار"
+    "service_offer" -> "ارائه خدمات"
+    "service_request" -> "درخواست خدمات"
+    else -> "آگهی"
 }
 internal data class SavedSearch(val name:String,val query:String,val category:String,val minPrice:String,val maxPrice:String,val area:String,val detailFilters:Map<String,String>,val onlyWithPhoto:Boolean,val sortOrder:String)
 internal fun limitSavedSearches(items:List<SavedSearch>):List<SavedSearch> = items.take(10)
@@ -584,6 +681,10 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var tab by remember { mutableStateOf(if(context.getSharedPreferences("native_account",0).getBoolean("recovery_pending",false)) "حساب" else "خانه") }
     var infoPage by remember { mutableStateOf("درباره ما") }
     var detail by remember { mutableStateOf<Ad?>(null) }
+    var sellerAdsForDetail by remember { mutableStateOf<List<Ad>>(emptyList()) }
+    var sellerAdsTotalCount by remember { mutableIntStateOf(0) }
+    var sellerAdsLoading by remember { mutableStateOf(false) }
+    var sellerAdsForId by remember { mutableStateOf("") }
     var soldConfirmation by remember { mutableStateOf<Ad?>(null) }
     var deleteConfirmation by remember { mutableStateOf<Ad?>(null) }
     var editingAd by remember { mutableStateOf<Ad?>(null) }
@@ -848,6 +949,27 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     }
     fun openAdDetail(ad:Ad) {
         detail=ad
+        sellerAdsForDetail=emptyList();sellerAdsTotalCount=0;sellerAdsLoading=ad.ownerId.isNotBlank();sellerAdsForId=ad.id
+        if(ad.ownerId.isNotBlank()) {
+            val owner=ad.ownerId
+            pool.execute {
+                try {
+                    val all=mutableListOf<Ad>();var offset=0
+                    while(true) {
+                        val raw=api(context,"/rest/v1/ads?select=id,title,category,price,area,description,details,status,owner_id,image_paths&owner_id=eq."+Uri.encode(owner)+"&status=eq.approved&order=created_at.desc,id.desc&limit=500&offset="+offset)
+                        val page=readAds(raw).filter{it.id!=ad.id && it.status=="approved" && it.ownerId==owner}
+                        all.addAll(page);offset+=JSONArray(raw).length()
+                        if(JSONArray(raw).length()<500)break
+                    }
+                    val count=all.size;val cards=runCatching{resolveAdImages(context,all.take(6),includeGallery=false)}.getOrDefault(all.take(6))
+                    (context as ComponentActivity).runOnUiThread {
+                        if(detail?.id==ad.id && sellerAdsForId==ad.id) { sellerAdsForDetail=cards;sellerAdsTotalCount=count;sellerAdsLoading=false }
+                    }
+                } catch(_:Exception) {
+                    (context as ComponentActivity).runOnUiThread { if(detail?.id==ad.id && sellerAdsForId==ad.id) sellerAdsLoading=false }
+                }
+            }
+        }
         if(ad.imagePaths.size<=1 || ad.imageUrls.size>=ad.imagePaths.size) return
         val token=session?.access
         pool.execute {
@@ -1337,11 +1459,11 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }
             when {
                 !splashMinElapsed && tab == "خانه" && detail == null -> LuxurySplashScreen()
-                detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), ads.filter { it.id!=detail!!.id }.sortedWith(compareByDescending<Ad>{relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)}.thenByDescending{it.id}).filter { relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)>0 }.take(6), ads.filter { detail!!.ownerId.isNotBlank() && it.ownerId==detail!!.ownerId && it.id!=detail!!.id && it.status=="approved" }.take(6), { detail=null }, {
+                detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), ads.filter { it.id!=detail!!.id }.map { candidate -> candidate to relatedAdScore(detail!!.category,detail!!.title,detail!!.description,detail!!.detailsJson,detail!!.area,detail!!.price,candidate.category,candidate.title,candidate.description,candidate.detailsJson,candidate.area,candidate.price) }.filter { it.second>0 && it.first.id !in sellerAdsForDetail.map { seller -> seller.id } }.sortedWith(compareByDescending<Pair<Ad,Int>>{it.second}.thenByDescending{it.first.id}).take(6).map{it.first}, sellerAdsForDetail, sellerAdsTotalCount, sellerAdsLoading, { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, { question -> chatBody=question;startConversation(detail!!) }, {
                     reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
-                }, { related -> detail=related })
+                }, { related -> openAdDetail(related) })
                 tab == "حساب" && recoveryAccessToken != null -> Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Text("بازیابی گذرواژه",fontSize=22.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
                     Text("پیوند ایمیل تأیید شد. گذرواژه جدید و امنی انتخاب کن.",fontSize=12.sp,color=Ink,lineHeight=20.sp)
@@ -2533,7 +2655,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List<Ad>,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onSuggestedQuestion:(String)->Unit,onReport:()->Unit,onOpenRelatedAd:(Ad)->Unit){
+private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List<Ad>,sellerAdsTotalCount:Int,sellerAdsLoading:Boolean,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onSuggestedQuestion:(String)->Unit,onReport:()->Unit,onOpenRelatedAd:(Ad)->Unit){
     val ctx=LocalContext.current
     Column(Modifier.fillMaxSize().background(Pale)){
         val galleryState=rememberPagerState(pageCount={ad.imageUrls.size})
@@ -2609,13 +2731,14 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
                 }
             }
             item{Surface(color=Color(0xFF211B10),shape=RoundedCornerShape(14.dp)){Text("برای امنیت خود، پیش از پرداخت یا بیعانه کالا و مدارک را حضوری بررسی کن. رمز یک‌بارمصرف و اطلاعات بانکی را در اختیار دیگران نگذار.",Modifier.padding(13.dp),fontSize=11.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),lineHeight=19.sp)}}
-            if(sellerAds.isNotEmpty()) item {
+            if(sellerAds.isNotEmpty() || sellerAdsLoading) item {
                 Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text("آگهی‌های دیگر این فروشنده",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                        Text("آگهی‌های دیگر این آگهی‌دهنده",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
                         Spacer(Modifier.weight(1f))
-                        Text("${sellerAds.size} مورد در نتایج فعلی",fontSize=10.sp,color=Color(0xFFAAA28F))
+                        Text("${sellerAdsTotalCount} آگهی منتشرشده",fontSize=10.sp,color=Color(0xFFAAA28F))
                     }
+                    if(sellerAdsLoading && sellerAds.isEmpty()) Text("در حال بررسی آگهی‌های منتشرشده این آگهی‌دهنده…",fontSize=11.sp,color=Ink)
                     LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         items(sellerAds,key={it.id}) { sellerAd ->
                             Surface(
@@ -2633,7 +2756,8 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
                                     Column(Modifier.padding(horizontal=10.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                         Text(sellerAd.title,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
                                         Text(sellerAd.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color(0xFFAAA28F))
-                                        Text(if(sellerAd.price.isBlank()||sellerAd.price=="توافقی")"توافقی" else sellerAd.price+" تومان",fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                        Text(displayAdPrice(sellerAd.price),fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                        Text(adIntentLabel(sellerAd.category,sellerAd.title,sellerAd.description,sellerAd.detailsJson),fontSize=9.sp,color=GoldPrimary)
                                     }
                                 }
                             }
@@ -2653,7 +2777,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
                                 Column(Modifier.padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                     Text(related.title,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
                                     Text(related.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color(0xFFAAA28F))
-                                    Text(if(related.price.isBlank()||related.price=="توافقی")"توافقی" else related.price+" تومان",fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                    Text(displayAdPrice(related.price),fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
                                 }
                             }
                         }
