@@ -216,7 +216,7 @@ internal fun classifyAdIntent(category:String,title:String,description:String,de
     return when {
         explicit.contains("رایگان") || has("رایگان","مجانی","بلاعوض") -> "free"
         explicit.contains("معاوضه") || has("معاوضه","تهاتر") -> "barter"
-        explicit.contains("خرید") || has("خریدارم","خریدار هستم","خریداری میکنم","نیاز به خرید") -> "buy_request"
+        explicit.contains("خرید") || has("خریدار","به دنبال خرید","خریداری میکنم","نیاز به خرید") -> "buy_request"
         explicit.contains("فروش") || has("فروشی","به فروش میرسد","فروشنده") -> "sell_offer"
         else -> "unknown"
     }
