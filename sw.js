@@ -1,4 +1,4 @@
-const CACHE = "niazmandi-marvdasht-v141";
+const CACHE = "niazmandi-marvdasht-v142";
 const SHELL = ["./", "./index.html", "./app.js", "./persian-text.js", "./app.css", "./messages.css", "./post-premium.css", "./post-premium.js", "./discovery.js", "./vendor/fuse.min.js", "./vendor/qrcode.min.js", "./admin.html", "./admin.css", "./admin.js", "./admin-login.js", "./admin-advanced.js", "./admin-advanced.css", "./admin-login.css", "./divar-sync.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/logo.svg", "./about.html", "./contact.html", "./terms.html", "./privacy.html", "./safety.html"];
 const APP_CACHE_PREFIX = "niazmandi-marvdasht-";
 const NAVIGATION_TIMEOUT_MS = 4500;
@@ -35,8 +35,11 @@ async function updateCache(request, timeoutMs) {
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    // Cache assets independently: one missing optional file must not abort installation.
-    await Promise.allSettled(SHELL.map(path => cache.add(path)));
+    // Bound each asset request so a stalled connection cannot hold installation indefinitely.
+    // Successful assets are cached independently; unavailable assets can be retried on the next visit.
+    await Promise.allSettled(SHELL.map(path =>
+      updateCache(new Request(new URL(path, self.registration.scope)), ASSET_TIMEOUT_MS)
+    ));
     await self.skipWaiting();
   })());
 });
