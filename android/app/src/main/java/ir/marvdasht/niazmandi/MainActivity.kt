@@ -174,6 +174,16 @@ private data class Session(val access:String, val refresh:String, val email:Stri
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String,val readAt:String)
 private data class AdminReport(val id:String,val adId:String,val title:String,val category:String,val reason:String,val description:String,val createdAt:String)
+internal fun suggestedQuestionsForCategory(category:String):List<String> = when(category) {
+    "املاک" -> listOf("سند و وضعیت مالکیت ملک چگونه است؟","چه زمانی امکان بازدید حضوری وجود دارد؟","قیمت قابل مذاکره است؟")
+    "خودرو و موتور" -> listOf("وضعیت بیمه و معاینه فنی چگونه است؟","امکان کارشناسی حضوری وجود دارد؟","سابقه تصادف یا رنگ‌شدگی دارد؟")
+    "استخدام" -> listOf("شرح وظایف و ساعت کاری چیست؟","حقوق و مزایا چگونه محاسبه می‌شود؟","برای درخواست همکاری چه شرایطی لازم است؟")
+    "خانه و زندگی","موبایل و دیجیتال","خرید و فروش" -> listOf("وضعیت سلامت و ایرادهای احتمالی کالا چیست؟","امکان بررسی حضوری قبل از خرید وجود دارد؟","قیمت نهایی قابل مذاکره است؟")
+    "کشاورزی" -> listOf("برند، رقم یا مشخصات دقیق محصول چیست؟","تاریخ تولید و شرایط نگهداری چگونه است؟","امکان بازدید یا تحویل حضوری در مرودشت وجود دارد؟")
+    "خدمات" -> listOf("محدوده و زمان ارائه خدمت کجاست؟","هزینه نهایی بر چه اساسی محاسبه می‌شود؟","نمونه‌کار یا سابقه مرتبط دارید؟")
+    else -> listOf("آیا آگهی هنوز موجود است؟","امکان بررسی حضوری وجود دارد؟","قیمت نهایی قابل مذاکره است؟")
+}
+
 internal fun relatedAdScore(category:String,area:String,candidateCategory:String,candidateArea:String):Int {
     var score=0
     if(category.isNotBlank() && category==candidateCategory) score+=5
@@ -1304,7 +1314,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 !splashMinElapsed && tab == "خانه" && detail == null -> LuxurySplashScreen()
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), ads.filter { it.id!=detail!!.id }.sortedWith(compareByDescending<Ad>{relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)}.thenByDescending{it.id}).filter { relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)>0 }.take(6), ads.filter { detail!!.ownerId.isNotBlank() && it.ownerId==detail!!.ownerId && it.id!=detail!!.id && it.status=="approved" }.take(6), { detail=null }, {
                     toggleFavorite(detail!!.id)
-                }, { startConversation(detail!!) }, {
+                }, { startConversation(detail!!) }, { question -> chatBody=question;startConversation(detail!!) }, {
                     reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
                 }, { related -> detail=related })
                 tab == "حساب" && recoveryAccessToken != null -> Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -2499,7 +2509,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
 }
 
 @Composable
-private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List<Ad>,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit,onOpenRelatedAd:(Ad)->Unit){
+private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List<Ad>,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onSuggestedQuestion:(String)->Unit,onReport:()->Unit,onOpenRelatedAd:(Ad)->Unit){
     val ctx=LocalContext.current
     Column(Modifier.fillMaxSize().background(Pale)){
         val galleryState=rememberPagerState(pageCount={ad.imageUrls.size})
@@ -2556,6 +2566,19 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
                         Text("درباره این آگهی",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
                         Text(ad.description.ifBlank{"آگهی‌دهنده توضیحی اضافه نکرده است."},fontSize=13.sp,color=Ink,lineHeight=24.sp)
                         if(ad.details.isNotBlank())Text(ad.details,fontSize=12.sp,color=Color(0xFFAAA28F),lineHeight=22.sp)
+                        Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                            Text("سؤال‌های پیشنهادی برای این آگهی",fontSize=11.sp,fontWeight=FontWeight.Bold,color=GoldPrimary)
+                            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                suggestedQuestionsForCategory(ad.category).forEach { question ->
+                                    AssistChip(
+                                        onClick={onSuggestedQuestion(question)},
+                                        label={Text(question,fontSize=10.sp,maxLines=2,overflow=TextOverflow.Ellipsis)},
+                                        colors=AssistChipDefaults.assistChipColors(containerColor=Color(0xFF211B10),labelColor=GoldLight),
+                                        border=BorderStroke(1.dp,BorderGold)
+                                    )
+                                }
+                            }
+                        }
                         if(ad.seller.isNotBlank())Text("آگهی‌دهنده: "+ad.seller,fontSize=11.sp,color=Color(0xFFAAA28F))
                         if(!ad.contactConsent)Text("شماره تماس عمومی نشده است؛ برای ارتباط از پیام استفاده کنید.",fontSize=10.sp,color=Color(0xFFAAA28F),lineHeight=16.sp)
                     }
