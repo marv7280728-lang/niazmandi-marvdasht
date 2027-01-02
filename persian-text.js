@@ -37,10 +37,10 @@
   }
   function displayPrice(value) {
     const raw = String(value ?? "").trim();
-    if (!raw) return "توافقی";
+    if (!raw) return "قیمت ثبت نشده";
     const numeric = raw.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
       .replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[^0-9]/g, "");
-    return numeric && Number(numeric) === 0 ? "توافقی" : raw;
+    return numeric && Number(numeric) === 0 ? "قیمت ثبت نشده" : raw;
   }
   root.PersianMarketplaceText = Object.freeze({ formatAdText, displayPrice });
 })(window);

@@ -45,7 +45,7 @@ jobs:
             const actual = p.formatAdText(input);
             if (actual !== expected) throw new Error('Persian spacing failed: ' + input + ' => ' + actual);
           }
-          if (p.displayPrice('0 تومان') !== 'توافقی' || p.displayPrice('۱۶,۰۰۰,۰۰۰ تومان') !== '۱۶,۰۰۰,۰۰۰ تومان') throw new Error('Price display normalization failed');
+          if (p.displayPrice('0 تومان') !== 'قیمت ثبت نشده' || p.displayPrice('') !== 'قیمت ثبت نشده' || p.displayPrice('رایگان') !== 'رایگان' || p.displayPrice('۱۶,۰۰۰,۰۰۰ تومان') !== '۱۶,۰۰۰,۰۰۰ تومان') throw new Error('Price display normalization failed');
           console.log('Persian title spacing and price display tests passed');
           NODE
       - name: Smoke-test fuzzy Persian search
@@ -74,7 +74,7 @@ jobs:
           grep -q 'initialParams.get("post")' app.js
           grep -q 'href="../../?post=1&amp;utm_source=submit_ad' seo/submit-ad/index.html
           grep -q 'seo/submit-ad/' sitemap.xml
-          grep -q 'niazmandi-marvdasht-v140' sw.js
+          grep -q 'niazmandi-marvdasht-v142' sw.js
           test -s persian-text.js
           test -s app.js
           test -s app.css
@@ -175,11 +175,17 @@ jobs:
           ! grep -q 'translateY(-8px)' app.css
           grep -q 'class="nav-icon"' index.html
           grep -q 'aria-hidden="true"' index.html
-          grep -q 'sw.js?v=140' app.js
+          grep -q 'sw.js?v=142' app.js
           grep -q 'APPROVED_AD_POLL_INTERVAL=30000' app.js
           grep -q 'function checkForNewApprovedAds' app.js
           grep -q 'published_at.desc.nullslast' app.js
           grep -q 'function startApprovedAdAutoRefresh' app.js
+          grep -q 'listing_direction' app.js
+          grep -q 'function listingIntent' app.js
+          grep -q 'function relatedAdRelevance' app.js
+          grep -q 'async function loadSellerOtherAds' app.js
+          grep -q 'آگهی‌های دیگر این آگهی‌دهنده' app.js
+          grep -q 'قیمت ثبت نشده' persian-text.js
           grep -q 'class="deal-safety"' app.js
           grep -q 'پیش از پرداخت یا بیعانه' app.js
           grep -q 'هویت آگهی‌دهنده و مالکیت یا مدارک' app.js
@@ -327,3 +333,19 @@ jobs:
 
       - name: Verify listing form layers above bottom navigation
         run: grep -q '#formModal.show{z-index:170!important}' app.css
+
+      - name: Verify offline-first draft and image cache safeguards
+        run: |
+          grep -q 'function savePostDraft()' app.js
+          grep -q 'function restorePostDraft()' app.js
+          grep -q 'postDraftActive' app.js
+          grep -q 'POST_DRAFT_TTL_MS' app.js
+          grep -q 'postDraftNote' index.html
+          grep -q 'PRIVATE_IMAGE_DB="nm-approved-image-cache-v1"' app.js
+          grep -q 'async function trimPrivateImageCache' app.js
+          grep -q 'async function prunePrivateImageCache' app.js
+          grep -q 'isApprovedPublicImage(path)' app.js
+          grep -Fq 'image_paths:safeImages(ad)' app.js
+          grep -q 'Local ad drafts must exclude contact credentials' tests/free-browser-smoke.cjs
+          grep -q 'Offline image cache must be bounded' tests/free-browser-smoke.cjs
+          echo "Offline draft and approved-image cache safeguards verified"

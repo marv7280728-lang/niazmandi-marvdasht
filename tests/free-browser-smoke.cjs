@@ -20,6 +20,48 @@ const adFormCss = fs.readFileSync(path.join(process.cwd(), "app.css"), "utf8");
 const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-session.js"), "utf8");
 const adminAdvancedSource = fs.readFileSync(path.join(process.cwd(), "admin-advanced.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(process.cwd(), "admin.js"), "utf8");
+
+assert(adFormSource.includes("async function fetchPrivateImagePayload(url,options,errorMessage,asBlob=false)") &&
+  adFormSource.includes("window.setTimeout(()=>controller.abort(),20000)") &&
+  adFormSource.includes('},"image access denied")') &&
+  adFormSource.includes('},"image download failed",true)'),
+  "Private image signing and download requests must have bounded timeouts, including response-body reads.");
+const supabaseHelperStart = adFormSource.indexOf("async function sb(path,options={})");
+const supabaseHelperEnd = adFormSource.indexOf("let pendingAdSubmission=", supabaseHelperStart);
+const supabaseHelperSource = adFormSource.slice(supabaseHelperStart, supabaseHelperEnd);
+assert(supabaseHelperStart >= 0 && supabaseHelperEnd > supabaseHelperStart &&
+  supabaseHelperSource.includes("const text=await response.text()") &&
+  supabaseHelperSource.indexOf("await response.text()") < supabaseHelperSource.indexOf("finally{clearTimeout(timeout)}"),
+  "Supabase request timeouts must remain active until the complete response body has been read.");
+const serviceWorkerSource = fs.readFileSync(path.join(process.cwd(), "sw.js"), "utf8");
+const serviceIntentStart = adFormSource.indexOf('if(category==="خدمات"){');
+const serviceIntentEnd = adFormSource.indexOf('if(explicit.includes("رایگان")', serviceIntentStart);
+assert(serviceIntentStart >= 0 && serviceIntentEnd > serviceIntentStart &&
+  adFormSource.slice(serviceIntentStart, serviceIntentEnd).includes('return "unknown";'),
+  "Ambiguous legacy service listings must remain neutral instead of being assumed to offer services.");
+assert(adFormSource.includes("function relatedAdRelevance(source,candidate)") &&
+  adFormSource.includes("unique.sort((a,b)=>relatedAdRelevance(ad,b)-relatedAdRelevance(ad,a)"),
+  "Seller's other approved ads must be ranked by intent, subtype, area, text relevance, comparable price and freshness.");
+const sellerLookupStart = adFormSource.indexOf("async function loadSellerOtherAds(ad)");
+const sellerLookupEnd = adFormSource.indexOf("let session=", sellerLookupStart);
+const sellerLookupSource = adFormSource.slice(sellerLookupStart, sellerLookupEnd);
+assert(sellerLookupStart >= 0 && sellerLookupEnd > sellerLookupStart &&
+  !sellerLookupSource.includes("image_paths") && !sellerLookupSource.includes("hydratePrivateImages(") &&
+  sellerLookupSource.includes('&category=eq."+encodeURIComponent(String(ad.category||""))'),
+  "Seller recommendations must filter by category at the database, and avoid unused private image requests.");
+assert(adFormHtml.includes('fonts.googleapis.com/css2?family=Vazirmatn') &&
+  adFormHtml.includes("media=\"print\" onload=\"this.media='all'\"") &&
+  adFormHtml.includes('<noscript><link rel="stylesheet"'),
+  "Optional Persian web font must load without blocking first paint and retain a no-JavaScript fallback.");
+assert(serviceWorkerSource.includes('const ASSET_TIMEOUT_MS = 6500;') &&
+  serviceWorkerSource.includes("Promise.allSettled(SHELL.map(path =>") &&
+  serviceWorkerSource.includes("updateCache(new Request(new URL(path, self.registration.scope)), ASSET_TIMEOUT_MS)"),
+  "Service worker installation must bound each shell asset request on weak connections.");
+assert(serviceWorkerSource.includes("const refresh = updateCache(request, NAVIGATION_TIMEOUT_MS);") &&
+  serviceWorkerSource.includes("event.waitUntil(refresh);") &&
+  serviceWorkerSource.includes("const cached = await cachedResponse(request);") &&
+  serviceWorkerSource.includes("if (cached) return cached;"),
+  "Returning visitors must receive cached navigation immediately while network refresh runs in the background.");
 assert(adminSource.includes("String(row.id)===String(a.id)&&row.status===patch.status") && adminSource.includes("هیچ تغییری در وضعیت آگهی ثبت نشد") && adminSource.includes('"Prefer":"return=representation"'), "Single-ad moderation must verify the returned database row before reporting success.");
 assert(adFormSource.includes("const MY_ADS_PAGE_SIZE=100;") &&
   adFormSource.includes("async function loadMoreMyAds()") &&
@@ -41,6 +83,33 @@ assert(adFormSource.includes("const APPROVED_AD_PAGE_SIZE=60;") &&
   adFormSource.includes("privateImageLoadObserver") &&
   adFormSource.includes('&offset="+offset'),
   "Marketplace must render a cached first batch, progressively fetch older approved ads in ordered pages, and defer private image signing until cards approach the viewport.");
+const draftSaverStart = adFormSource.indexOf("function savePostDraft()");
+const draftSaverEnd = adFormSource.indexOf("function schedulePostDraftSave()", draftSaverStart);
+assert(draftSaverStart >= 0 && draftSaverEnd > draftSaverStart &&
+  adFormSource.includes('const POST_DRAFT_KEY="nm_post_draft_v1"') &&
+  adFormSource.includes("function restorePostDraft()") &&
+  adFormSource.includes("postDraftActive") &&
+  adFormSource.includes("POST_DRAFT_TTL_MS") &&
+  adFormSource.includes('localStorage.removeItem(POST_DRAFT_KEY)'),
+  "Ad form must persist and restore expiring local drafts, then clear them after successful submission.");
+const draftSaver = adFormSource.slice(draftSaverStart, draftSaverEnd);
+assert(draftSaver.includes("phone|seller|company_site|form_started_at|password|email|otp|token|secret") &&
+  adFormSource.includes('window.addEventListener("pagehide"') &&
+  adFormHtml.includes("postDraftNote") &&
+  adFormHtml.includes("شماره تماس"),
+  "Local ad drafts must exclude contact credentials, flush on page exit, and explain the privacy behavior to users.");
+assert(adFormSource.includes('const PRIVATE_IMAGE_DB="nm-approved-image-cache-v1"') &&
+  adFormSource.includes("PRIVATE_IMAGE_CACHE_LIMIT=40") &&
+  adFormSource.includes("async function readPrivateImageBlob") &&
+  adFormSource.includes("async function trimPrivateImageCache") &&
+  adFormSource.includes("async function prunePrivateImageCache") &&
+  adFormSource.includes("if(isApprovedPublicImage(path)){try{blob=await readPrivateImageBlob(path)}catch(_){}}") &&
+  adFormSource.includes("image_paths:safeImages(ad)"),
+  "Offline image cache must be bounded, retain only currently approved ad images, and include safe image paths in the local public-ad cache.");
+assert(adFormSource.includes("function privateImageRootMargin()") &&
+  adFormSource.includes('["slow-2g","2g"].includes(connection?.effectiveType)') &&
+  adFormSource.includes('rootMargin:privateImageRootMargin()'),
+  "Image prefetch must stay close to the viewport on constrained connections while preserving normal prefetch on faster networks.");
 assert(!/status=eq\\.approved&order=created_at\\.desc&limit=1000/.test(adFormSource),
   "The old single-page 1000-ad cap must not return.");
 assert(adminAdvancedSource.includes("function stopPolling()") &&
@@ -120,7 +189,7 @@ assert(
     assert(swResponse.ok(), "Service worker did not load from GitHub Pages project path.");
     const swSource = await swResponse.text();
     assert(swSource.includes("ignoreSearch: true"), "Offline shell fallback must ignore cache-busting query strings.");
-    assert(swSource.includes("niazmandi-marvdasht-v140"), "Service worker cache version was not refreshed.");
+    assert(swSource.includes("niazmandi-marvdasht-v142"), "Service worker cache version was not refreshed.");
     const sitemapResponse = await desktop.request.get(BASE + "/sitemap.xml");
     assert(sitemapResponse.ok(), "Sitemap did not load from GitHub Pages project path.");
     const sitemap = await sitemapResponse.text();
@@ -686,7 +755,7 @@ assert(
         activeScript: registration?.active?.scriptURL || "",
         workerStatus: workerResponse.status,
         appStatus: appResponse.status,
-        cacheV140: worker.includes("niazmandi-marvdasht-v140"),
+        cacheV140: worker.includes("niazmandi-marvdasht-v142"),
         bottomNavModern: styles.includes(".bottom-nav{position:fixed;z-index:130;left:50%;right:auto") && styles.includes("width:min(620px,calc(100% - 20px))") && styles.includes(".nav-icon") && styles.includes("aria-current"),
         noMissingAccountCss: !worker.includes('"./account.css"'),
         appRegistersV134: app.includes('sw.js?v=140'),
