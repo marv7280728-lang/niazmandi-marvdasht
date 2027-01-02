@@ -112,6 +112,8 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
@@ -590,11 +592,88 @@ private fun countApprovedAds(context:Context):Int? {
     } finally { connection.disconnect() }
 }
 
+private const val APPROVED_IMAGE_CACHE_MAX_FILES=40
+private const val APPROVED_IMAGE_CACHE_MAX_BYTES=35L*1024L*1024L
+
+private fun approvedImageCacheFile(context:Context,path:String):File? {
+    if(!Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[A-Za-z0-9_-]+\\.(?:webp|jpe?g|png)$",RegexOption.IGNORE_CASE).matches(path))return null
+    val digest=MessageDigest.getInstance("SHA-256").digest(path.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+    val directory=File(context.cacheDir,"approved-ad-images")
+    if(!directory.exists()&&!directory.mkdirs())return null
+    return File(directory,digest+".img")
+}
+
+private fun pruneApprovedImageCache(context:Context) {
+    val directory=File(context.cacheDir,"approved-ad-images")
+    val files=directory.listFiles()?.filter{it.isFile}?.sortedBy{it.lastModified()} ?: return
+    var count=files.size
+    var total=files.sumOf{it.length()}
+    for(file in files) {
+        if(count<=APPROVED_IMAGE_CACHE_MAX_FILES && total<=APPROVED_IMAGE_CACHE_MAX_BYTES)break
+        val size=file.length()
+        if(file.delete()){count--;total-=size}
+    }
+}
+
+private fun cachedApprovedImageUri(context:Context,path:String):String? {
+    val file=approvedImageCacheFile(context,path) ?: return null
+    if(!file.isFile||file.length()<=0L)return null
+    file.setLastModified(System.currentTimeMillis())
+    return Uri.fromFile(file).toString()
+}
+
+private fun cacheApprovedImage(context:Context,path:String,url:String):String? {
+    val file=approvedImageCacheFile(context,path) ?: return null
+    if(file.isFile&&file.length()>0L){file.setLastModified(System.currentTimeMillis());return Uri.fromFile(file).toString()}
+    var connection:HttpURLConnection?=null
+    return try {
+        connection=URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout=9000;connection.readTimeout=15000;connection.requestMethod="GET"
+        connection.connect()
+        if(connection.responseCode !in 200..299 || !connection.contentType.orEmpty().startsWith("image/"))return null
+        val declared=connection.contentLengthLong
+        if(declared>5L*1024L*1024L)return null
+        val output=ByteArrayOutputStream()
+        connection.inputStream.use { input ->
+            val buffer=ByteArray(8192);var total=0
+            while(true) {
+                val read=input.read(buffer);if(read<0)break
+                total+=read;if(total>5*1024*1024)throw IllegalStateException("image too large")
+                output.write(buffer,0,read)
+            }
+        }
+        val bytes=output.toByteArray();if(bytes.isEmpty())return null
+        val temporary=File(file.parentFile,file.name+".tmp")
+        temporary.writeBytes(bytes)
+        if(file.exists())file.delete()
+        if(!temporary.renameTo(file)){temporary.delete();return null}
+        file.setLastModified(System.currentTimeMillis())
+        pruneApprovedImageCache(context)
+        Uri.fromFile(file).toString()
+    } catch(_:Exception) {
+        null
+    } finally { connection?.disconnect() }
+}
+
+private fun attachCachedAdImages(context:Context,items:List<Ad>):List<Ad> = items.map { ad ->
+    if(ad.status!="approved")ad else {
+        val urls=ad.imagePaths.take(1).mapNotNull{cachedApprovedImageUri(context,it)}
+        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls,imageUrlMap=ad.imagePaths.take(1).mapNotNull{path->cachedApprovedImageUri(context,path)?.let{path to it}}.toMap())
+    }
+}
+
 private fun resolveAdImages(context:Context,items:List<Ad>,token:String?=null,includeGallery:Boolean=false):List<Ad> {
-    val paths=items.flatMap{if(includeGallery)it.imagePaths else it.imagePaths.take(1)}.distinct()
+    val selected=items.associate{ad->ad.id to (if(includeGallery)ad.imagePaths else ad.imagePaths.take(1))}
+    val paths=selected.values.flatten().distinct()
     if(paths.isEmpty())return items
+    val local=mutableMapOf<String,String>()
+    items.filter{it.status=="approved"}.forEach{ad->
+        (selected[ad.id]?:emptyList()).forEach{path->cachedApprovedImageUri(context,path)?.let{local[path]=it}}
+    }
+    val missing=paths.filterNot{local.containsKey(it)}
     val signed=mutableMapOf<String,String>()
-    paths.chunked(50).forEach { batch ->
+    missing.chunked(50).forEach { batch ->
         try {
             val raw=api(context,"/functions/v1/ad-image-access","POST",JSONObject().put("paths",JSONArray(batch)).toString(),token)
             val rows=JSONObject(raw).optJSONArray("signedUrls") ?: JSONArray()
@@ -607,9 +686,15 @@ private fun resolveAdImages(context:Context,items:List<Ad>,token:String?=null,in
         } catch (_:Exception) { }
     }
     return items.map { ad ->
-        val selectedPaths=if(includeGallery)ad.imagePaths else ad.imagePaths.take(1)
-        val urls=selectedPaths.mapNotNull{signed[it]}
-        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls,imageUrlMap=selectedPaths.mapNotNull{path->signed[path]?.let{path to it}}.toMap())
+        val selectedPaths=selected[ad.id]?:emptyList()
+        val urls=selectedPaths.mapNotNull{path->
+            local[path] ?: signed[path]?.let{url->
+                if(ad.status=="approved")cacheApprovedImage(context,path,url) ?: url else url
+            }
+        }
+        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls,imageUrlMap=selectedPaths.mapNotNull{path->
+            (local[path] ?: signed[path]?.let{url->if(ad.status=="approved")cacheApprovedImage(context,path,url) ?: url else url})?.let{path to it}
+        }.toMap())
     }
 }
 
@@ -661,7 +746,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             readAds(feedCachePrefs.getString("approved_ads_json",null) ?: "[]")
         }.getOrDefault(emptyList())
     }
-    var ads by remember { mutableStateOf(cachedFeed) }
+    var ads by remember { mutableStateOf(attachCachedAdImages(context,cachedFeed)) }
     var totalAdsCount by remember { mutableIntStateOf(cachedFeed.size) }
     var myAds by remember { mutableStateOf<List<Ad>>(emptyList()) }
     var myAdsLoading by remember { mutableStateOf(false) }
@@ -973,7 +1058,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                     for(index in 0 until minOf(source.length(),50)) {
                         val item=source.optJSONObject(index) ?: continue
                         val publicAd=JSONObject()
-                        listOf("id","title","category","price","area","description","seller","details","source","status").forEach { key ->
+                        listOf("id","title","category","price","area","description","seller","details","source","status","image_paths").forEach { key ->
                             if(item.has(key) && !item.isNull(key)) publicAd.put(key,item.get(key))
                         }
                         safe.put(publicAd)
