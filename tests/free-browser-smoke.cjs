@@ -21,6 +21,10 @@ const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-sessi
 const adminAdvancedSource = fs.readFileSync(path.join(process.cwd(), "admin-advanced.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(process.cwd(), "admin.js"), "utf8");
 const serviceWorkerSource = fs.readFileSync(path.join(process.cwd(), "sw.js"), "utf8");
+assert(adFormHtml.includes('fonts.googleapis.com/css2?family=Vazirmatn') &&
+  adFormHtml.includes("media=\"print\" onload=\"this.media='all'\"") &&
+  adFormHtml.includes('<noscript><link rel="stylesheet"'),
+  "Optional Persian web font must load without blocking first paint and retain a no-JavaScript fallback.");
 assert(serviceWorkerSource.includes('const ASSET_TIMEOUT_MS = 6500;') &&
   serviceWorkerSource.includes("Promise.allSettled(SHELL.map(path =>") &&
   serviceWorkerSource.includes("updateCache(new Request(new URL(path, self.registration.scope)), ASSET_TIMEOUT_MS)"),
