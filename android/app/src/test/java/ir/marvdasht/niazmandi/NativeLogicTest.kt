@@ -69,6 +69,16 @@ class NativeLogicTest {
     }
 
     @Test
+    fun legacyListingsUseCategoryEvidenceWithoutInventingPropertyDealType() {
+        assertEquals("sale", classifyAdIntent("خرید و فروش","میز چوبی","","{}"))
+        assertEquals("service_offer", classifyAdIntent("خدمات","تعمیر کولر","","{}"))
+        assertEquals("hiring", classifyAdIntent("استخدام","کارگر ساده","", """{"عنوان شغلی":"کارگر ساده"}"""))
+        assertEquals("rent", classifyAdIntent("املاک","آپارتمان","", """{"ودیعه":"500000000","اجارهٔ ماهانه":"15000000"}"""))
+        assertEquals("sale", classifyAdIntent("املاک","زمین","", """{"قیمت کل":"5000000000"}"""))
+        assertEquals("unknown", classifyAdIntent("املاک","ملک","", "{}"))
+    }
+
+    @Test
     fun categoryFormsExposeExplicitListingDirection() {
         assertEquals("نوع آگهی", categoryDetailSpecs("خدمات").first().label)
         assertEquals(listOf("ارائه خدمات","درخواست خدمات"), categoryDetailSpecs("خدمات").first().options)
