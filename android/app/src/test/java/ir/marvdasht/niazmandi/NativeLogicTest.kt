@@ -37,6 +37,14 @@ class NativeLogicTest {
     }
 
     @Test
+    fun relatedAdsPreferSameCategoryAndArea() {
+        assertEquals(8, relatedAdScore("املاک", "مرودشت", "املاک", "مرودشت"))
+        assertEquals(5, relatedAdScore("املاک", "مرودشت", "املاک", "سیدان"))
+        assertEquals(3, relatedAdScore("املاک", "مرودشت", "خودرو و موتور", "مرودشت"))
+        assertEquals(0, relatedAdScore("املاک", "مرودشت", "خدمات", "سیدان"))
+    }
+
+    @Test
     fun everyListingCategoryHasSpecializedFields() {
         val categories = listOf(
             "املاک", "خودرو و موتور", "استخدام", "خانه و زندگی",
