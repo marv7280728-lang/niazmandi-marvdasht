@@ -2767,7 +2767,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
             }
             if(relatedAds.isNotEmpty()) item {
                 Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                    Text("آگهی‌های مشابه در مرودشت",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                    Text("آگهی‌های مشابه در همین دسته",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
                     LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         items(relatedAds,key={it.id}) { related ->
                             Surface(
