@@ -74,7 +74,7 @@ jobs:
           grep -q 'initialParams.get("post")' app.js
           grep -q 'href="../../?post=1&amp;utm_source=submit_ad' seo/submit-ad/index.html
           grep -q 'seo/submit-ad/' sitemap.xml
-          grep -q 'niazmandi-marvdasht-v140' sw.js
+          grep -q 'niazmandi-marvdasht-v141' sw.js
           test -s persian-text.js
           test -s app.js
           test -s app.css
