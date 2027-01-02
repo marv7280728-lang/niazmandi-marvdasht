@@ -1,6 +1,10 @@
 # Android validation workflow; public releases remain disabled until a signed release pipeline is approved.
 name: Build Android APK
 
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, native-android-compose]
