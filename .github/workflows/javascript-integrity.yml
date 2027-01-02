@@ -180,6 +180,12 @@ jobs:
           grep -q 'function checkForNewApprovedAds' app.js
           grep -q 'published_at.desc.nullslast' app.js
           grep -q 'function startApprovedAdAutoRefresh' app.js
+          grep -q 'listing_direction' app.js
+          grep -q 'function listingIntent' app.js
+          grep -q 'function relatedAdRelevance' app.js
+          grep -q 'async function loadSellerOtherAds' app.js
+          grep -q 'آگهی‌های دیگر این آگهی‌دهنده' app.js
+          grep -q 'قیمت ثبت نشده' persian-text.js
           grep -q 'class="deal-safety"' app.js
           grep -q 'پیش از پرداخت یا بیعانه' app.js
           grep -q 'هویت آگهی‌دهنده و مالکیت یا مدارک' app.js
