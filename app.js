@@ -289,8 +289,61 @@ function updateVehicleModelOptions(host){if(!host)return;const brand=host.queryS
 function fieldMarkup(f){const [key,label,type,opts]=f;const brands=type==="vehicle-brand"?VEHICLE_BRANDS:type==="mobile-brand"?MOBILE_BRANDS:type==="home-brand"?HOME_BRANDS:type==="trade-brand"?TRADE_BRANDS:null;const models=["vehicle-model","mobile-model","home-model","trade-model"].includes(type);const selectOptions=type==="service-type"?SERVICE_TYPES:type==="agri-product"?AGRI_PRODUCTS:null;let control=type==="select"?'<select name="'+key+'"><option value="">انتخاب کنید</option>'+opts.split(",").map(x=>'<option>'+esc(x)+"</option>").join("")+"</select>":brands?vehicleSelect(key,brands,"انتخاب برند"):models?vehicleSelect(key,[],"ابتدا برند را انتخاب کنید"):selectOptions?vehicleSelect(key,selectOptions,"انتخاب کنید"):'<input name="'+key+'" type="'+(type==="number"?"number":"text")+'" '+(type==="number"?'min="0" max="999999999" inputmode="numeric"':'maxlength="80"')+'>';return '<label class="field"><span>'+esc(label)+'</span>'+control+'</label>'}
 function renderFields(){$("#dynamicFields").innerHTML=(FIELDS[$("#category").value]||[]).map(fieldMarkup).join("");updateVehicleModelOptions($("#dynamicFields"))}
 const PRIVATE_IMAGE_PLACEHOLDER="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
-const privateImageCache=new Map(),privateImageRequests=new Map();
+const PRIVATE_IMAGE_DB="nm-approved-image-cache-v1",PRIVATE_IMAGE_CACHE_LIMIT=40,PRIVATE_IMAGE_CACHE_MAX_BYTES=35*1024*1024;
+const privateImageCache=new Map(),privateImageRequests=new Map(),privateImageBlobRequests=new Map(),privateImageObjectUrls=new Map();
 function photoUrl(){return PRIVATE_IMAGE_PLACEHOLDER}
+function openPrivateImageDb(){
+ return new Promise((resolve,reject)=>{
+  if(!("indexedDB" in window)){reject(Error("image cache unavailable"));return}
+  const request=indexedDB.open(PRIVATE_IMAGE_DB,1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains("images"))db.createObjectStore("images",{keyPath:"path"})};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||Error("image cache open failed"));
+ });
+}
+function isApprovedPublicImage(path){
+ const adId=String(path||"").split("/")[0];
+ return ads.some(ad=>String(ad.id)===adId&&ad.status==="approved"&&safeImages(ad).includes(path));
+}
+async function readPrivateImageBlob(path){
+ const db=await openPrivateImageDb();
+ const result=await new Promise((resolve,reject)=>{
+  const tx=db.transaction("images","readwrite"),store=tx.objectStore("images"),request=store.get(path);let blob=null;
+  request.onsuccess=()=>{const record=request.result;if(record?.blob instanceof Blob){blob=record.blob;record.lastUsed=Date.now();store.put(record)}};
+  request.onerror=()=>reject(request.error||Error("image cache read failed"));
+  tx.oncomplete=()=>resolve(blob);tx.onerror=()=>reject(tx.error||Error("image cache read failed"));
+ });
+ db.close();return result;
+}
+async function prunePrivateImageCache(){
+ const allowed=new Set(ads.filter(ad=>ad.status==="approved").flatMap(safeImages));
+ const db=await openPrivateImageDb();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction("images","readwrite"),store=tx.objectStore("images"),request=store.getAll();
+  request.onsuccess=()=>{
+   const records=request.result||[];let total=records.reduce((sum,item)=>sum+(Number(item.size)||item.blob?.size||0),0);
+   records.sort((a,b)=>(Number(a.lastUsed)||0)-(Number(b.lastUsed)||0));
+   for(const item of records){
+    if(!allowed.has(item.path)||records.length>PRIVATE_IMAGE_CACHE_LIMIT||total>PRIVATE_IMAGE_CACHE_MAX_BYTES){
+     store.delete(item.path);total-=Number(item.size)||item.blob?.size||0;records.shift();
+    }
+   }
+  };
+  request.onerror=()=>reject(request.error||Error("image cache cleanup failed"));
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("image cache cleanup failed"));
+ });
+ db.close();
+}
+async function storePrivateImageBlob(path,blob){
+ if(!isApprovedPublicImage(path)||!(blob instanceof Blob)||!blob.type.startsWith("image/")||blob.size>5*1024*1024)return;
+ const db=await openPrivateImageDb();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction("images","readwrite");
+  tx.objectStore("images").put({path,blob,size:blob.size,lastUsed:Date.now()});
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("image cache write failed"));
+ });
+ db.close();await prunePrivateImageCache();
+}
 async function resolvePrivateImage(path){
  const cached=privateImageCache.get(path);if(cached&&cached.expires>Date.now()+30000)return cached.url;
  if(privateImageRequests.has(path))return privateImageRequests.get(path);
@@ -303,12 +356,34 @@ async function resolvePrivateImage(path){
  })().finally(()=>privateImageRequests.delete(path));
  privateImageRequests.set(path,task);return task;
 }
+async function loadPrivateImageObjectUrl(path){
+ if(privateImageObjectUrls.has(path))return privateImageObjectUrls.get(path);
+ if(privateImageBlobRequests.has(path))return privateImageBlobRequests.get(path);
+ const task=(async()=>{
+  let blob=null;
+  try{blob=await readPrivateImageBlob(path)}catch(_){}
+  if(!blob){
+   if(navigator.onLine===false)throw Error("image unavailable offline");
+   const signedUrl=await resolvePrivateImage(path),response=await fetch(signedUrl);
+   if(!response.ok)throw Error("image download failed");
+   blob=await response.blob();
+   if(!blob.type.startsWith("image/"))throw Error("invalid image response");
+   try{await storePrivateImageBlob(path,blob)}catch(_){}
+  }
+  const objectUrl=URL.createObjectURL(blob);privateImageObjectUrls.set(path,objectUrl);
+  while(privateImageObjectUrls.size>PRIVATE_IMAGE_CACHE_LIMIT){
+   const oldest=privateImageObjectUrls.keys().next().value,oldUrl=privateImageObjectUrls.get(oldest);
+   URL.revokeObjectURL(oldUrl);privateImageObjectUrls.delete(oldest);
+  }
+  return objectUrl;
+ })().finally(()=>privateImageBlobRequests.delete(path));
+ privateImageBlobRequests.set(path,task);return task;
+}
 function requestPrivateImage(img){
  const path=img.getAttribute("data-private-image");if(!path||img.dataset.privateImageLoading==="1")return;
- const cached=privateImageCache.get(path);
- if(cached&&cached.expires>Date.now()+30000){img.src=cached.url;return}
+ const cached=privateImageObjectUrls.get(path);if(cached){img.src=cached;return}
  img.dataset.privateImageLoading="1";
- resolvePrivateImage(path).then(url=>{
+ loadPrivateImageObjectUrl(path).then(url=>{
   document.querySelectorAll("img[data-private-image]").forEach(node=>{if(node.getAttribute("data-private-image")===path)node.src=url});
  }).catch(()=>{}).finally(()=>{
   document.querySelectorAll("img[data-private-image]").forEach(node=>{if(node.getAttribute("data-private-image")===path)delete node.dataset.privateImageLoading});
@@ -322,8 +397,8 @@ function hydratePrivateImages(root=document){
  if(root.querySelectorAll)nodes.push(...root.querySelectorAll("img[data-private-image]"));
  for(const img of nodes){
   const path=img.getAttribute("data-private-image");if(!path||img.dataset.privateImageLoading==="1")continue;
-  const cached=privateImageCache.get(path);
-  if(cached&&cached.expires>Date.now()+30000){img.src=cached.url;continue}
+  const cached=privateImageObjectUrls.get(path);
+  if(cached){img.src=cached;continue}
   if(privateImageLoadObserver)privateImageLoadObserver.observe(img);else requestPrivateImage(img);
  }
 }
@@ -400,7 +475,7 @@ function updateAdsAfterLoad(){
 function saveFastAdsCache(){
  try{
   const publicFields=["id","title","category","price","area","description","seller","details","source","status","published_at","created_at"];
-  const safeAds=ads.slice(0,60).map(ad=>Object.fromEntries(publicFields.filter(key=>ad[key]!==undefined).map(key=>[key,ad[key]])));
+  const safeAds=ads.slice(0,60).map(ad=>({...Object.fromEntries(publicFields.filter(key=>ad[key]!==undefined).map(key=>[key,ad[key]])),image_paths:safeImages(ad)}));
   localStorage.setItem("nm_ads_cache_v1",JSON.stringify(safeAds));
  }catch(_){}
 }
@@ -416,6 +491,7 @@ async function loadRemainingApprovedAds(offset){
    if(page.length<APPROVED_AD_PAGE_SIZE)break;
   }
   saveFastAdsCache();updateSavedSearchAlerts();savedSearchRefresh();
+  try{await prunePrivateImageCache()}catch(_){}
   $("#connection").textContent="✓ "+ads.length.toLocaleString("fa-IR")+" آگهی منتشرشده آماده است";
  }catch(error){console.warn("background ad loading:",error)}
  finally{adsBackfillInFlight=false}
@@ -437,7 +513,7 @@ async function loadAds(){
   const firstPage=await fetchApprovedAdsPage(0);
   ads=normalizeApprovedAds(firstPage);saveFastAdsCache();updateAdsAfterLoad();
   $("#connection").textContent=ads.length?"✓ تازه‌ترین "+ads.length.toLocaleString("fa-IR")+" آگهی نمایش داده شد؛ سایر آگهی‌ها در پس‌زمینه بارگذاری می‌شوند.":"فعلاً آگهی تأییدشده‌ای دریافت نشد.";
-  if(firstPage.length===APPROVED_AD_PAGE_SIZE)void loadRemainingApprovedAds(firstPage.length);
+  if(firstPage.length===APPROVED_AD_PAGE_SIZE)void loadRemainingApprovedAds(firstPage.length);else void prunePrivateImageCache().catch(()=>{});
  }catch(error){
   $("#connection").textContent=ads.length?"اتصال برقرار نشد؛ آگهی‌های ذخیره‌شده نمایش داده می‌شوند.":"خطای دریافت آگهی: "+String(error.message||error).slice(0,180);
   console.error("loadAds failed:",error);
