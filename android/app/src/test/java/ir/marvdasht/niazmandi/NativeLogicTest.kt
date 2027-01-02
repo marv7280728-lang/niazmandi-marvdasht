@@ -25,6 +25,13 @@ class NativeLogicTest {
         assertEquals(false, canDisplayPublicPhone("12345", true))
     }
 
+    @Test
+    fun photoFilterUsesKnownImagePathsBeforeLazyImageResolution() {
+        assertTrue(hasAdPhoto(listOf("ad-id/photo.webp")))
+        assertEquals(false, hasAdPhoto(emptyList()))
+        assertEquals(false, hasAdPhoto(listOf("", "   ")))
+    }
+
 
     @Test
     fun savedSearchLimitKeepsNewestTenEntries() {
