@@ -37,6 +37,17 @@ class NativeLogicTest {
     }
 
     @Test
+    fun suggestedQuestionsAreRelevantToListingCategory() {
+        val property = suggestedQuestionsForCategory("املاک")
+        val vehicle = suggestedQuestionsForCategory("خودرو و موتور")
+        val agriculture = suggestedQuestionsForCategory("کشاورزی")
+        assertTrue(property.any { it.contains("سند") })
+        assertTrue(vehicle.any { it.contains("کارشناسی") })
+        assertTrue(agriculture.any { it.contains("تولید") })
+        assertEquals(3, suggestedQuestionsForCategory("دسته ناشناخته").size)
+    }
+
+    @Test
     fun relatedAdsPreferSameCategoryAndArea() {
         assertEquals(8, relatedAdScore("املاک", "مرودشت", "املاک", "مرودشت"))
         assertEquals(5, relatedAdScore("املاک", "مرودشت", "املاک", "سیدان"))
