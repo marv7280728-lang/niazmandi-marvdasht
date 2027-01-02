@@ -20,6 +20,11 @@ const adFormCss = fs.readFileSync(path.join(process.cwd(), "app.css"), "utf8");
 const adminSessionSource = fs.readFileSync(path.join(process.cwd(), "admin-session.js"), "utf8");
 const adminAdvancedSource = fs.readFileSync(path.join(process.cwd(), "admin-advanced.js"), "utf8");
 const adminSource = fs.readFileSync(path.join(process.cwd(), "admin.js"), "utf8");
+const serviceWorkerSource = fs.readFileSync(path.join(process.cwd(), "sw.js"), "utf8");
+assert(serviceWorkerSource.includes('const ASSET_TIMEOUT_MS = 6500;') &&
+  serviceWorkerSource.includes("Promise.allSettled(SHELL.map(path =>") &&
+  serviceWorkerSource.includes("updateCache(new Request(new URL(path, self.registration.scope)), ASSET_TIMEOUT_MS)"),
+  "Service worker installation must bound each shell asset request on weak connections.");
 assert(adminSource.includes("String(row.id)===String(a.id)&&row.status===patch.status") && adminSource.includes("هیچ تغییری در وضعیت آگهی ثبت نشد") && adminSource.includes('"Prefer":"return=representation"'), "Single-ad moderation must verify the returned database row before reporting success.");
 assert(adFormSource.includes("const MY_ADS_PAGE_SIZE=100;") &&
   adFormSource.includes("async function loadMoreMyAds()") &&
