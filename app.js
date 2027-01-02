@@ -151,23 +151,26 @@ async function sb(path,options={}){
  const method=String(options.method||"GET").toUpperCase(),safeRead=method==="GET";
  const request=async()=>{
   const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),safeRead?10000:20000);
-  try{return await fetch(SB_URL+"/rest/v1/"+path,{...options,signal:controller.signal,headers:{...headers,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"application/json",...(options.headers||{})}})}
-  finally{clearTimeout(timeout)}
+  try{
+   const response=await fetch(SB_URL+"/rest/v1/"+path,{...options,signal:controller.signal,headers:{...headers,"Authorization":"Bearer "+(session?.access_token||SB_KEY),"Content-Type":"application/json",...(options.headers||{})}});
+   const text=await response.text();
+   return {response,text};
+  }finally{clearTimeout(timeout)}
  };
- let r;
- try{r=await request()}catch(error){
+ let result;
+ try{result=await request()}catch(error){
   if(!safeRead)throw error;
   await new Promise(resolve=>setTimeout(resolve,500));
-  r=await request();
+  result=await request();
  }
- if(r.status===401&&session?.access_token){
+ if(result.response.status===401&&session?.access_token){
   const refreshed=await refreshSession();
-  if(refreshed)r=await request();
+  if(refreshed)result=await request();
   else throw Error("نشست حساب کاربری منقضی یا نامعتبر شده است؛ لطفاً دوباره وارد حساب شوید.");
  }
- const t=await r.text();
- if(!r.ok)throw Error("HTTP "+r.status+" · "+t.slice(0,350));
- return t?JSON.parse(t):null;
+ const {response,text}=result;
+ if(!response.ok)throw Error("HTTP "+response.status+" · "+text.slice(0,350));
+ return text?JSON.parse(text):null;
 }
 let pendingAdSubmission=null,pendingSubmissionRestorePromise=null,pendingSubmissionRestoreError=null;
 const PENDING_SUBMISSION_DB="nm-pending-ad-submission-v1";
