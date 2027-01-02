@@ -27,6 +27,9 @@ assert(adFormSource.includes("async function fetchPrivateImagePayload(url,option
   adFormSource.includes('},"image download failed",true)'),
   "Private image signing and download requests must have bounded timeouts, including response-body reads.");
 const serviceWorkerSource = fs.readFileSync(path.join(process.cwd(), "sw.js"), "utf8");
+assert(adFormSource.includes("function relatedAdRelevance(source,candidate)") &&
+  adFormSource.includes("unique.sort((a,b)=>relatedAdRelevance(ad,b)-relatedAdRelevance(ad,a)"),
+  "Seller's other approved ads must be ranked by intent, subtype, area, text relevance, comparable price and freshness.");
 assert(adFormHtml.includes('fonts.googleapis.com/css2?family=Vazirmatn') &&
   adFormHtml.includes("media=\"print\" onload=\"this.media='all'\"") &&
   adFormHtml.includes('<noscript><link rel="stylesheet"'),
