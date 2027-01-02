@@ -632,7 +632,7 @@ private fun cacheApprovedImage(context:Context,path:String,url:String):String? {
         connection.connectTimeout=9000;connection.readTimeout=15000;connection.requestMethod="GET"
         connection.connect()
         if(connection.responseCode !in 200..299 || !connection.contentType.orEmpty().startsWith("image/"))return null
-        val declared=connection.contentLengthLong
+        val declared=connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
         if(declared>5L*1024L*1024L)return null
         val output=ByteArrayOutputStream()
         connection.inputStream.use { input ->
@@ -687,14 +687,14 @@ private fun resolveAdImages(context:Context,items:List<Ad>,token:String?=null,in
     }
     return items.map { ad ->
         val selectedPaths=selected[ad.id]?:emptyList()
-        val urls=selectedPaths.mapNotNull{path->
-            local[path] ?: signed[path]?.let{url->
-                if(ad.status=="approved")cacheApprovedImage(context,path,url) ?: url else url
+        val resolved=selectedPaths.mapNotNull{path->
+            val url=local[path] ?: signed[path]?.let{signedUrl->
+                if(ad.status=="approved")cacheApprovedImage(context,path,signedUrl) ?: signedUrl else signedUrl
             }
+            url?.let{path to it}
         }
-        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls,imageUrlMap=selectedPaths.mapNotNull{path->
-            (local[path] ?: signed[path]?.let{url->if(ad.status=="approved")cacheApprovedImage(context,path,url) ?: url else url})?.let{path to it}
-        }.toMap())
+        val urls=resolved.map{it.second}
+        ad.copy(imageUrl=urls.firstOrNull() ?: "",imageUrls=urls,imageUrlMap=resolved.toMap())
     }
 }
 
