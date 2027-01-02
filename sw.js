@@ -23,8 +23,7 @@ async function updateCache(request, timeoutMs) {
   try {
     const response = await fetchWithTimeout(request, timeoutMs);
     if (response && response.ok) {
-      const cache = await caches.open(CACHE);
-      await cache.put(request, response.clone());
+        await cache.put(request, response.clone());
     }
     return response;
   } catch (_) {
