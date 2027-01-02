@@ -81,6 +81,7 @@ class NativeLogicTest {
     @Test
     fun priceLabelsDistinguishMissingNegotiableAndFree() {
         assertEquals("قیمت ثبت نشده", displayAdPrice(""))
+        assertEquals("قیمت ثبت نشده", displayAdPrice("قیمت ثبت نشده"))
         assertEquals("توافقی", displayAdPrice("توافقی"))
         assertEquals("رایگان", displayAdPrice("رایگان"))
     }
