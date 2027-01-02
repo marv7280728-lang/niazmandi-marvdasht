@@ -70,7 +70,7 @@ class NativeLogicTest {
 
     @Test
     fun legacyListingsUseCategoryEvidenceWithoutInventingPropertyDealType() {
-        assertEquals("sale", classifyAdIntent("خرید و فروش","میز چوبی","","{}"))
+        assertEquals("sell_offer", classifyAdIntent("خرید و فروش","میز چوبی","","{}"))
         assertEquals("service_offer", classifyAdIntent("خدمات","تعمیر کولر","","{}"))
         assertEquals("hiring", classifyAdIntent("استخدام","کارگر ساده","", """{"عنوان شغلی":"کارگر ساده"}"""))
         assertEquals("rent", classifyAdIntent("املاک","آپارتمان","", """{"ودیعه":"500000000","اجارهٔ ماهانه":"15000000"}"""))
