@@ -25,6 +25,11 @@ assert(serviceWorkerSource.includes('const ASSET_TIMEOUT_MS = 6500;') &&
   serviceWorkerSource.includes("Promise.allSettled(SHELL.map(path =>") &&
   serviceWorkerSource.includes("updateCache(new Request(new URL(path, self.registration.scope)), ASSET_TIMEOUT_MS)"),
   "Service worker installation must bound each shell asset request on weak connections.");
+assert(serviceWorkerSource.includes("const refresh = updateCache(request, NAVIGATION_TIMEOUT_MS);") &&
+  serviceWorkerSource.includes("event.waitUntil(refresh);") &&
+  serviceWorkerSource.includes("const cached = await cachedResponse(request);") &&
+  serviceWorkerSource.includes("if (cached) return cached;"),
+  "Returning visitors must receive cached navigation immediately while network refresh runs in the background.");
 assert(adminSource.includes("String(row.id)===String(a.id)&&row.status===patch.status") && adminSource.includes("هیچ تغییری در وضعیت آگهی ثبت نشد") && adminSource.includes('"Prefer":"return=representation"'), "Single-ad moderation must verify the returned database row before reporting success.");
 assert(adFormSource.includes("const MY_ADS_PAGE_SIZE=100;") &&
   adFormSource.includes("async function loadMoreMyAds()") &&
