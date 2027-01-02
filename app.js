@@ -511,7 +511,7 @@ async function submitAd(e){
  if(!submission){
   const d=Object.fromEntries(new FormData(form));d.title=d.title.trim();d.seller=d.seller.trim();d.phone=digits(d.phone).replace(/[\s-]/g,"");
   if(d.title.length<3||d.seller.length<2||!/^09\d{9}$/.test(d.phone)){alert("عنوان، نام آگهی‌دهنده یا شماره موبایل معتبر نیست.");return}
-  const price=digits(d.price).replace(/\D/g,"");if(d.price.trim()&&(!price||Number(price)>999999999999)){alert("قیمت واردشده معتبر نیست.");return}
+  const price=digits(d.price).replace(/\D/g,""),priceText=normalizeSearchText(d.price);if(d.price.trim()&&(!price&&!["توافقی","قابل توافق","رایگان","مجانی"].includes(priceText)||price&&Number(price)>999999999999)){alert("قیمت را به‌صورت مبلغ، «توافقی» یا «رایگان» وارد کن.");return}
   const details={};for(const f of FIELDS[d.category]||[]){const v=form.elements[f[0]]?.value?.trim();if(v)details[f[1]]=v}
   const payload={p_title:d.title,p_category:d.category,p_price:price?String(Number(price)):"توافقی",p_area:(d.area||"مرودشت").trim().slice(0,80),p_description:formatAdText(d.description||"").slice(0,700),p_seller:d.seller,p_phone:d.phone,p_icon:(C.find(x=>x[0]===d.category)||["","📦"])[1],p_details:details,p_website:d.company_site||"",p_form_started_at:d.form_started_at||null};
   submission={key:crypto.randomUUID(),id:null,ownerId:currentSubmissionOwner(),photoBlobs:photos.map(p=>p.blob),uploadedPaths:[],nextPhoto:0,createdAt:Date.now(),status:"creating",payload};
