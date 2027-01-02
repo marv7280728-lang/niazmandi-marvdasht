@@ -63,10 +63,13 @@ self.addEventListener("fetch", event => {
 
   const isShellAsset = SHELL.some(path => new URL(path, self.registration.scope).pathname === url.pathname);
   if (request.mode === "navigate") {
+    // Start refresh immediately, but never make a returning visitor wait for it.
+    const refresh = updateCache(request, NAVIGATION_TIMEOUT_MS);
+    event.waitUntil(refresh);
     event.respondWith((async () => {
-      const network = await updateCache(request, NAVIGATION_TIMEOUT_MS);
-      if (network) return network;
-      return (await cachedResponse(request)) || Response.error();
+      const cached = await cachedResponse(request);
+      if (cached) return cached;
+      return (await refresh) || Response.error();
     })());
     return;
   }
