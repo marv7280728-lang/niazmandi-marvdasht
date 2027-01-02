@@ -185,44 +185,6 @@ internal fun suggestedQuestionsForCategory(category:String):List<String> = when(
     else -> listOf("آیا آگهی هنوز موجود است؟","امکان بررسی حضوری وجود دارد؟","قیمت نهایی قابل مذاکره است؟")
 }
 
-internal fun toggleCompareSelection(current:List<String>,id:String):List<String> = when {
-    id in current -> current.filterNot { it==id }
-    current.size < 3 -> current + id
-    else -> current
-}
-
-internal fun comparisonRequiredFields(category:String):List<String> = when(category) {
-    "املاک" -> listOf("نوع معامله","نوع ملک")
-    "خودرو و موتور" -> listOf("نوع وسیله")
-    "استخدام" -> listOf("عنوان شغلی","نوع همکاری")
-    "خانه و زندگی" -> listOf("نوع کالا")
-    "موبایل و دیجیتال" -> listOf("نوع دستگاه")
-    "خدمات" -> listOf("نوع خدمت")
-    "کشاورزی" -> listOf("گروه محصول")
-    "خرید و فروش" -> listOf("گروه کالا")
-    else -> emptyList()
-}
-
-internal fun comparisonGroupKey(category:String,detailsJson:String):String {
-    val details=runCatching { JSONObject(detailsJson) }.getOrNull()
-    return (listOf(normalizeSearch(category)) + comparisonRequiredFields(category).map { label ->
-        normalizeSearch(details?.optString(label,"")?.trim().orEmpty())
-    }).joinToString("|")
-}
-
-internal fun areComparableAds(firstCategory:String,firstDetails:String,secondCategory:String,secondDetails:String):Boolean {
-    val category=normalizeSearch(firstCategory)
-    if(category.isBlank() || category!=normalizeSearch(secondCategory)) return false
-    val required=comparisonRequiredFields(firstCategory)
-    if(required.isEmpty()) return true
-    fun hasAllRequired(detailsJson:String):Boolean {
-        val details=runCatching { JSONObject(detailsJson) }.getOrNull() ?: return false
-        return required.all { label -> details.optString(label,"").trim().isNotBlank() }
-    }
-    if(!hasAllRequired(firstDetails) || !hasAllRequired(secondDetails)) return false
-    return comparisonGroupKey(firstCategory,firstDetails)==comparisonGroupKey(secondCategory,secondDetails)
-}
-
 internal fun relatedAdScore(category:String,area:String,candidateCategory:String,candidateArea:String):Int {
     var score=0
     if(category.isNotBlank() && category==candidateCategory) score+=5
@@ -617,8 +579,6 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var tab by remember { mutableStateOf(if(context.getSharedPreferences("native_account",0).getBoolean("recovery_pending",false)) "حساب" else "خانه") }
     var infoPage by remember { mutableStateOf("درباره ما") }
     var detail by remember { mutableStateOf<Ad?>(null) }
-    var compareIds by remember { mutableStateOf<List<String>>(emptyList()) }
-    var showComparison by remember { mutableStateOf(false) }
     var soldConfirmation by remember { mutableStateOf<Ad?>(null) }
     var deleteConfirmation by remember { mutableStateOf<Ad?>(null) }
     var editingAd by remember { mutableStateOf<Ad?>(null) }
@@ -1353,7 +1313,6 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             when {
                 !hasValidatedInternet -> OfflineConnectionScreen(onRetry={refreshConnection()})
                 !splashMinElapsed && tab == "خانه" && detail == null -> LuxurySplashScreen()
-                showComparison -> CompareAdsPage(ads.filter { it.id in compareIds && it.status=="approved" }, { showComparison=false }, { id -> compareIds=compareIds.filterNot { it==id }; if(compareIds.size<2)showComparison=false })
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), ads.filter { it.id!=detail!!.id }.sortedWith(compareByDescending<Ad>{relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)}.thenByDescending{it.id}).filter { relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)>0 }.take(6), ads.filter { detail!!.ownerId.isNotBlank() && it.ownerId==detail!!.ownerId && it.id!=detail!!.id && it.status=="approved" }.take(6), { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, { question -> chatBody=question;startConversation(detail!!) }, {
@@ -2205,15 +2164,6 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                 }
                             }
                         }
-                        if(compareIds.isNotEmpty()) item {
-                            Surface(Modifier.fillMaxWidth().padding(horizontal=16.dp),shape=RoundedCornerShape(14.dp),color=Mint,border=BorderStroke(1.dp,GoldPrimary)) {
-                                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    Text("انتخاب برای مقایسه: ${compareIds.size} از ۳",Modifier.weight(1f),fontSize=11.sp,color=GoldLight)
-                                    TextButton(onClick={compareIds=emptyList();showComparison=false}) { Text("پاک‌کردن",fontSize=10.sp,color=Ink) }
-                                    Button(onClick={showComparison=true},enabled=compareIds.size>=2,shape=RoundedCornerShape(10.dp),colors=ButtonDefaults.buttonColors(containerColor=GoldPrimary,contentColor=Color(0xFF080808))) { Text("مقایسه",fontSize=11.sp,fontWeight=FontWeight.Bold) }
-                                }
-                            }
-                        }
                         item {
                             Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -2230,19 +2180,7 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             loading && ads.isEmpty() -> item { ListingSkeletons() }
                             error.isNotBlank() && ads.isEmpty() -> item { BlankState(error,"تلاش دوباره"){load()} }
                             visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";areaFilter="همه محدوده‌ها";detailFilters=emptyMap();onlyWithPhoto=false;sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
-                            else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{openAdDetail(ad)},{toggleFavorite(ad.id)},ad.id in compareIds,{
-                                if(ad.id in compareIds) {
-                                    compareIds=toggleCompareSelection(compareIds,ad.id)
-                                } else {
-                                    val selectedAds=ads.filter { it.id in compareIds && it.status=="approved" }
-                                    when {
-                                        selectedAds.size>=3 -> message="حداکثر ۳ آگهی را می‌توانی مقایسه کنی."
-                                        selectedAds.isNotEmpty() && !areComparableAds(selectedAds.first().category,selectedAds.first().detailsJson,ad.category,ad.detailsJson) ->
-                                            message="برای مقایسه، فقط آگهی‌های هم‌دسته و هم‌نوع را انتخاب کن."
-                                        else -> compareIds=toggleCompareSelection(compareIds,ad.id)
-                                    }
-                                }
-                            },true)}
+                            else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{openAdDetail(ad)},{toggleFavorite(ad.id)})}
                         }
                     }
                     }
@@ -2250,64 +2188,6 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }
         }
     }
-    }
-}
-
-@Composable
-private fun CompareAdsPage(ads:List<Ad>,onBack:()->Unit,onRemove:(String)->Unit) {
-    Column(Modifier.fillMaxSize().background(Pale)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"بازگشت",tint=GoldPrimary)}
-            Column(Modifier.weight(1f)) {
-                Text("مقایسه آگهی‌ها",fontSize=19.sp,fontWeight=FontWeight.ExtraBold,color=GoldLight)
-                Text("مقایسه حداکثر سه آگهی هم‌نوع",fontSize=10.sp,color=Ink)
-            }
-        }
-        if(ads.size<2) {
-            BlankState("برای مقایسه، دست‌کم دو آگهی منتشرشده انتخاب کن.","بازگشت"){onBack()}
-        } else if(ads.drop(1).any { !areComparableAds(ads.first().category,ads.first().detailsJson,it.category,it.detailsJson) }) {
-            BlankState("این آگهی‌ها هم‌نوع نیستند. برای مقایسه، موارد هم‌دسته و هم‌نوع را انتخاب کن.","بازگشت"){onBack()}
-        } else {
-            val fields=listOf(
-                "دسته‌بندی" to { a:Ad -> a.category },
-                "قیمت" to { a:Ad -> if(a.price.isBlank())"توافقی" else a.price+" تومان" },
-                "محدوده" to { a:Ad -> a.area.ifBlank{"مرودشت"} },
-                "فروشنده" to { a:Ad -> a.seller.ifBlank{"ثبت نشده"} },
-                "توضیحات" to { a:Ad -> a.description.ifBlank{"توضیحی ثبت نشده"} },
-                "مشخصات تکمیلی" to { a:Ad -> a.details.ifBlank{"ثبت نشده"} }
-            )
-            androidx.compose.foundation.lazy.LazyColumn(
-                contentPadding=PaddingValues(start=12.dp,end=12.dp,bottom=22.dp),
-                verticalArrangement=Arrangement.spacedBy(10.dp)
-            ) {
-                item {
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        ads.forEach { ad ->
-                            Surface(Modifier.width(205.dp),shape=RoundedCornerShape(16.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
-                                Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    if(ad.imageUrl.isNotBlank()) AsyncImage(model=ad.imageUrl,contentDescription=ad.title,modifier=Modifier.fillMaxWidth().height(105.dp),contentScale=ContentScale.Crop)
-                                    else Box(Modifier.fillMaxWidth().height(82.dp).background(Mint),contentAlignment=Alignment.Center){Text(categoryIcon(ad.category),fontSize=32.sp)}
-                                    Text(ad.title,Modifier.padding(horizontal=10.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                    TextButton(onClick={onRemove(ad.id)}){Text("حذف از مقایسه",fontSize=10.sp,color=GoldLight)}
-                                }
-                            }
-                        }
-                    }
-                }
-                items(fields) { field ->
-                    Surface(shape=RoundedCornerShape(13.dp),color=SurfaceRaised,border=BorderStroke(1.dp,BorderGold)) {
-                        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                            Text(field.first,fontSize=11.sp,fontWeight=FontWeight.Bold,color=GoldLight)
-                            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                                ads.forEach { ad ->
-                                    Text(field.second(ad),Modifier.width(205.dp).background(Color(0xFF211B10),RoundedCornerShape(9.dp)).padding(9.dp),fontSize=11.sp,color=Ink,lineHeight=18.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -2590,7 +2470,7 @@ private fun FavoriteHeart(favorite:Boolean,onClick:()->Unit,modifier:Modifier=Mo
 }
 
 @Composable
-private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit,compareSelected:Boolean=false,onCompare:()->Unit={},showCompare:Boolean=false){
+private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
     Card(
         Modifier.fillMaxWidth().padding(horizontal=16.dp).clickable{onOpen()},
         shape=RoundedCornerShape(21.dp),
@@ -2624,7 +2504,6 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit,co
                 }
                 Spacer(Modifier.height(1.dp))
                 Text(if(ad.price.isBlank() || ad.price=="توافقی")"توافقی" else ad.price+" تومان",fontSize=13.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.ExtraBold)
-                if(showCompare) TextButton(onClick=onCompare,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)) { Text(if(compareSelected)"✓ انتخاب شد" else "＋ مقایسه",fontSize=10.sp,color=if(compareSelected)GoldLight else Ink) }
             }
         }
     }
