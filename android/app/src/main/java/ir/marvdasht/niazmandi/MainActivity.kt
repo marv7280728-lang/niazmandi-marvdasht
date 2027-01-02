@@ -408,23 +408,38 @@ private fun promptForBiometric(activity: FragmentActivity, onSuccess: () -> Unit
 private fun api(context:Context, path:String, method:String="GET", body:String?=null, token:String?=null, prefer:String?=null):String {
     fun request(bearer:String):Pair<Int,String> {
         val connection=URL(API+path).openConnection() as HttpURLConnection
-        connection.requestMethod=method
-        connection.connectTimeout=9000
-        connection.readTimeout=14000
-        connection.setRequestProperty("apikey",KEY)
-        connection.setRequestProperty("Authorization","Bearer "+bearer)
-        connection.setRequestProperty("Content-Type","application/json")
-        if(prefer!=null)connection.setRequestProperty("Prefer",prefer)
-        if(body!=null){connection.doOutput=true;connection.outputStream.use{it.write(body.toByteArray(Charsets.UTF_8))}}
-        val code=connection.responseCode
-        val stream=if(code in 200..299)connection.inputStream else connection.errorStream
-        val response=stream?.bufferedReader()?.use{it.readText()} ?: ""
-        connection.disconnect()
-        return code to response
+        try {
+            connection.requestMethod=method
+            connection.connectTimeout=12000
+            connection.readTimeout=20000
+            connection.setRequestProperty("apikey",KEY)
+            connection.setRequestProperty("Authorization","Bearer "+bearer)
+            connection.setRequestProperty("Content-Type","application/json")
+            if(prefer!=null)connection.setRequestProperty("Prefer",prefer)
+            if(body!=null){connection.doOutput=true;connection.outputStream.use{it.write(body.toByteArray(Charsets.UTF_8))}}
+            val code=connection.responseCode
+            val stream=if(code in 200..299)connection.inputStream else connection.errorStream
+            val response=stream?.bufferedReader()?.use{it.readText()} ?: ""
+            return code to response
+        } finally {
+            connection.disconnect()
+        }
     }
     val current=if(token==null)null else saved(context)?.takeIf{it.access==token}
     var bearer=token ?: KEY
-    var (code,response)=request(bearer)
+    var (code,response)=try {
+        request(bearer)
+    } catch(first:Exception) {
+        // Retry idempotent reads only. Never replay writes after an uncertain network failure.
+        if(method!="GET") throw first
+        try {
+            Thread.sleep(650)
+            request(bearer)
+        } catch(second:Exception) {
+            second.addSuppressed(first)
+            throw second
+        }
+    }
     if(code==401 && current?.refresh?.isNotBlank()==true){
         val refreshConnection=URL(API+"/auth/v1/token?grant_type=refresh_token").openConnection() as HttpURLConnection
         refreshConnection.requestMethod="POST"
