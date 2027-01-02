@@ -191,6 +191,27 @@ internal fun toggleCompareSelection(current:List<String>,id:String):List<String>
     else -> current
 }
 
+internal fun comparisonGroupKey(category:String,detailsJson:String):String {
+    val labels=when(category) {
+        "املاک" -> listOf("نوع معامله","نوع ملک")
+        "خودرو و موتور" -> listOf("نوع وسیله")
+        "استخدام" -> listOf("عنوان شغلی","نوع همکاری")
+        "خانه و زندگی" -> listOf("نوع کالا")
+        "موبایل و دیجیتال" -> listOf("نوع دستگاه")
+        "خدمات" -> listOf("نوع خدمت")
+        "کشاورزی" -> listOf("گروه محصول")
+        "خرید و فروش" -> listOf("گروه کالا")
+        else -> emptyList()
+    }
+    val details=runCatching { JSONObject(detailsJson) }.getOrNull()
+    return (listOf(normalizeSearch(category)) + labels.map { label ->
+        normalizeSearch(details?.optString(label,"")?.trim().orEmpty())
+    }).joinToString("|")
+}
+
+internal fun areComparableAds(firstCategory:String,firstDetails:String,secondCategory:String,secondDetails:String):Boolean =
+    comparisonGroupKey(firstCategory,firstDetails)==comparisonGroupKey(secondCategory,secondDetails)
+
 internal fun relatedAdScore(category:String,area:String,candidateCategory:String,candidateArea:String):Int {
     var score=0
     if(category.isNotBlank() && category==candidateCategory) score+=5
@@ -231,7 +252,7 @@ internal data class DetailFieldSpec(val label:String,val kind:String="text",val 
 
 internal fun categoryDetailSpecs(category:String):List<DetailFieldSpec> = when(category) {
     "املاک" -> listOf(DetailFieldSpec("نوع معامله","select",listOf("فروش","رهن و اجاره","رهن کامل","اجاره")),DetailFieldSpec("نوع ملک","select",listOf("آپارتمان","خانه ویلایی","زمین","مغازه","باغ","باغچه","سوله","دفتر کار")),DetailFieldSpec("متراژ (متر مربع)","number"),DetailFieldSpec("تعداد اتاق","select",listOf("بدون اتاق","۱","۲","۳","۴","۵ یا بیشتر")),DetailFieldSpec("سن بنا","select",listOf("نوساز","۱ تا ۵ سال","۶ تا ۱۰ سال","۱۱ تا ۲۰ سال","بیش از ۲۰ سال")),DetailFieldSpec("طبقه"))
-    "خودرو و موتور" -> listOf(DetailFieldSpec("برند خودرو"),DetailFieldSpec("مدل خودرو"),DetailFieldSpec("سال ساخت","number"),DetailFieldSpec("کارکرد (کیلومتر)","number"),DetailFieldSpec("گیربکس","select",listOf("دنده‌ای","اتوماتیک","CVT")),DetailFieldSpec("وضعیت بدنه","select",listOf("سالم و بی‌رنگ","یک لکه رنگ","چند لکه رنگ","تمام‌رنگ","تصادفی")),DetailFieldSpec("نوع سوخت","select",listOf("بنزینی","دوگانه‌سوز","گازسوز","هیبریدی","برقی")))
+    "خودرو و موتور" -> listOf(DetailFieldSpec("نوع وسیله","select",listOf("خودرو سواری","موتورسیکلت","وانت","کامیون و کامیونت","سایر")),DetailFieldSpec("برند خودرو"),DetailFieldSpec("مدل خودرو"),DetailFieldSpec("سال ساخت","number"),DetailFieldSpec("کارکرد (کیلومتر)","number"),DetailFieldSpec("گیربکس","select",listOf("دنده‌ای","اتوماتیک","CVT")),DetailFieldSpec("وضعیت بدنه","select",listOf("سالم و بی‌رنگ","یک لکه رنگ","چند لکه رنگ","تمام‌رنگ","تصادفی")),DetailFieldSpec("نوع سوخت","select",listOf("بنزینی","دوگانه‌سوز","گازسوز","هیبریدی","برقی")))
     "استخدام" -> listOf(DetailFieldSpec("عنوان شغلی"),DetailFieldSpec("نوع همکاری","select",listOf("تمام‌وقت","پاره‌وقت","پروژه‌ای","دورکاری")),DetailFieldSpec("حقوق ماهانه (تومان)"),DetailFieldSpec("سابقه موردنیاز","select",listOf("بدون سابقه","کمتر از ۲ سال","۲ تا ۵ سال","بیش از ۵ سال")))
     "خانه و زندگی" -> listOf(DetailFieldSpec("نوع کالا","select",listOf("لوازم آشپزخانه","مبلمان و دکوراسیون","لوازم خانگی برقی","فرش و موکت","ابزار و تجهیزات","ظروف و لوازم پذیرایی","کالای خواب","سایر")),DetailFieldSpec("وضعیت کالا","select",listOf("نو","در حد نو","کارکرده")),DetailFieldSpec("برند"),DetailFieldSpec("مدل"),DetailFieldSpec("گارانتی","select",listOf("دارای گارانتی","بدون گارانتی","گارانتی منقضی شده")))
     "موبایل و دیجیتال" -> listOf(DetailFieldSpec("نوع دستگاه","select",listOf("گوشی موبایل","تبلت","لپ‌تاپ","کامپیوتر و قطعات","ساعت هوشمند","کنسول بازی","لوازم جانبی")),DetailFieldSpec("برند"),DetailFieldSpec("مدل"),DetailFieldSpec("حافظه داخلی","select",listOf("۳۲","۶۴","۱۲۸","۲۵۶","۵۱۲ گیگابایت","۱ ترابایت")),DetailFieldSpec("حافظه RAM","select",listOf("۲","۳","۴","۶","۸","۱۲","۱۶","۳۲ گیگابایت")),DetailFieldSpec("وضعیت","select",listOf("آکبند","در حد نو","کارکرده")),DetailFieldSpec("گارانتی","select",listOf("دارای گارانتی","بدون گارانتی","گارانتی منقضی شده")))
@@ -2198,7 +2219,19 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             loading && ads.isEmpty() -> item { ListingSkeletons() }
                             error.isNotBlank() && ads.isEmpty() -> item { BlankState(error,"تلاش دوباره"){load()} }
                             visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";areaFilter="همه محدوده‌ها";detailFilters=emptyMap();onlyWithPhoto=false;sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
-                            else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{openAdDetail(ad)},{toggleFavorite(ad.id)},ad.id in compareIds,{ compareIds=toggleCompareSelection(compareIds,ad.id); if(ad.id !in compareIds && compareIds.size>=3)message="حداکثر ۳ آگهی را می‌توانی مقایسه کنی." },true)}
+                            else -> items(visible,key={it.id}){ad->AdCard(ad,favorites.contains(ad.id),{openAdDetail(ad)},{toggleFavorite(ad.id)},ad.id in compareIds,{
+                                if(ad.id in compareIds) {
+                                    compareIds=toggleCompareSelection(compareIds,ad.id)
+                                } else {
+                                    val selectedAds=ads.filter { it.id in compareIds && it.status=="approved" }
+                                    when {
+                                        selectedAds.size>=3 -> message="حداکثر ۳ آگهی را می‌توانی مقایسه کنی."
+                                        selectedAds.isNotEmpty() && !areComparableAds(selectedAds.first().category,selectedAds.first().detailsJson,ad.category,ad.detailsJson) ->
+                                            message="برای مقایسه، فقط آگهی‌های هم‌دسته و هم‌نوع را انتخاب کن."
+                                        else -> compareIds=toggleCompareSelection(compareIds,ad.id)
+                                    }
+                                }
+                            },true)}
                         }
                     }
                     }
@@ -2216,11 +2249,13 @@ private fun CompareAdsPage(ads:List<Ad>,onBack:()->Unit,onRemove:(String)->Unit)
             IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"بازگشت",tint=GoldPrimary)}
             Column(Modifier.weight(1f)) {
                 Text("مقایسه آگهی‌ها",fontSize=19.sp,fontWeight=FontWeight.ExtraBold,color=GoldLight)
-                Text("مقایسه حداکثر سه آگهی انتخاب‌شده",fontSize=10.sp,color=Ink)
+                Text("مقایسه حداکثر سه آگهی هم‌نوع",fontSize=10.sp,color=Ink)
             }
         }
         if(ads.size<2) {
             BlankState("برای مقایسه، دست‌کم دو آگهی منتشرشده انتخاب کن.","بازگشت"){onBack()}
+        } else if(ads.drop(1).any { !areComparableAds(ads.first().category,ads.first().detailsJson,it.category,it.detailsJson) }) {
+            BlankState("این آگهی‌ها هم‌نوع نیستند. برای مقایسه، موارد هم‌دسته و هم‌نوع را انتخاب کن.","بازگشت"){onBack()}
         } else {
             val fields=listOf(
                 "دسته‌بندی" to { a:Ad -> a.category },
