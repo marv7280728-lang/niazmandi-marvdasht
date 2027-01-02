@@ -447,7 +447,7 @@ function renderPostSummary(){
  const form=$("#form"),data=new FormData(form),category=String(data.get("category")||"—"),title=String(data.get("title")||"—").trim()||"—",rawPrice=digits(data.get("price")||"").replace(/\D/g,""),area=String(data.get("area")||"").trim()||"مرودشت";
  $("#postSummaryTitle").textContent=title;
  $("#postSummaryCategory").textContent=category;
- $("#postSummaryPrice").textContent=rawPrice?money(Number(rawPrice)): "توافقی";
+ $("#postSummaryPrice").textContent=rawPrice?money(Number(rawPrice)): (normalizeSearchText(data.get("price"))||"قیمت ثبت نشده");
  $("#postSummaryArea").textContent=area;
  $("#postSummarySeller").textContent=String(data.get("seller")||"—").trim()||"—";
  const detailHost=$("#postSummaryDetails");detailHost.replaceChildren();
