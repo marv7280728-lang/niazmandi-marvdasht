@@ -267,7 +267,12 @@ internal fun relatedAdScore(
     return score
 }
 
-internal fun displayAdPrice(price:String):String {
+internal fun displayAdPrice(price:String,category:String="",detailsJson:String=""):String {
+    if(category=="استخدام") {
+        val details=runCatching{JSONObject(detailsJson)}.getOrDefault(JSONObject())
+        val salary=details.optString("دستمزد",details.optString("حقوق ماهانه (تومان)","")).trim()
+        return if(salary.isNotBlank()) "حقوق: "+salary else "حقوق اعلام نشده"
+    }
     val value=normalizeSearch(price).trim()
     return when {
         value.isBlank() || value=="قیمت ثبت نشده" -> "قیمت ثبت نشده"
@@ -2648,7 +2653,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
                     Text(ad.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color(0xFFAAA28F),maxLines=1)
                 }
                 Spacer(Modifier.height(1.dp))
-                Text(displayAdPrice(ad.price),fontSize=13.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.ExtraBold)
+                Text(displayAdPrice(ad.price,ad.category,ad.detailsJson),fontSize=13.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.ExtraBold)
             }
         }
     }
@@ -2702,7 +2707,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
             item{
                 Surface(color=SurfaceRaised,shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,BorderGold)){
                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text("قیمت پیشنهادی",fontSize=11.sp,color=Color(0xFFAAA28F));Text(displayAdPrice(ad.price),fontSize=20.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Black)}
+                        Column(Modifier.weight(1f)){Text(if(ad.category=="استخدام")"حقوق و دستمزد" else "قیمت پیشنهادی",fontSize=11.sp,color=Color(0xFFAAA28F));Text(displayAdPrice(ad.price),fontSize=20.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Black)}
                         OutlinedButton(onClick=onFavorite,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=GoldPrimary),border=BorderStroke(1.dp,BorderGold)){FavoriteHeart(favorite=favorite,onClick=onFavorite,modifier=Modifier.size(28.dp));Text(if(favorite)"ذخیره شد" else "ذخیره",style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))}
                     }
                 }
@@ -2757,7 +2762,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
                                     Column(Modifier.padding(horizontal=10.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                         Text(sellerAd.title,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
                                         Text(sellerAd.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color(0xFFAAA28F))
-                                        Text(displayAdPrice(sellerAd.price),fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                        Text(displayAdPrice(sellerAd.price,sellerAd.category,sellerAd.detailsJson),fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
                                         Text(adIntentLabel(sellerAd.category,sellerAd.title,sellerAd.description,sellerAd.detailsJson),fontSize=9.sp,color=GoldPrimary)
                                     }
                                 }
@@ -2778,7 +2783,7 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List
                                 Column(Modifier.padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                                     Text(related.title,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
                                     Text(related.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color(0xFFAAA28F))
-                                    Text(displayAdPrice(related.price),fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                    Text(displayAdPrice(related.price,related.category,related.detailsJson),fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
                                 }
                             }
                         }
