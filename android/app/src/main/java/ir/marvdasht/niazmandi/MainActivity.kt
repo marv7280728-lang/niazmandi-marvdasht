@@ -2510,6 +2510,24 @@ private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,onBack:()->Uni
             } else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text(categoryIcon(ad.category),fontSize=76.sp)}
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.25f),Color.Transparent,Color.Black.copy(alpha=.30f)))))
             IconButton(onClick=onBack,modifier=Modifier.align(Alignment.TopStart).padding(10.dp).background(Color.Black.copy(alpha=.28f),CircleShape)){Icon(Icons.Default.ArrowBack,"بازگشت",tint=Color.White)}
+            IconButton(
+                onClick={
+                    val shareUrl="https://marv7280728-lang.github.io/niazmandi-marvdasht/?ad="+Uri.encode(ad.id)
+                    val shareText=buildString {
+                        append(ad.title)
+                        append("\\nقیمت: ")
+                        append(if(ad.price.isBlank()||ad.price=="توافقی")"توافقی" else ad.price+" تومان")
+                        append("\\nمحدوده: ")
+                        append(ad.area.ifBlank{"مرودشت"})
+                        if(ad.description.isNotBlank()) append("\\n"+ad.description.take(350))
+                        append("\\n\\nمشاهده آگهی و جزئیات: ")
+                        append(shareUrl)
+                    }
+                    val intent=Intent(Intent.ACTION_SEND).apply { type="text/plain";putExtra(Intent.EXTRA_TEXT,shareText) }
+                    ctx.startActivity(Intent.createChooser(intent,"اشتراک‌گذاری آگهی"))
+                },
+                modifier=Modifier.align(Alignment.TopEnd).padding(10.dp).background(Color.Black.copy(alpha=.28f),CircleShape)
+            ){Icon(Icons.Default.Share,"اشتراک‌گذاری آگهی",tint=Color.White)}
             Surface(Modifier.align(Alignment.BottomEnd).padding(16.dp),color=SurfaceRaised,shape=RoundedCornerShape(10.dp)){Text(ad.category,Modifier.padding(horizontal=11.dp,vertical=7.dp),fontSize=11.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),fontWeight=FontWeight.Bold)}
             if(ad.imageUrls.size>1) Row(Modifier.align(Alignment.BottomCenter).padding(bottom=15.dp).background(Color.Black.copy(alpha=.28f),RoundedCornerShape(20.dp)).padding(horizontal=9.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
                 ad.imageUrls.indices.forEach { page ->
