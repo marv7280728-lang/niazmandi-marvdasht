@@ -537,7 +537,13 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         connectivityManager.registerNetworkCallback(request,callback)
         onDispose { runCatching { connectivityManager.unregisterNetworkCallback(callback) } }
     }
-    var ads by remember { mutableStateOf<List<Ad>>(emptyList()) }
+    val feedCachePrefs=remember { context.getSharedPreferences("native_feed_cache",0) }
+    val cachedFeed=remember {
+        runCatching {
+            readAds(feedCachePrefs.getString("approved_ads_json",null) ?: "[]")
+        }.getOrDefault(emptyList())
+    }
+    var ads by remember { mutableStateOf(cachedFeed) }
     var totalAdsCount by remember { mutableIntStateOf(0) }
     var myAds by remember { mutableStateOf<List<Ad>>(emptyList()) }
     var myAdsLoading by remember { mutableStateOf(false) }
@@ -559,9 +565,8 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     var pendingChatAd by remember { mutableStateOf<Ad?>(null) }
     var reportReason by remember { mutableStateOf("اطلاعات نادرست") }
     var reportDescription by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(hasValidatedInternet && cachedFeed.isEmpty()) }
     var splashMinElapsed by remember { mutableStateOf(false) }
-    var initialLoadComplete by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("همه") }
@@ -811,17 +816,33 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
     }
 
     fun load() {
+        if(!hasValidatedInternet) { loading=false; return }
         loading = true; error = ""
         pool.execute {
             try {
-                val result = resolveAdImages(context,readAds(api(context,"/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,details,contact_consent,source,source_sync_managed,status,owner_id,image_paths&status=eq.approved&order=created_at.desc,id.desc&limit=200")))
-                (context as ComponentActivity).runOnUiThread { ads = result; totalAdsCount=maxOf(totalAdsCount,result.size); loading = false; initialLoadComplete = true }
+                val raw=api(context,"/rest/v1/ads?select=id,title,category,price,area,description,seller,phone,details,contact_consent,source,source_sync_managed,status,owner_id,image_paths&status=eq.approved&order=created_at.desc,id.desc&limit=200")
+                runCatching {
+                    val source=JSONArray(raw)
+                    val safe=JSONArray()
+                    for(index in 0 until minOf(source.length(),50)) {
+                        val item=source.optJSONObject(index) ?: continue
+                        val publicAd=JSONObject()
+                        listOf("id","title","category","price","area","description","seller","details","source","status").forEach { key ->
+                            if(item.has(key) && !item.isNull(key)) publicAd.put(key,item.get(key))
+                        }
+                        safe.put(publicAd)
+                    }
+                    feedCachePrefs.edit().putString("approved_ads_json",safe.toString()).apply()
+                }
+                val parsed=readAds(raw)
+                val result=runCatching { resolveAdImages(context,parsed) }.getOrDefault(parsed)
+                (context as ComponentActivity).runOnUiThread { ads = result; totalAdsCount=maxOf(totalAdsCount,result.size); loading = false }
                 pool.execute {
                     val accurateCount=runCatching { countApprovedAds(context) }.getOrNull()
                     if(accurateCount!=null) (context as ComponentActivity).runOnUiThread { totalAdsCount=accurateCount }
                 }
             } catch (e:Exception) {
-                (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false; initialLoadComplete = true }
+                (context as ComponentActivity).runOnUiThread { error = e.message ?: "خطای ارتباط"; loading = false }
             }
         }
     }
@@ -835,11 +856,15 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
         }
     }
     fun refreshConnection() {
-        hasValidatedInternet=hasValidatedConnection()
-        if(hasValidatedInternet) load()
+        val connected=hasValidatedConnection()
+        if(connected==hasValidatedInternet) {
+            if(connected) load()
+        } else {
+            hasValidatedInternet=connected
+        }
     }
     LaunchedEffect(hasValidatedInternet) {
-        if(hasValidatedInternet && (!initialLoadComplete || error.isNotBlank())) load()
+        if(hasValidatedInternet) load()
     }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(2000); splashMinElapsed = true }
     fun loadUnreadMessageCount() {
@@ -1311,7 +1336,6 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                 }
             }
             when {
-                !hasValidatedInternet -> OfflineConnectionScreen(onRetry={refreshConnection()})
                 !splashMinElapsed && tab == "خانه" && detail == null -> LuxurySplashScreen()
                 detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), ads.filter { it.id!=detail!!.id }.sortedWith(compareByDescending<Ad>{relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)}.thenByDescending{it.id}).filter { relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)>0 }.take(6), ads.filter { detail!!.ownerId.isNotBlank() && it.ownerId==detail!!.ownerId && it.id!=detail!!.id && it.status=="approved" }.take(6), { detail=null }, {
                     toggleFavorite(detail!!.id)
@@ -2043,6 +2067,33 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                                 }
                             )
                         }
+                        if(!hasValidatedInternet) item {
+                            Surface(
+                                Modifier.fillMaxWidth().padding(horizontal=16.dp),
+                                shape=RoundedCornerShape(14.dp),
+                                color=Color(0xFF211B10),
+                                border=BorderStroke(1.dp,BorderGold)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=10.dp),
+                                    verticalAlignment=Alignment.CenterVertically,
+                                    horizontalArrangement=Arrangement.spacedBy(9.dp)
+                                ) {
+                                    Icon(Icons.Default.WifiOff,null,tint=GoldPrimary,modifier=Modifier.size(20.dp))
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                        Text("حالت آفلاین",fontSize=11.sp,fontWeight=FontWeight.Bold,color=GoldLight)
+                                        Text(
+                                            if(ads.isNotEmpty()) "آگهی‌های ذخیره‌شده نمایش داده می‌شوند؛ امکانات آنلاین پس از اتصال فعال می‌شوند."
+                                            else "اتصال اینترنت برقرار نیست؛ پس از اتصال، آگهی‌ها بارگذاری می‌شوند.",
+                                            fontSize=10.sp,color=Ink,lineHeight=16.sp
+                                        )
+                                    }
+                                    TextButton(onClick={refreshConnection()},contentPadding=PaddingValues(horizontal=7.dp,vertical=4.dp)) {
+                                        Text("تلاش مجدد",fontSize=10.sp,fontWeight=FontWeight.Bold,color=GoldLight)
+                                    }
+                                }
+                            }
+                        }
                         if(unreadMessageCount>0 || incomingMessageAlert) item {
                             Surface(
                                 Modifier.fillMaxWidth().padding(horizontal=16.dp).clickable {
@@ -2177,6 +2228,9 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
                             }
                         }
                         when {
+                            !hasValidatedInternet && ads.isEmpty() -> item {
+                                BlankState("برای دریافت آگهی‌های مرودشت اتصال اینترنت را برقرار کنید. با وصل‌شدن اینترنت، فهرست به‌صورت خودکار بارگذاری می‌شود.","تلاش دوباره"){refreshConnection()}
+                            }
                             loading && ads.isEmpty() -> item { ListingSkeletons() }
                             error.isNotBlank() && ads.isEmpty() -> item { BlankState(error,"تلاش دوباره"){load()} }
                             visible.isEmpty() -> item { BlankState("با این جست‌وجو یا فیلتر، آگهی‌ای پیدا نشد.","پاک‌کردن فیلترها"){query="";category="همه";minPrice="";maxPrice="";areaFilter="همه محدوده‌ها";detailFilters=emptyMap();onlyWithPhoto=false;sortOrder="جدیدترین";filtersExpanded=false;tab="خانه"} }
@@ -2188,38 +2242,6 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             }
         }
     }
-    }
-}
-
-@Composable
-private fun OfflineConnectionScreen(onRetry:()->Unit) {
-    Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080808),Color(0xFF17120A),Color(0xFF080808)))).padding(26.dp),
-        contentAlignment=Alignment.Center
-    ) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(SurfaceRaised)
-                .border(1.dp,BorderGold,RoundedCornerShape(28.dp)).padding(horizontal=24.dp,vertical=32.dp),
-            horizontalAlignment=Alignment.CenterHorizontally,
-            verticalArrangement=Arrangement.spacedBy(15.dp)
-        ) {
-            Box(Modifier.size(82.dp).background(Color(0xFF2A2111),CircleShape),contentAlignment=Alignment.Center) {
-                Icon(Icons.Default.WifiOff,contentDescription="اتصال اینترنت برقرار نیست",tint=GoldPrimary,modifier=Modifier.size(42.dp))
-            }
-            Text("اتصال اینترنت برقرار نیست",fontSize=20.sp,fontWeight=FontWeight.ExtraBold,color=GoldLight)
-            Text("برای دریافت آگهی‌های مرودشت، اینترنت گوشی را بررسی کن. به‌محض برقراری اتصال می‌توانی دوباره تلاش کنی.",fontSize=13.sp,color=Ink,lineHeight=23.sp)
-            Button(
-                onClick=onRetry,
-                modifier=Modifier.fillMaxWidth().height(52.dp).background(GoldMetal,RoundedCornerShape(15.dp)),
-                shape=RoundedCornerShape(15.dp),
-                colors=ButtonDefaults.buttonColors(containerColor=Color.Transparent,contentColor=Color(0xFF080808))
-            ) {
-                Icon(Icons.Default.Refresh,contentDescription=null)
-                Spacer(Modifier.width(8.dp))
-                Text("تلاش دوباره",fontWeight=FontWeight.ExtraBold)
-            }
-            Text("اتصال به‌صورت خودکار نیز بررسی می‌شود.",fontSize=10.sp,color=Color(0xFFAAA28F))
-        }
     }
 }
 
