@@ -72,13 +72,11 @@ self.addEventListener("fetch", event => {
   if (!isShellAsset) return;
 
   // Prefer a cached app asset immediately; refresh it in the background when possible.
+  const refresh = updateCache(request, ASSET_TIMEOUT_MS);
+  event.waitUntil(refresh);
   event.respondWith((async () => {
     const cached = await cachedResponse(request);
-    const refresh = updateCache(request, ASSET_TIMEOUT_MS);
-    if (cached) {
-      event.waitUntil(refresh);
-      return cached;
-    }
+    if (cached) return cached;
     return (await refresh) || Response.error();
   })());
 });
