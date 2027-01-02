@@ -35,6 +35,12 @@ assert(serviceIntentStart >= 0 && serviceIntentEnd > serviceIntentStart &&
 assert(adFormSource.includes("function relatedAdRelevance(source,candidate)") &&
   adFormSource.includes("unique.sort((a,b)=>relatedAdRelevance(ad,b)-relatedAdRelevance(ad,a)"),
   "Seller's other approved ads must be ranked by intent, subtype, area, text relevance, comparable price and freshness.");
+const sellerLookupStart = adFormSource.indexOf("async function loadSellerOtherAds(ad)");
+const sellerLookupEnd = adFormSource.indexOf("let session=", sellerLookupStart);
+const sellerLookupSource = adFormSource.slice(sellerLookupStart, sellerLookupEnd);
+assert(sellerLookupStart >= 0 && sellerLookupEnd > sellerLookupStart &&
+  !sellerLookupSource.includes("image_paths") && !sellerLookupSource.includes("hydratePrivateImages("),
+  "Seller listing cards must not fetch unused private image metadata or start unnecessary image requests.");
 assert(adFormHtml.includes('fonts.googleapis.com/css2?family=Vazirmatn') &&
   adFormHtml.includes("media=\"print\" onload=\"this.media='all'\"") &&
   adFormHtml.includes('<noscript><link rel="stylesheet"'),
