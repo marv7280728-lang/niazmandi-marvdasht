@@ -117,7 +117,7 @@ async function loadSellerOtherAds(ad){
  try{
   const all=[];let offset=0;
   while(true){
-   const page=await sb("ads?select=id,title,category,price,area,description,details,icon,image_paths,created_at,published_at,status&owner_id=eq."+encodeURIComponent(owner)+"&status=eq.approved&order=created_at.desc,id.desc&limit=500&offset="+offset);
+   const page=await sb("ads?select=id,title,category,price,area,description,details,icon,created_at,published_at,status&owner_id=eq."+encodeURIComponent(owner)+"&status=eq.approved&order=created_at.desc,id.desc&limit=500&offset="+offset);
    if(!Array.isArray(page))throw Error("پاسخ آگهی‌های آگهی‌دهنده معتبر نیست");
    all.push(...page.filter(item=>String(item.id)!==String(ad.id)&&item.status==="approved"));
    offset+=page.length;if(page.length<500)break;
@@ -127,7 +127,6 @@ async function loadSellerOtherAds(ad){
   unique.sort((a,b)=>relatedAdRelevance(ad,b)-relatedAdRelevance(ad,a)||(Date.parse(b.published_at||b.created_at||0)||0)-(Date.parse(a.published_at||a.created_at||0)||0));
   const visible=unique.slice(0,6);
   sellerOtherAdsMarkup(visible,unique.length);
-  hydratePrivateImages(host);
  }catch(error){if($("#detail")?.dataset.currentAd===String(ad.id))host.innerHTML='<section class="related-ads"><div class="related-head"><div><span>آگهی‌دهنده</span><h3>آگهی‌های دیگر این آگهی‌دهنده</h3></div></div><p class="description">دریافت فهرست کامل آگهی‌های این آگهی‌دهنده در حال حاضر ممکن نشد.</p></section>';console.warn("seller ads lookup failed:",error)}
 }
 
