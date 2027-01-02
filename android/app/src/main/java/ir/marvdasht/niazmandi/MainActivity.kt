@@ -2509,6 +2509,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,sellerAds:List<Ad>,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onSuggestedQuestion:(String)->Unit,onReport:()->Unit,onOpenRelatedAd:(Ad)->Unit){
     val ctx=LocalContext.current
     Column(Modifier.fillMaxSize().background(Pale)){
