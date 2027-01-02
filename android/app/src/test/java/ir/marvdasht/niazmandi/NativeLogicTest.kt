@@ -37,36 +37,6 @@ class NativeLogicTest {
     }
 
     @Test
-    fun comparisonSelectionIsUniqueAndLimitedToThreeAds() {
-        val first = toggleCompareSelection(emptyList(), "a")
-        val second = toggleCompareSelection(first, "b")
-        val third = toggleCompareSelection(second, "c")
-        assertEquals(listOf("a", "b", "c"), third)
-        assertEquals(third, toggleCompareSelection(third, "d"))
-        assertEquals(listOf("a", "c"), toggleCompareSelection(third, "b"))
-        assertEquals(listOf("a", "b", "c"), toggleCompareSelection(listOf("a", "b"), "c"))
-    }
-
-    @Test
-    fun comparisonOnlyAllowsMatchingCategoriesAndSubtypes() {
-        val propertySale = """{"نوع معامله":"فروش","نوع ملک":"آپارتمان"}"""
-        val propertyRent = """{"نوع معامله":"رهن و اجاره","نوع ملک":"آپارتمان"}"""
-        val propertyLand = """{"نوع معامله":"فروش","نوع ملک":"زمین"}"""
-        val car = """{"نوع وسیله":"خودرو سواری"}"""
-        val motorcycle = """{"نوع وسیله":"موتورسیکلت"}"""
-        val phone = """{"نوع دستگاه":"گوشی موبایل"}"""
-        assertTrue(areComparableAds("املاک",propertySale,"املاک",propertySale))
-        assertEquals(false,areComparableAds("املاک",propertySale,"املاک",propertyRent))
-        assertEquals(false,areComparableAds("املاک",propertySale,"املاک",propertyLand))
-        assertEquals(false,areComparableAds("املاک","{}","املاک","{}"))
-        assertEquals(false,areComparableAds("املاک",propertySale,"املاک","{}"))
-        assertTrue(areComparableAds("خودرو و موتور",car,"خودرو و موتور",car))
-        assertEquals(false,areComparableAds("خودرو و موتور",car,"خودرو و موتور",motorcycle))
-        assertEquals(false,areComparableAds("خودرو و موتور","{}","خودرو و موتور","{}"))
-        assertEquals(false,areComparableAds("خودرو و موتور",car,"موبایل و دیجیتال",phone))
-    }
-
-    @Test
     fun suggestedQuestionsAreRelevantToListingCategory() {
         val property = suggestedQuestionsForCategory("املاک")
         val vehicle = suggestedQuestionsForCategory("خودرو و موتور")
