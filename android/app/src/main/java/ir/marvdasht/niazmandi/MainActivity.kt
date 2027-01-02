@@ -173,6 +173,12 @@ private data class Session(val access:String, val refresh:String, val email:Stri
 private data class Conversation(val id:String,val adId:String,val title:String,val peer:String)
 private data class ChatMessage(val id:String,val senderId:String,val body:String,val createdAt:String,val readAt:String)
 private data class AdminReport(val id:String,val adId:String,val title:String,val category:String,val reason:String,val description:String,val createdAt:String)
+internal fun relatedAdScore(category:String,area:String,candidateCategory:String,candidateArea:String):Int {
+    var score=0
+    if(category.isNotBlank() && category==candidateCategory) score+=5
+    if(area.isNotBlank() && normalizeSearch(area)==normalizeSearch(candidateArea)) score+=3
+    return score
+}
 internal data class SavedSearch(val name:String,val query:String,val category:String,val minPrice:String,val maxPrice:String,val area:String,val detailFilters:Map<String,String>,val onlyWithPhoto:Boolean,val sortOrder:String)
 internal fun limitSavedSearches(items:List<SavedSearch>):List<SavedSearch> = items.take(10)
 internal fun serializeSavedSearches(items:List<SavedSearch>):String {
@@ -1295,11 +1301,11 @@ private fun Marketplace(context:Context,incomingAuthUri:Uri?=null) {
             when {
                 !hasValidatedInternet -> OfflineConnectionScreen(onRetry={refreshConnection()})
                 !splashMinElapsed && tab == "خانه" && detail == null -> LuxurySplashScreen()
-                detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), { detail=null }, {
+                detail != null -> DetailPage(detail!!, favorites.contains(detail!!.id), ads.filter { it.id!=detail!!.id }.sortedWith(compareByDescending<Ad>{relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)}.thenByDescending{it.id}).filter { relatedAdScore(detail!!.category,detail!!.area,it.category,it.area)>0 }.take(6), { detail=null }, {
                     toggleFavorite(detail!!.id)
                 }, { startConversation(detail!!) }, {
                     reportTarget=detail;detail=null;if(session==null){tab="حساب";message="برای ثبت گزارش محرمانه ابتدا وارد حساب شوید."}else{reportReason="اطلاعات نادرست";reportDescription="";tab="گزارش"}
-                })
+                }, { related -> detail=related })
                 tab == "حساب" && recoveryAccessToken != null -> Column(Modifier.fillMaxSize().background(Pale).verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Text("بازیابی گذرواژه",fontSize=22.sp,fontWeight=FontWeight.ExtraBold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
                     Text("پیوند ایمیل تأیید شد. گذرواژه جدید و امنی انتخاب کن.",fontSize=12.sp,color=Ink,lineHeight=20.sp)
@@ -2492,7 +2498,7 @@ private fun AdCard(ad:Ad,favorite:Boolean,onOpen:()->Unit,onFavorite:()->Unit){
 }
 
 @Composable
-private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit){
+private fun DetailPage(ad:Ad,favorite:Boolean,relatedAds:List<Ad>,onBack:()->Unit,onFavorite:()->Unit,onChat:()->Unit,onReport:()->Unit,onOpenRelatedAd:(Ad)->Unit){
     val ctx=LocalContext.current
     Column(Modifier.fillMaxSize().background(Pale)){
         val galleryState=rememberPagerState(pageCount={ad.imageUrls.size})
@@ -2537,6 +2543,25 @@ private fun DetailPage(ad:Ad,favorite:Boolean,onBack:()->Unit,onFavorite:()->Uni
                 }
             }
             item{Surface(color=Color(0xFF211B10),shape=RoundedCornerShape(14.dp)){Text("برای امنیت خود، پیش از پرداخت یا بیعانه کالا و مدارک را حضوری بررسی کن. رمز یک‌بارمصرف و اطلاعات بانکی را در اختیار دیگران نگذار.",Modifier.padding(13.dp),fontSize=11.sp,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal),lineHeight=19.sp)}}
+            if(relatedAds.isNotEmpty()) item {
+                Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Text("آگهی‌های مشابه در مرودشت",fontSize=15.sp,fontWeight=FontWeight.ExtraBold,color=Dark)
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        items(relatedAds,key={it.id}) { related ->
+                            Surface(
+                                Modifier.width(190.dp).clickable { onOpenRelatedAd(related) },
+                                color=SurfaceRaised,shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,BorderGold)
+                            ) {
+                                Column(Modifier.padding(11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    Text(related.title,fontSize=12.sp,fontWeight=FontWeight.Bold,color=Dark,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                    Text(related.area.ifBlank{"مرودشت"},fontSize=10.sp,color=Color(0xFFAAA28F))
+                                    Text(if(related.price.isBlank()||related.price=="توافقی")"توافقی" else related.price+" تومان",fontSize=11.sp,fontWeight=FontWeight.Bold,style=androidx.compose.ui.text.TextStyle(brush=GoldMetal))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         Surface(color=SurfaceBlack,shadowElevation=12.dp){
             Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=11.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
