@@ -27,6 +27,11 @@ assert(adFormSource.includes("async function fetchPrivateImagePayload(url,option
   adFormSource.includes('},"image download failed",true)'),
   "Private image signing and download requests must have bounded timeouts, including response-body reads.");
 const serviceWorkerSource = fs.readFileSync(path.join(process.cwd(), "sw.js"), "utf8");
+const serviceIntentStart = adFormSource.indexOf('if(category==="خدمات"){');
+const serviceIntentEnd = adFormSource.indexOf('if(explicit.includes("رایگان")', serviceIntentStart);
+assert(serviceIntentStart >= 0 && serviceIntentEnd > serviceIntentStart &&
+  adFormSource.slice(serviceIntentStart, serviceIntentEnd).includes('return "unknown";'),
+  "Ambiguous legacy service listings must remain neutral instead of being assumed to offer services.");
 assert(adFormSource.includes("function relatedAdRelevance(source,candidate)") &&
   adFormSource.includes("unique.sort((a,b)=>relatedAdRelevance(ad,b)-relatedAdRelevance(ad,a)"),
   "Seller's other approved ads must be ranked by intent, subtype, area, text relevance, comparable price and freshness.");
