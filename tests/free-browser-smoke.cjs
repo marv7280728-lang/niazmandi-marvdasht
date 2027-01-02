@@ -46,6 +46,7 @@ const draftSaverEnd = adFormSource.indexOf("function schedulePostDraftSave()", d
 assert(draftSaverStart >= 0 && draftSaverEnd > draftSaverStart &&
   adFormSource.includes('const POST_DRAFT_KEY="nm_post_draft_v1"') &&
   adFormSource.includes("function restorePostDraft()") &&
+  adFormSource.includes("postDraftActive") &&
   adFormSource.includes("POST_DRAFT_TTL_MS") &&
   adFormSource.includes('localStorage.removeItem(POST_DRAFT_KEY)'),
   "Ad form must persist and restore expiring local drafts, then clear them after successful submission.");
