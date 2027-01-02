@@ -45,7 +45,7 @@ jobs:
             const actual = p.formatAdText(input);
             if (actual !== expected) throw new Error('Persian spacing failed: ' + input + ' => ' + actual);
           }
-          if (p.displayPrice('0 تومان') !== 'توافقی' || p.displayPrice('۱۶,۰۰۰,۰۰۰ تومان') !== '۱۶,۰۰۰,۰۰۰ تومان') throw new Error('Price display normalization failed');
+          if (p.displayPrice('0 تومان') !== 'رایگان' || p.displayPrice('') !== 'قیمت ثبت نشده' || p.displayPrice('۱۶,۰۰۰,۰۰۰ تومان') !== '۱۶,۰۰۰,۰۰۰ تومان') throw new Error('Price display normalization failed');
           console.log('Persian title spacing and price display tests passed');
           NODE
       - name: Smoke-test fuzzy Persian search
